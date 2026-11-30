@@ -493,5 +493,27 @@
       "country": "China",
       "info": "CASC"
     }
+  },
+  {
+    "flight": 46,
+    "time": "29 November 03:53",
+    "rocket": "Long March 6C",
+    "mission": "",
+    "site": "Taiyung LC-16",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
+  },
+  {
+    "flight": 47,
+    "time": "29 November 15:47 ",
+    "rocket": "Falcon 9 Block 5",
+    "mission": "",
+    "site": "Cape Canaveral SLC-40",
+    "org": {
+      "country": "United States",
+      "info": "SpaceX"
+    }
   }
 ]
