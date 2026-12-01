@@ -59,8 +59,9 @@ test.describe('Kangaroo readiness check', () => {
 
   test('education page links to the readiness check', async ({ page }) => {
     await page.goto('/tools/education/');
+    // Hero CTA and game card both link there; the first is the hero.
     await expect(
-      page.locator('a[href="/tools/kangaroo/readiness/"]'),
+      page.locator('a[href="/tools/kangaroo/readiness/"]').first(),
     ).toBeVisible();
   });
 });
