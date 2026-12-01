@@ -35,9 +35,12 @@ test('education page lists the three learning games', async ({ page }) => {
     page.getByRole('heading', { name: /is your child ready for math kangaroo/i }),
   ).toBeVisible();
 
-  // The hero CTA is the one-tap start into the readiness check.
+  // The hero CTA is the one-tap start into the readiness check
+  // (the game card below links to the same page, so take the first).
   await expect(
-    page.getByRole('link', { name: /take the free check/i }),
+    page
+      .getByRole('link', { name: 'Take the free check', exact: true })
+      .first(),
   ).toHaveAttribute('href', '/tools/kangaroo/readiness/');
 
   const games: Array<[RegExp, string]> = [
