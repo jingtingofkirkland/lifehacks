@@ -12,9 +12,18 @@ export function KangarooCountdown() {
   const [daysLeft, setDaysLeft] = useState<number | null>(null);
 
   useEffect(() => {
-    const close = new Date('2026-12-31T23:59:59-08:00');
-    const days = Math.ceil(
-      (close.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+    // Calendar-day difference (midnight to midnight): Nov 30 -> Dec 31 is
+    // 31 days. Ceil on the raw timestamp overcounts by one in the evening.
+    const now = new Date();
+    const todayMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    const closeMidnight = new Date(2026, 11, 31);
+    const days = Math.round(
+      (closeMidnight.getTime() - todayMidnight.getTime()) /
+        (1000 * 60 * 60 * 24),
     );
     setDaysLeft(days);
   }, []);
