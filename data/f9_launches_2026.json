@@ -1327,5 +1327,17 @@
     "mass": "5000",
     "orbit": "LEO (ISS)",
     "landing": "RTLS"
+  },
+  {
+    "flight": 710,
+    "time": "November 30, 2026 04:22",
+    "rocket": "B1082‑27",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "USSF-380 (\"R-7\")",
+    "mass": "16224",
+    "orbit": "LEO",
+    "landing": "ASDS",
+    "massEstimated": true,
+    "massEstimateBasis": "orbit+landing:LEO+ASDS"
   }
 ]
