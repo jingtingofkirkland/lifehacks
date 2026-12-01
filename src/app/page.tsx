@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NewsletterForm } from '@/components/NewsletterForm';
+import { KangarooCountdown } from '@/components/KangarooCountdown';
 
 const HOME_DESCRIPTION =
   'Free math practice, games and printable worksheets for elementary kids — plus practical everyday tools, space & AI explainers, and Seattle know-how. Little hacks that make family life easier.';
@@ -55,7 +56,7 @@ const TOOL_CARDS = [
   {
     emoji: '🧭',
     title: 'Kangaroo Readiness Check',
-    body: 'Nine quick questions show exactly which topics are strong — and what to practice next. Free, about 2 minutes.',
+    body: 'Nine quick questions show exactly which topics are strong — and what to practice next. Free, about 5 minutes.',
     href: '/tools/kangaroo/readiness/',
     cta: 'Take the free check',
   },
@@ -150,7 +151,7 @@ export default function HomePage() {
               href="/tools/kangaroo/readiness/"
               className="w-full sm:w-auto inline-block rounded-full bg-sky-700 hover:bg-sky-800 text-white font-semibold px-7 py-3.5 text-base transition-colors"
             >
-              🧭 Take the free 2-minute readiness check
+              🧭 Take the free 5-minute readiness check
             </Link>
             <Link
               href="/tools/education/"
@@ -165,26 +166,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── Seasonal strip (October): Halloween math pack ─────────── */}
-      <div className="max-w-5xl mx-auto px-4 mt-8">
-        <Link
-          href="/tools/halloween-math/"
-          className="flex items-center gap-3 rounded-2xl border border-orange-300/80 dark:border-orange-700/50 bg-orange-50 dark:bg-orange-950/30 px-5 py-4 hover:border-orange-400 dark:hover:border-orange-500 transition-colors"
-        >
-          <span className="text-2xl" aria-hidden>
-            🎃
-          </span>
-          <span className="text-sm sm:text-base">
-            <span className="font-semibold">New for Halloween:</span>{' '}
-            <span className="text-muted-foreground">
-              a spooky math hunt — 12 free printable problems for grades 3–4.
-            </span>{' '}
-            <span className="font-semibold text-orange-700 dark:text-orange-300">
-              Grab the pack →
-            </span>
-          </span>
-        </Link>
-      </div>
+      {/* ── Kangaroo 2027 registration strip (replaces the expired Halloween strip) ── */}
+      <KangarooCountdown />
 
       {/* ── Education block: the biggest block, with its own H2 ──── */}
       <section className="max-w-5xl mx-auto px-4 py-12">

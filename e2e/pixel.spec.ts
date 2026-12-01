@@ -35,7 +35,9 @@ test('pixel never initializes on non-production hosts', async ({ page }) => {
 
   await page.goto('/tools/education/');
   await expect(
-    page.getByRole('heading', { name: /^education$/i }),
+    page.getByRole('heading', {
+      name: /is your child ready for math kangaroo/i,
+    }),
   ).toBeVisible();
 
   // fbq is never defined off production, so no PageView can be queued…
