@@ -55,6 +55,25 @@ test('education page lists the three learning games', async ({ page }) => {
   }
 });
 
+test('education hero CTA navigates to the readiness check', async ({
+  page,
+}) => {
+  await page.goto('/tools/education/');
+
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+
+  // The hero CTA is the first of two links with this name (the game card
+  // below links to the same page, so take the first).
+  await page
+    .getByRole('link', { name: 'Take the free check', exact: true })
+    .first()
+    .click();
+
+  await expect(page).toHaveURL(/\/tools\/kangaroo\/readiness\//);
+  expect(errors).toEqual([]);
+});
+
 test('education page promotes the weekly newsletter', async ({ page }) => {
   await page.goto('/tools/education/');
 
