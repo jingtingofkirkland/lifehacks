@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { UsefulnessFeedback } from '@/components/UsefulnessFeedback';
 import { GameCard } from './GameCard';
+import { HeroCheckButton } from './HeroCheckButton';
 
 export const metadata: Metadata = {
   title: 'Education: Learning Games for Kids - Great Seattle Life Hacks',
@@ -149,8 +150,7 @@ export default function EducationPage() {
             about 5 minutes, no sign-up.
           </p>
           <div className="mt-6 flex flex-col items-center gap-3">
-            <Link
-              href="/tools/kangaroo/readiness/"
+            <HeroCheckButton
               className="inline-flex items-center justify-center gap-1.5 px-8 py-3.5 rounded-full
                 bg-emerald-600 text-white text-lg font-semibold hover:bg-emerald-700
                 dark:bg-emerald-500 dark:hover:bg-emerald-400 dark:text-emerald-950
@@ -158,7 +158,7 @@ export default function EducationPage() {
             >
               Take the free check
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
-            </Link>
+            </HeroCheckButton>
             <a href="#games" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
               or browse all math games below ↓
             </a>
