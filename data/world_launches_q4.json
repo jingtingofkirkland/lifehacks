@@ -537,5 +537,27 @@
       "country": "China",
       "info": "CAS Space"
     }
+  },
+  {
+    "flight": 50,
+    "time": "2 December 11:56",
+    "rocket": "Kuaizhou 11",
+    "mission": "",
+    "site": "Jiuquan Site 95A",
+    "org": {
+      "country": "China",
+      "info": "ExPace"
+    }
+  },
+  {
+    "flight": 51,
+    "time": "3 November 04:00 ",
+    "rocket": "Soyuz 2.1b",
+    "mission": "",
+    "site": "Plesetsk Cosmodrome Site 43/3",
+    "org": {
+      "country": "Russia",
+      "info": "RVSN RF"
+    }
   }
 ]
