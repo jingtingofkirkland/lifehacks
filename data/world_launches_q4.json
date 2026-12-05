@@ -551,13 +551,24 @@
   },
   {
     "flight": 51,
-    "time": "3 November 04:00 ",
+    "time": "3 December 04:00 ",
     "rocket": "Soyuz 2.1b",
     "mission": "",
     "site": "Plesetsk Cosmodrome Site 43/3",
     "org": {
       "country": "Russia",
       "info": "RVSN RF"
+    }
+  },
+  {
+    "flight": 52,
+    "time": "4 December 12:55",
+    "rocket": "Falcon 9 Block 5",
+    "mission": "",
+    "site": "Cape Canaveral SLC-40",
+    "org": {
+      "country": "United States",
+      "info": "SpaceX"
     }
   }
 ]
