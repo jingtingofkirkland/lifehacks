@@ -1349,5 +1349,17 @@
     "mass": "2790",
     "orbit": "LEO",
     "landing": "RTLS"
+  },
+  {
+    "flight": 712,
+    "time": "December 5, 2026 21:00",
+    "rocket": "B1088‑21",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "NROL-132",
+    "mass": "16224",
+    "orbit": "LEO",
+    "landing": "ASDS",
+    "massEstimated": true,
+    "massEstimateBasis": "orbit+landing:LEO+ASDS"
   }
 ]
