@@ -1178,7 +1178,7 @@
     "rocket": "B1103‑6",
     "site": "Vandenberg, SLC‑4E",
     "mission": "SDA Tranche 1 Transport Layer A (21 satellites)",
-    "mass": "4736",
+    "mass": "4735",
     "orbit": "Polar LEO",
     "landing": "RTLS",
     "massEstimated": true,
@@ -1361,5 +1361,15 @@
     "landing": "ASDS",
     "massEstimated": true,
     "massEstimateBasis": "orbit+landing:LEO+ASDS"
+  },
+  {
+    "flight": 713,
+    "time": "December 7, 2026 15:50",
+    "rocket": "B1095‑9",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "OneWeb #21(32 Satellites)",
+    "mass": "4726",
+    "orbit": "PO",
+    "landing": "RTLS"
   }
 ]
