@@ -592,5 +592,27 @@
       "country": "United States",
       "info": "SpaceX"
     }
+  },
+  {
+    "flight": 55,
+    "time": "9 December 23:27",
+    "rocket": "Long March 4B",
+    "mission": "",
+    "site": "Jiuquan Site 94",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
+  },
+  {
+    "flight": 56,
+    "time": "11 December 03:11",
+    "rocket": "Long March 4B",
+    "mission": "",
+    "site": "Taiyuan LC-9",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
   }
 ]
