@@ -19,7 +19,8 @@
 	- 👻 假台阶长得和真台阶很像，踩上去会消失掉下去（过几秒会变回来）
 	- ⭐ 小秘密：真台阶正中间有一个小小的白色发光圆点，假台阶没有！
 	  越往上圆点越小、假台阶越多，要仔细看哦
-	- 每 10 层是存档点，死了会回到最近的存档点
+	- 每 10 层是存档点，死了、或者掉下去超过几层，都会自动回到最近的存档点
+- 按 R 键也可以随时回到存档点
 	- 朋友进来可以一起跳，还能用推推手把别人挤下去 😆
 	不想要了，把这个 Script 删掉就行，不会弄坏你原来的东西。
 ]]
@@ -34,7 +35,8 @@ local StarterPack = game:GetService("StarterPack")
 local TOTAL_FLOORS = 100                        -- 一共多少层
 local TOWER_POSITION = Vector3.new(150, 0, 0)   -- 塔建在哪里（改数字可以换地方）
 local FLOOR_HEIGHT = 3.2                        -- 每层高多少
-local TOWER_RADIUS = 16                         -- 塔有多宽
+local TOWER_RADIUS = 20                         -- 塔有多宽（圈越大转弯越缓）
+local ANGLE_STEP = 0.25                         -- 每层转多少弧度（越小转得越缓，小朋友不用猛转镜头）
 local TRAPS_ENABLED = true                      -- true = 有陷阱台阶，false = 只有真台阶（简单版）
 
 -- 如果以前建过，先拆掉旧的
@@ -108,7 +110,7 @@ colorCorrection.Parent = Lighting
 
 -- ===== 起点大圆盘 =====
 local startPos = TOWER_POSITION + Vector3.new(0, 1, 0)
-local startDisc = makePart(tower, Vector3.new(2, 38, 38),
+local startDisc = makePart(tower, Vector3.new(2, 50, 50),
 	CFrame.new(startPos) * CFrame.Angles(0, 0, math.rad(90)),
 	Color3.fromRGB(90, 220, 130), Enum.Material.Grass, "起点")
 startDisc.Shape = Enum.PartType.Cylinder
@@ -126,7 +128,7 @@ spawn.Parent = tower
 -- 起点四周的发光柱子
 for i = 0, 7 do
 	local a = i / 8 * math.pi * 2
-	local pos = startPos + Vector3.new(math.cos(a) * 17, 5, math.sin(a) * 17)
+	local pos = startPos + Vector3.new(math.cos(a) * 23, 5, math.sin(a) * 23)
 	makePart(tower, Vector3.new(1.2, 10, 1.2), CFrame.new(pos),
 		Color3.fromHSV(i / 8, 0.7, 1), Enum.Material.Neon, "光柱")
 end
@@ -227,7 +229,7 @@ local function onPlatformTouched(floor, platform)
 end
 
 for floor = 1, TOTAL_FLOORS do
-	local angle = floor * 0.55
+	local angle = floor * ANGLE_STEP
 	local pos = TOWER_POSITION + Vector3.new(
 		math.cos(angle) * TOWER_RADIUS,
 		2 + floor * FLOOR_HEIGHT,
@@ -241,7 +243,7 @@ for floor = 1, TOTAL_FLOORS do
 	elseif isCheckpoint then
 		size = Vector3.new(11, 1, 11)
 	else
-		local s = 7 - (floor / TOTAL_FLOORS) * 2.5
+		local s = 7.5 - (floor / TOTAL_FLOORS) * 2
 		size = Vector3.new(s, 1, s)
 	end
 
@@ -391,7 +393,7 @@ for ringFloor = 25, 100, 25 do
 	local y = 2 + ringFloor * FLOOR_HEIGHT
 	for i = 0, 23 do
 		local a = i / 24 * math.pi * 2
-		local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 23, y, math.sin(a) * 23)
+		local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 28, y, math.sin(a) * 28)
 		local seg = makePart(deco, Vector3.new(5.5, 0.8, 0.8),
 			CFrame.new(pos) * CFrame.Angles(0, -a + math.pi / 2, 0),
 			Color3.fromHSV(i / 24, 0.75, 1), Enum.Material.Neon, "彩虹圈")
@@ -494,17 +496,61 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
+-- 掉下去就送回存档点：不管死没死，只要比自己到过的最高层低了 4 层以上，
+-- 就自动回到最近的存档点，不用从头爬（以前掉到地面没死要重爬，太惨了）
 task.spawn(function()
 	while true do
 		task.wait(0.3)
 		for _, player in ipairs(Players:GetPlayers()) do
-			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			local checkpointPos = player:GetAttribute("CheckpointPos")
-			if hrp and checkpointPos and hrp.Position.Y < checkpointPos.Y - 30 then
-				teleportToCheckpoint(player)
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local leaderstats = player:FindFirstChild("leaderstats")
+			local stage = leaderstats and leaderstats:FindFirstChild("层数")
+			if hrp and humanoid and humanoid.Health > 0 and stage and stage.Value >= 1 then
+				local highestY = 2 + stage.Value * FLOOR_HEIGHT
+				local lastTp = player:GetAttribute("LastTeleport") or 0
+				if hrp.Position.Y < highestY - 12 and os.clock() - lastTp > 1 then
+					player:SetAttribute("LastTeleport", os.clock())
+					teleportToCheckpoint(player)
+				end
 			end
 		end
 	end
+end)
+
+-- 按 R 键回到存档点（respawn）
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+local respawnEvent = ReplicatedStorage:FindFirstChild("回到存档点")
+if not respawnEvent then
+	respawnEvent = Instance.new("RemoteEvent")
+	respawnEvent.Name = "回到存档点"
+	respawnEvent.Parent = ReplicatedStorage
+end
+respawnEvent.OnServerEvent:Connect(function(player)
+	teleportToCheckpoint(player)
+end)
+-- 键盘监听要在玩家电脑上跑，所以放一个小小的 LocalScript
+-- （在 Studio 里玩没问题；如果以后正式发布游戏，这个 R 键可能不生效，
+--   但掉下去自动回存档点是服务器逻辑，永远有效）
+pcall(function()
+	local scripts = StarterPlayer:WaitForChild("StarterPlayerScripts")
+	local oldLocal = scripts:FindFirstChild("按R回存档点")
+	if oldLocal then oldLocal:Destroy() end
+	local localScript = Instance.new("LocalScript")
+	localScript.Name = "按R回存档点"
+	localScript.Source = [[
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == Enum.KeyCode.R then
+		ReplicatedStorage:WaitForChild("回到存档点"):FireServer()
+	end
+end)
+]]
+	localScript.Parent = scripts
 end)
 
 print("🌈 一百层跑酷（陷阱版）建好啦！小心 lava 和假台阶，点 Play 开始跳！")
