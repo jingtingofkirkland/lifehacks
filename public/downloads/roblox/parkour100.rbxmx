@@ -36,7 +36,7 @@ local StarterPack = game:GetService("StarterPack")
 -- ===== Settings you can change =====
 local TOTAL_FLOORS = 100                        -- how many floors
 local TOWER_POSITION = Vector3.new(150, 0, 0)   -- where the tower is built (change to move it)
-local FLOOR_HEIGHT = 3.2                        -- height of each floor
+local FLOOR_HEIGHT = 5                        -- height of each floor
 local TOWER_RADIUS = 26                         -- tower radius (bigger circle = gentler turns)
 local ANGLE_STEP = 0.22                         -- turn per floor in radians (smaller = gentler, less camera turning)
 local TRAPS_ENABLED = true                      -- true = trap platforms on, false = easy mode
@@ -128,8 +128,8 @@ spawn.Neutral = true
 spawn.Parent = tower
 
 -- tall light beacon so you can spot the tower from anywhere
-local beacon = makePart(tower, Vector3.new(3, 220, 3),
-	CFrame.new(startPos + Vector3.new(0, 110, 0)),
+local beacon = makePart(tower, Vector3.new(3, 340, 3),
+	CFrame.new(startPos + Vector3.new(0, 170, 0)),
 	Color3.fromRGB(120, 255, 170), Enum.Material.Neon, "Beacon")
 beacon.Transparency = 0.75
 beacon.CanCollide = false
@@ -454,7 +454,7 @@ deco.Parent = tower
 for _ = 1, 40 do
 	local a = math.random() * math.pi * 2
 	local r = math.random(42, 72)
-	local y = math.random(8, 310)
+	local y = math.random(8, 480)
 	local center = TOWER_POSITION + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 	for _ = 1, math.random(3, 5) do
 		local s = math.random(6, 13)
@@ -504,7 +504,7 @@ end
 for _ = 1, 90 do
 	local a = math.random() * math.pi * 2
 	local r = math.random(42, 95)
-	local y = math.random(200, 380)
+	local y = math.random(300, 560)
 	local s = math.random(1, 2.4)
 	local star = makePart(deco, Vector3.new(s, s, s),
 		CFrame.new(TOWER_POSITION + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)),
@@ -514,7 +514,7 @@ for _ = 1, 90 do
 end
 
 local moon = makePart(deco, Vector3.new(26, 26, 26),
-	CFrame.new(TOWER_POSITION + Vector3.new(-120, 360, -160)),
+	CFrame.new(TOWER_POSITION + Vector3.new(-120, 540, -160)),
 	Color3.fromRGB(245, 245, 220), Enum.Material.Neon, "Moon")
 moon.Shape = Enum.PartType.Ball
 moon.CanCollide = false
