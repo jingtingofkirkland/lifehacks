@@ -5,6 +5,8 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+    # labeled/unlabeled included so adding the skip-e2e label re-runs CI
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 jobs:
   tests:
@@ -56,6 +58,10 @@ jobs:
 
   e2e:
     name: End-to-end tests
+    # Fast lane: label a PR `skip-e2e` to skip the slow Playwright suite
+    # when a change must ship urgently (e.g. a Roblox template update).
+    # Tests + Production build still run.
+    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-e2e')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
