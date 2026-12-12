@@ -12,8 +12,10 @@ const templates = [
   {
     id: 'parkour100',
     title: 'Parkour 100 · 一百层跑酷',
-    file: '/downloads/roblox/parkour100.lua',
-    fileName: 'parkour100.lua',
+    file: '/downloads/roblox/parkour100.rbxmx',
+    fileName: 'parkour100.rbxmx',
+    scriptFile: '/downloads/roblox/parkour100.lua',
+    scriptFileName: 'parkour100.lua',
     image: '/images/roblox-parkour100.jpg',
     imageAlt:
       'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
@@ -87,24 +89,35 @@ export default function RobloxTemplatesPage() {
                   className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-full px-7 py-3.5 transition-colors"
                 >
                   <Download className="w-5 h-5" />
-                  Download {t.fileName} · 下载脚本
+                  Download {t.fileName} · 下载模板（拖进 Studio 就能玩）
+                </a>
+                <a
+                  href={t.scriptFile}
+                  download={t.scriptFileName}
+                  className="inline-flex items-center gap-2 ml-3 mt-3 sm:mt-0 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold rounded-full px-7 py-3.5 transition-colors"
+                >
+                  <Download className="w-5 h-5" />
+                  {t.scriptFileName} · 脚本版
                 </a>
 
                 <div className="mt-8 text-white/60 text-sm leading-relaxed space-y-2">
                   <p className="font-semibold text-white/80">How to import · 怎么导入</p>
                   <p>
-                    1. Download the .lua file. 2. Drag it into your Roblox Studio
-                    window — or copy everything in the file and paste it into a
-                    Script inside <strong>ServerScriptService</strong>. 3. Press{' '}
-                    <strong>Play</strong>. The tower builds itself next to your
-                    existing scene and won&apos;t break anything you already made.
-                    Delete the Script to remove it.
+                    Easiest: download the <strong>.rbxmx</strong> template and drag
+                    it straight into your Roblox Studio window, then press{' '}
+                    <strong>Play</strong>. Or use the .lua script version: copy
+                    everything in the file and paste it into a Script inside{' '}
+                    <strong>ServerScriptService</strong>. The tower builds itself
+                    next to your existing scene and won&apos;t break anything you
+                    already made. Delete the Script to remove it.
                   </p>
                   <p>
-                    1. 下载 .lua 文件。2. 把文件拖进 Roblox Studio，或者把里面的字全部复制，
-                    贴到 <strong>ServerScriptService</strong> 里的一个 Script 里面。
-                    3. 点 <strong>Play</strong> 就能玩啦！塔会建在你原来的场景旁边，
-                    不会弄坏你原来的东西，不想要了删掉 Script 就行。
+                    最简单：下载 <strong>.rbxmx</strong> 模板文件，直接拖进 Roblox
+                    Studio 窗口，点 <strong>Play</strong> 就能玩。也可以用 .lua
+                    脚本版：把里面的字全部复制，贴到{' '}
+                    <strong>ServerScriptService</strong> 里的一个 Script 里面。
+                    塔会建在你原来的场景旁边，不会弄坏你原来的东西，
+                    不想要了删掉 Script 就行。
                   </p>
                 </div>
               </div>
