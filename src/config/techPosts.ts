@@ -18,6 +18,22 @@ export interface TechPost {
 
 export const techPosts: TechPost[] = [
   {
+    id: "roblox-templates",
+    title: "Roblox Templates — Free Lua Scripts for Roblox Studio",
+    description: "Downloadable Roblox Lua script templates you can drag straight into Roblox Studio. Start with Parkour 100: a 100-floor rainbow tower obby with checkpoints every 10 floors, multiplayer racing, and a push hand to shove your friends off.",
+    category: "Games",
+    date: "2026-12-11",
+    links: [
+      { label: "Browse & download templates 下载模板", url: "/tech/roblox/" },
+    ],
+    highlights: [
+      "One .lua file builds the whole scene — drag in, press Play",
+      "Parkour 100: 100 rainbow floors, checkpoint every 10",
+      "Multiplayer racing with a push hand",
+      "Delete the Script to remove it; your place stays untouched",
+    ],
+  },
+  {
     id: "neural-network-learns-to-jump",
     title: "A Hand-Built Neural Network Learns to Jump Stairs 手搓神经网络学跳台阶",
     description: "A stick figure, a tiny hand-written neural network (43 numbers, no ML libraries) and a genetic algorithm: watch it teach itself to jump three stairs left → right → right, then read exactly how the fitness function, selection and mutation work — and why backpropagation cannot even run on this problem.",
@@ -128,4 +144,4 @@ export const techPosts: TechPost[] = [
   },
 ];
 
-export const techCategories = ["All", "AI", "Data", "Space", "Web", "Mobile"];
+export const techCategories = ["All", "AI", "Data", "Space", "Web", "Mobile", "Games"];
