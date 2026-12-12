@@ -6,8 +6,8 @@
 		<Properties>
 			<string name="Name">Parkour 100</string>
 			<ProtectedString name="Source"><![CDATA[--[[
-	Parkour 100 v11 - Fancy Trap Edition 🌈🔥
-	Version: v11 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v12 - Fancy Trap Edition 🌈🔥
+	Version: v12 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -58,7 +58,7 @@ if not TOWER_POSITION then
 		TOWER_POSITION = Vector3.new(150, 0, 0)
 	end
 end
-print("🏰 Parkour 100 v11 built at", TOWER_POSITION, "- look for the green beacon!")
+print("🏰 Parkour 100 v12 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
@@ -319,7 +319,7 @@ do
 			pos = pos + Vector3.new(0, FLOOR_HEIGHT, 0)
 		else
 			if not sprint then angle = angle + ANGLE_STEP end
-			local step = sprint and 11 or 9
+			local step = sprint and 12 or 10
 			local dir = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 			pos = pos + dir * step + Vector3.new(0, FLOOR_HEIGHT, 0)
 		end
@@ -339,9 +339,9 @@ for floor = 1, TOTAL_FLOORS do
 	if isWin then
 		size = Vector3.new(16, 1, 16)
 	elseif isCheckpoint then
-		size = Vector3.new(14, 1, 14)
+		size = Vector3.new(15, 1, 15)
 	else
-		local s = 10.5 - (floor / TOTAL_FLOORS) * 2
+		local s = 11.5 - (floor / TOTAL_FLOORS) * 2
 		size = Vector3.new(s, 1, s)
 	end
 
@@ -373,7 +373,7 @@ for floor = 1, TOTAL_FLOORS do
 		-- left/right of your path) - pick the right one!
 		local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 		local side = Vector3.new(-heading.Z, 0, heading.X)
-		local offsets = {-12.5, 12.5, -25, 25}
+		local offsets = {-16, 16, -32, 32}
 		for t = 1, traps do
 			local trapAngle = angle
 			local trapPos = pos + side * offsets[t]
@@ -477,10 +477,10 @@ for floor = 1, TOTAL_FLOORS do
 	if not isCheckpoint and not isSprint and not isWin then
 		if floor % 5 == 3 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
-				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 3, phase = floor})
+				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 6, phase = floor})
 		elseif floor % 8 == 5 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
-				dir = Vector3.new(0, 1, 0), amp = 2, phase = floor})
+				dir = Vector3.new(0, 1, 0), amp = 3.5, phase = floor})
 		end
 	end
 end
@@ -488,7 +488,7 @@ end
 RunService.Heartbeat:Connect(function()
 	local t = os.clock()
 	for _, m in ipairs(movers) do
-		local offset = math.sin(t * 0.8 + m.phase) * (m.amp or 3)
+		local offset = math.sin(t * 0.7 + m.phase) * (m.amp or 3)
 		m.part.CFrame = m.base + m.dir * offset
 	end
 	for _, p in ipairs(pickups) do
