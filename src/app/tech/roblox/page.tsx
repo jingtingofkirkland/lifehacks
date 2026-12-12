@@ -72,8 +72,8 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v5 — re-run teleports you to the tower, beacon,
-                  checkpoint button · 已更新到 v5
+                  Updated Dec 11, 2026 · v6 — taller floors (no more squeezing), beacon,
+                  checkpoint button · 已更新到 v6
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
