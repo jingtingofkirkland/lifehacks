@@ -21,9 +21,9 @@ const templates = [
     imageAlt:
       'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
     description:
-      'A fancy 100-floor rainbow tower. Every floor has platforms in several directions — pick the right way! Red lava platforms kill you, fake platforms vanish under your feet, and the real one hides a tiny white dot in the middle. Checkpoints every 10 floors, friends can join, and everyone gets a push tool.',
+      'A fancy 100-floor rainbow tower, now in English! Gentle turns, straight sprint sections with speed pads, speed & jump pickup orbs, and sliding platforms. Every floor has platforms in several directions — pick the right way! Red lava kills you, fake platforms vanish, and the real one hides a tiny white dot. Checkpoint every 10 floors; press R or tap the on-screen button to go back. Friends can join, and everyone gets a push tool.',
     descriptionZh:
-      '一百层彩虹塔，每层多个方向的台阶要选准方向：红色 lava 踩上就死，假台阶踩上消失，真台阶中间藏着一个白色小圆点。每 10 层一个存档点，可以多人一起玩，还有推推手！',
+      '一百层彩虹塔（英文版）：转弯更缓、直线冲刺+加速垫、加速球/跳跳球、平移平台。每层多个方向选准方向，lava 踩上就死、假台阶踩上消失、真台阶藏白色小圆点。每 10 层存档，掉下去按 R 或点按钮回存档点。',
     features: [
       { icon: Flame, label: 'Lava traps · lava 陷阱' },
       { icon: Ghost, label: 'Fake platforms · 假台阶' },
@@ -70,7 +70,11 @@ export default function RobloxTemplatesPage() {
                 className="w-full aspect-video object-cover"
               />
               <div className="p-8">
-                <h2 className="text-3xl font-bold text-white mb-3">{t.title}</h2>
+                <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
+                <p className="text-emerald-300/90 text-sm font-semibold mb-3">
+                  Updated Dec 11, 2026 · v3 — English, sprint straights, pickups,
+                  checkpoint button · 已更新到 v3
+                </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
 
