@@ -21,13 +21,13 @@ const templates = [
     imageAlt:
       'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
     description:
-      'A fancy 100-floor rainbow tower, now in English! Gentle turns, straight sprint sections with speed pads, speed & jump pickup orbs, and sliding platforms. Every floor has platforms in several directions — pick the right way! Red lava kills you, fake platforms vanish, and the real one hides a tiny white dot. Checkpoint every 10 floors; press R or tap the on-screen button to go back. Friends can join, and everyone gets a push tool.',
+      'A fancy 100-floor rainbow tower, now in English! Gentle turns, straight sprint sections with speed pads, speed & jump pickup orbs, and sliding platforms. Every floor has platforms in several directions — pick the right way! Red lava kills you, fake platforms vanish, and the real one hides a tiny white dot. Checkpoint every 5 floors; press R or tap the on-screen button to go back. Friends can join, and everyone gets a push tool.',
     descriptionZh:
-      '一百层彩虹塔（英文版）：转弯更缓、直线冲刺+加速垫、加速球/跳跳球、平移平台。每层多个方向选准方向，lava 踩上就死、假台阶踩上消失、真台阶藏白色小圆点。每 10 层存档，掉下去按 R 或点按钮回存档点。',
+      '一百层彩虹塔（英文版）：转弯更缓、直线冲刺+加速垫、加速球/跳跳球、平移平台。每层多个方向选准方向，lava 踩上就死、假台阶踩上消失、真台阶藏白色小圆点。每 5 层存档，掉下去按 R 或点按钮回存档点。',
     features: [
       { icon: Flame, label: 'Lava traps · lava 陷阱' },
       { icon: Ghost, label: 'Fake platforms · 假台阶' },
-      { icon: Star, label: 'Checkpoint every 10 floors · 每 10 层存档' },
+      { icon: Star, label: 'Checkpoint every 5 floors · 每 5 层存档' },
       { icon: Users, label: 'Multiplayer + push tool · 多人 + 推推手' },
       { icon: Zap, label: 'Sprint straights + speed pads · 直线冲刺 + 加速垫' },
       { icon: Rocket, label: 'Speed & jump pickups · 加速球 + 跳跳球' },
@@ -72,8 +72,8 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v13 — power-up effects on your body,
-                  checkpoint button · 已更新到 v13
+                  Updated Dec 11, 2026 · v14 — checkpoint respawn every 5 floors,
+                  checkpoint button · 已更新到 v14
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
