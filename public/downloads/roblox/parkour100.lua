@@ -1,6 +1,6 @@
 --[[
-	Parkour 100 v7 - Fancy Trap Edition 🌈🔥
-	Version: v7 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v8 - Fancy Trap Edition 🌈🔥
+	Version: v8 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -31,7 +31,7 @@ local StarterPack = game:GetService("StarterPack")
 
 -- ===== Settings you can change =====
 local TOTAL_FLOORS = 100                        -- how many floors
-local TOWER_POSITION = Vector3.new(150, 0, 0)   -- where the tower is built (change to move it)
+local TOWER_POSITION = nil                      -- auto: builds next to your spawn point
 local FLOOR_HEIGHT = 5                        -- height of each floor
 local TOWER_RADIUS = 26                         -- tower radius (bigger circle = gentler turns)
 local ANGLE_STEP = 0.22                         -- turn per floor in radians (smaller = gentler, less camera turning)
@@ -40,6 +40,18 @@ local TRAPS_ENABLED = true                      -- true = trap platforms on, fal
 -- remove the old tower if one was built before
 local old = workspace:FindFirstChild("Parkour 100") or workspace:FindFirstChild("一百层跑酷")
 if old then old:Destroy() end
+
+-- build the tower right next to YOUR spawn point, so you can always see it
+if not TOWER_POSITION then
+	local yourSpawn = workspace:FindFirstChildOfClass("SpawnLocation", true)
+	if yourSpawn then
+		local sp = yourSpawn.Position
+		TOWER_POSITION = Vector3.new(sp.X + 75, 0, sp.Z)
+	else
+		TOWER_POSITION = Vector3.new(150, 0, 0)
+	end
+end
+print("🏰 Parkour 100 v8 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
