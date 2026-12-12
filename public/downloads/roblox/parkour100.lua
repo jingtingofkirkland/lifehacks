@@ -4,11 +4,13 @@
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
 	2. Press the Play button and start jumping!
+	   (Pasting into the Command Bar only previews the tower -
+	   traps/checkpoints won't work that way. Use a Script + Play!)
 
 	How to play:
 	- 100 floors - reach the top to win 🏆
 	- Every floor has platforms in different directions. Pick the right way!
-	- 🔥 Red lava platforms kill you
+	- 🔥 Red lava platforms kill you. 🧊 Ice platforms make you slide!
 	- 👻 Fake platforms look just like the real one, but vanish under your feet
 	- ⭐ Secret: the real platform has a tiny white glowing dot in the middle.
 	  Higher up, the dot gets smaller and there are more fakes - look closely!
@@ -192,6 +194,37 @@ local function makeFakeTrap(pos, size, angle, color)
 	return fake
 end
 
+-- ice platform: super slippery, you slide fast and might fly off!
+local function makeIceTrap(pos, size, angle)
+	local ice = makePart(tower, size,
+		CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+		Color3.fromRGB(170, 225, 255), Enum.Material.Ice, "🧊IcePlatform")
+	ice.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.05, 0.5)
+	local busy = false
+	ice.Touched:Connect(function(hit)
+		if busy then return end
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local hrp = character and character:FindFirstChild("HumanoidRootPart")
+		if not (player and humanoid and hrp) then return end
+		busy = true
+		-- slide! boost speed in the direction you're facing
+		humanoid.WalkSpeed = 30
+		player:SetAttribute("SpeedUntil", os.clock() + 2)
+		local look = hrp.CFrame.LookVector
+		hrp.AssemblyLinearVelocity = Vector3.new(look.X * 26, hrp.AssemblyLinearVelocity.Y, look.Z * 26)
+		task.delay(2.1, function()
+			if humanoid.Parent and os.clock() >= (player:GetAttribute("SpeedUntil") or 0) then
+				humanoid.WalkSpeed = 16
+			end
+		end)
+		task.wait(1)
+		busy = false
+	end)
+	return ice
+end
+
 -- the real platform's secret mark: a tiny white glowing dot (smaller higher up)
 local function addRealMark(platform, floor)
 	local dotSize = math.max(0.35, 1.1 - (floor / TOTAL_FLOORS) * 0.75)
@@ -321,10 +354,13 @@ for floor = 1, TOTAL_FLOORS do
 			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
 			local trapDir = Vector3.new(-math.sin(trapAngle), 0, math.cos(trapAngle))
 			local trapPos = pos + trapDir * 11
-			if (floor + t) % 2 == 0 then
+			local kind = (floor + t) % 3
+			if kind == 0 then
 				makeLavaTrap(trapPos, size, trapAngle)
-			else
+			elseif kind == 1 then
 				makeFakeTrap(trapPos, size, trapAngle, color)
+			else
+				makeIceTrap(trapPos, size, trapAngle)
 			end
 		end
 	end
