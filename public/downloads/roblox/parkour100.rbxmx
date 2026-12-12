@@ -19,8 +19,10 @@
 	- 👻 假台阶长得和真台阶很像，踩上去会消失掉下去（过几秒会变回来）
 	- ⭐ 小秘密：真台阶正中间有一个小小的白色发光圆点，假台阶没有！
 	  越往上圆点越小、假台阶越多，要仔细看哦
-	- 每 10 层是存档点，死了、或者掉下去超过几层，都会自动回到最近的存档点
-- 按 R 键也可以随时回到存档点
+	- 每 10 层是存档点，死了会回到最近的存档点
+- 掉下去不强制送回：想回去就按 R 键，或者点屏幕右下角的按钮
+- 每 10 层里有 3 层是直线冲刺，踩加速垫跑得飞快 💨
+- ⚡ 加速球跑得更快，🦘 跳跳球跳得超高，可以连跳好几层
 	- 朋友进来可以一起跳，还能用推推手把别人挤下去 😆
 	不想要了，把这个 Script 删掉就行，不会弄坏你原来的东西。
 ]]
@@ -204,7 +206,30 @@ end
 
 -- ===== 一百层平台 =====
 local movers = {}
+local pickups = {}
 local winEmitter = nil
+
+-- 道具效果：加速 / 跳高，都有时间限制
+local function giveSpeed(player, humanoid, seconds)
+	humanoid.WalkSpeed = 34
+	player:SetAttribute("SpeedUntil", os.clock() + seconds)
+	task.delay(seconds + 0.1, function()
+		if humanoid.Parent and os.clock() >= (player:GetAttribute("SpeedUntil") or 0) then
+			humanoid.WalkSpeed = 16
+		end
+	end)
+end
+local function giveJump(player, humanoid, seconds)
+	humanoid.JumpPower = 90
+	humanoid.JumpHeight = 15
+	player:SetAttribute("JumpUntil", os.clock() + seconds)
+	task.delay(seconds + 0.1, function()
+		if humanoid.Parent and os.clock() >= (player:GetAttribute("JumpUntil") or 0) then
+			humanoid.JumpPower = 50
+			humanoid.JumpHeight = 7.2
+		end
+	end)
+end
 
 local function onPlatformTouched(floor, platform)
 	return function(hit)
@@ -228,12 +253,32 @@ local function onPlatformTouched(floor, platform)
 	end
 end
 
+-- 先算好每一层的位置：大部分层慢慢转弯（弧度小，不用猛转镜头），
+-- 每 10 层里的第 4、5、6 层是直线冲刺段（不转弯，一路往前冲）
+local floorPos = {}
+local floorAngle = {}
+do
+	local angle = 0
+	local pos = TOWER_POSITION + Vector3.new(TOWER_RADIUS, 2, 0)
+	for floor = 1, TOTAL_FLOORS do
+		local sprint = (floor % 10 == 4 or floor % 10 == 5 or floor % 10 == 6)
+		if floor == 1 then
+			pos = pos + Vector3.new(0, FLOOR_HEIGHT, 0)
+		else
+			if not sprint then angle = angle + ANGLE_STEP end
+			local step = sprint and 7 or 5.2
+			local dir = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+			pos = pos + dir * step + Vector3.new(0, FLOOR_HEIGHT, 0)
+		end
+		floorPos[floor] = pos
+		floorAngle[floor] = angle
+	end
+end
+
 for floor = 1, TOTAL_FLOORS do
-	local angle = floor * ANGLE_STEP
-	local pos = TOWER_POSITION + Vector3.new(
-		math.cos(angle) * TOWER_RADIUS,
-		2 + floor * FLOOR_HEIGHT,
-		math.sin(angle) * TOWER_RADIUS)
+	local angle = floorAngle[floor]
+	local pos = floorPos[floor]
+	local isSprint = (floor % 10 == 4 or floor % 10 == 5 or floor % 10 == 6)
 	local isCheckpoint = (floor % 10 == 0)
 	local isWin = (floor == TOTAL_FLOORS)
 
@@ -266,7 +311,7 @@ for floor = 1, TOTAL_FLOORS do
 	platform.Touched:Connect(onPlatformTouched(floor, platform))
 
 	-- 普通层：放陷阱台阶在其他方向，真台阶带白色小圆点标记
-	if not isCheckpoint and not isWin then
+	if not isCheckpoint and not isWin and not isSprint then
 		if TRAPS_ENABLED then
 			addRealMark(platform, floor)
 		end
@@ -274,10 +319,8 @@ for floor = 1, TOTAL_FLOORS do
 		for t = 1, traps do
 			-- 陷阱分布在塔的其他方向，要绕着塔选方向
 			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
-			local trapPos = TOWER_POSITION + Vector3.new(
-				math.cos(trapAngle) * TOWER_RADIUS,
-				2 + floor * FLOOR_HEIGHT,
-				math.sin(trapAngle) * TOWER_RADIUS)
+			local trapDir = Vector3.new(-math.sin(trapAngle), 0, math.cos(trapAngle))
+			local trapPos = pos + trapDir * 7.5
 			if (floor + t) % 2 == 0 then
 				makeLavaTrap(trapPos, size, trapAngle)
 			else
@@ -327,22 +370,72 @@ for floor = 1, TOTAL_FLOORS do
 		winEmitter.Parent = platform
 	end
 
-	-- 有些真平台会慢慢左右移动（陷阱不动，要看准时机）
-	if floor % 7 == 3 and not isCheckpoint then
-		table.insert(movers, {
-			part = platform,
-			base = platform.CFrame,
-			dir = Vector3.new(-math.sin(angle), 0, math.cos(angle)),
-			phase = floor,
-		})
+	-- 直线冲刺段的第一层有加速垫，踩上去跑得飞快
+	if floor % 10 == 4 and not isWin then
+		makeSign(platform, "💨 直线冲刺！", Color3.fromRGB(170, 240, 255))
+		local pad = makePart(tower, Vector3.new(4, 0.5, 4),
+			CFrame.new(pos + Vector3.new(0, 0.8, 0)),
+			Color3.fromRGB(80, 200, 255), Enum.Material.Neon, "加速垫")
+		pad.CanCollide = false
+		pad.Touched:Connect(function(hit)
+			local character = hit.Parent
+			local player = character and Players:GetPlayerFromCharacter(character)
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if player and humanoid then giveSpeed(player, humanoid, 5) end
+		end)
+	end
+
+	-- 道具球：⚡加速 / 🦘跳高，吃掉后过一会儿会回来
+	if floor % 6 == 2 or floor % 6 == 5 then
+		local isSpeed = (floor % 6 == 2)
+		local orb = makePart(tower, Vector3.new(2, 2, 2),
+			CFrame.new(pos + Vector3.new(0, 3.5, 0)),
+			isSpeed and Color3.fromRGB(255, 220, 60) or Color3.fromRGB(90, 255, 140),
+			Enum.Material.Neon, isSpeed and "⚡加速球" or "🦘跳跳球")
+		orb.Shape = Enum.PartType.Ball
+		orb.CanCollide = false
+		makeSign(orb, isSpeed and "⚡" or "🦘", Color3.fromRGB(255, 255, 255))
+		table.insert(pickups, {part = orb, baseY = pos.Y + 3.5, phase = floor})
+		local busy = false
+		orb.Touched:Connect(function(hit)
+			if busy then return end
+			local character = hit.Parent
+			local player = character and Players:GetPlayerFromCharacter(character)
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not (player and humanoid) then return end
+			busy = true
+			if isSpeed then giveSpeed(player, humanoid, 6) else giveJump(player, humanoid, 8) end
+			orb.Transparency = 1
+			orb.CanTouch = false
+			task.wait(15)
+			orb.Transparency = 0
+			orb.CanTouch = true
+			busy = false
+		end)
+	end
+
+	-- 有些真平台会慢慢平移：左右滑的、上下浮的（陷阱不动，要看准时机）
+	if not isCheckpoint and not isSprint and not isWin then
+		if floor % 7 == 3 then
+			table.insert(movers, {part = platform, base = platform.CFrame,
+				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 3, phase = floor})
+		elseif floor % 9 == 5 then
+			table.insert(movers, {part = platform, base = platform.CFrame,
+				dir = Vector3.new(0, 1, 0), amp = 2, phase = floor})
+		end
 	end
 end
 
 RunService.Heartbeat:Connect(function()
 	local t = os.clock()
 	for _, m in ipairs(movers) do
-		local offset = math.sin(t * 0.8 + m.phase) * 3
+		local offset = math.sin(t * 0.8 + m.phase) * (m.amp or 3)
 		m.part.CFrame = m.base + m.dir * offset
+	end
+	for _, p in ipairs(pickups) do
+		local pos = p.part.Position
+		p.part.CFrame = CFrame.new(pos.X, p.baseY + math.sin(t * 2 + p.phase) * 0.5, pos.Z)
+			* CFrame.Angles(0, t * 2 + p.phase, 0)
 	end
 end)
 
@@ -496,24 +589,15 @@ Players.PlayerAdded:Connect(function(player)
 	end
 end)
 
--- 掉下去就送回存档点：不管死没死，只要比自己到过的最高层低了 4 层以上，
--- 就自动回到最近的存档点，不用从头爬（以前掉到地面没死要重爬，太惨了）
+-- 掉下去不强制送回存档点：小朋友自己选——爬回来、按 R、或者点按钮。
+-- 只有掉进虚空（掉到地图下面）才自动送回，免得卡住。
 task.spawn(function()
 	while true do
-		task.wait(0.3)
+		task.wait(0.5)
 		for _, player in ipairs(Players:GetPlayers()) do
-			local character = player.Character
-			local hrp = character and character:FindFirstChild("HumanoidRootPart")
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			local leaderstats = player:FindFirstChild("leaderstats")
-			local stage = leaderstats and leaderstats:FindFirstChild("层数")
-			if hrp and humanoid and humanoid.Health > 0 and stage and stage.Value >= 1 then
-				local highestY = 2 + stage.Value * FLOOR_HEIGHT
-				local lastTp = player:GetAttribute("LastTeleport") or 0
-				if hrp.Position.Y < highestY - 12 and os.clock() - lastTp > 1 then
-					player:SetAttribute("LastTeleport", os.clock())
-					teleportToCheckpoint(player)
-				end
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp.Position.Y < -30 then
+				teleportToCheckpoint(player)
 			end
 		end
 	end
@@ -543,12 +627,32 @@ pcall(function()
 	localScript.Source = [[
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = game:GetService("Players").LocalPlayer
+local function goBack()
+	ReplicatedStorage:WaitForChild("回到存档点"):FireServer()
+end
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
-	if input.KeyCode == Enum.KeyCode.R then
-		ReplicatedStorage:WaitForChild("回到存档点"):FireServer()
-	end
+	if input.KeyCode == Enum.KeyCode.R then goBack() end
 end)
+-- 屏幕右下角大按钮，点一下回存档点（手机/平板也能点）
+local gui = Instance.new("ScreenGui")
+gui.Name = "回存档点按钮"
+gui.ResetOnSpawn = false
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0, 190, 0, 56)
+button.Position = UDim2.new(1, -206, 1, -72)
+button.BackgroundColor3 = Color3.fromRGB(255, 170, 40)
+button.TextColor3 = Color3.fromRGB(255, 255, 255)
+button.Font = Enum.Font.FredokaOne
+button.TextScaled = true
+button.Text = "⭐ 回到存档点 (R)"
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 16)
+corner.Parent = button
+button.Parent = gui
+button.MouseButton1Click:Connect(goBack)
+gui.Parent = player:WaitForChild("PlayerGui")
 ]]
 	localScript.Parent = scripts
 end)
