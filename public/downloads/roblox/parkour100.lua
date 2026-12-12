@@ -30,8 +30,8 @@ local StarterPack = game:GetService("StarterPack")
 local TOTAL_FLOORS = 100                        -- how many floors
 local TOWER_POSITION = Vector3.new(150, 0, 0)   -- where the tower is built (change to move it)
 local FLOOR_HEIGHT = 3.2                        -- height of each floor
-local TOWER_RADIUS = 20                         -- tower radius (bigger circle = gentler turns)
-local ANGLE_STEP = 0.25                         -- turn per floor in radians (smaller = gentler, less camera turning)
+local TOWER_RADIUS = 26                         -- tower radius (bigger circle = gentler turns)
+local ANGLE_STEP = 0.22                         -- turn per floor in radians (smaller = gentler, less camera turning)
 local TRAPS_ENABLED = true                      -- true = trap platforms on, false = easy mode
 
 -- remove the old tower if one was built before
@@ -105,7 +105,7 @@ colorCorrection.Parent = Lighting
 
 -- ===== Start disc =====
 local startPos = TOWER_POSITION + Vector3.new(0, 1, 0)
-local startDisc = makePart(tower, Vector3.new(2, 50, 50),
+local startDisc = makePart(tower, Vector3.new(2, 64, 64),
 	CFrame.new(startPos) * CFrame.Angles(0, 0, math.rad(90)),
 	Color3.fromRGB(90, 220, 130), Enum.Material.Grass, "Start")
 startDisc.Shape = Enum.PartType.Cylinder
@@ -123,7 +123,7 @@ spawn.Parent = tower
 -- glowing pillars around the start
 for i = 0, 7 do
 	local a = i / 8 * math.pi * 2
-	local pos = startPos + Vector3.new(math.cos(a) * 23, 5, math.sin(a) * 23)
+	local pos = startPos + Vector3.new(math.cos(a) * 30, 5, math.sin(a) * 30)
 	makePart(tower, Vector3.new(1.2, 10, 1.2), CFrame.new(pos),
 		Color3.fromHSV(i / 8, 0.7, 1), Enum.Material.Neon, "LightPillar")
 end
@@ -259,7 +259,7 @@ do
 			pos = pos + Vector3.new(0, FLOOR_HEIGHT, 0)
 		else
 			if not sprint then angle = angle + ANGLE_STEP end
-			local step = sprint and 7 or 5.2
+			local step = sprint and 9.5 or 7.8
 			local dir = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 			pos = pos + dir * step + Vector3.new(0, FLOOR_HEIGHT, 0)
 		end
@@ -313,7 +313,7 @@ for floor = 1, TOTAL_FLOORS do
 			-- traps spread around the real platform - choose your direction
 			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
 			local trapDir = Vector3.new(-math.sin(trapAngle), 0, math.cos(trapAngle))
-			local trapPos = pos + trapDir * 7.5
+			local trapPos = pos + trapDir * 11
 			if (floor + t) % 2 == 0 then
 				makeLavaTrap(trapPos, size, trapAngle)
 			else
@@ -409,10 +409,10 @@ for floor = 1, TOTAL_FLOORS do
 
 	-- some real platforms slide sideways or bob up/down (traps stay still)
 	if not isCheckpoint and not isSprint and not isWin then
-		if floor % 7 == 3 then
+		if floor % 5 == 3 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
 				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 3, phase = floor})
-		elseif floor % 9 == 5 then
+		elseif floor % 8 == 5 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
 				dir = Vector3.new(0, 1, 0), amp = 2, phase = floor})
 		end
@@ -439,7 +439,7 @@ deco.Parent = tower
 
 for _ = 1, 40 do
 	local a = math.random() * math.pi * 2
-	local r = math.random(30, 58)
+	local r = math.random(42, 72)
 	local y = math.random(8, 310)
 	local center = TOWER_POSITION + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 	for _ = 1, math.random(3, 5) do
@@ -455,7 +455,7 @@ end
 
 for floor = 12, 96, 12 do
 	local a = floor * 0.55 + 2.2
-	local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 36, 2 + floor * FLOOR_HEIGHT, math.sin(a) * 36)
+	local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 48, 2 + floor * FLOOR_HEIGHT, math.sin(a) * 48)
 	local island = makePart(deco, Vector3.new(10, 4, 10),
 		CFrame.new(pos) * CFrame.Angles(math.pi, 0, 0),
 		Color3.fromRGB(110, 200, 110), Enum.Material.Grass, "FloatingIsland")
@@ -479,7 +479,7 @@ for ringFloor = 25, 100, 25 do
 	local y = 2 + ringFloor * FLOOR_HEIGHT
 	for i = 0, 23 do
 		local a = i / 24 * math.pi * 2
-		local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 28, y, math.sin(a) * 28)
+		local pos = TOWER_POSITION + Vector3.new(math.cos(a) * 40, y, math.sin(a) * 40)
 		local seg = makePart(deco, Vector3.new(5.5, 0.8, 0.8),
 			CFrame.new(pos) * CFrame.Angles(0, -a + math.pi / 2, 0),
 			Color3.fromHSV(i / 24, 0.75, 1), Enum.Material.Neon, "RainbowRing")
