@@ -1,0 +1,138 @@
+import Link from 'next/link';
+import { ArrowLeft, Download, Flame, Ghost, Star, Users } from 'lucide-react';
+
+export const metadata = {
+  title: 'Roblox Templates - Great Seattle Life Hacks',
+  description:
+    'Free Roblox Lua script templates you can download and import straight into Roblox Studio. Parkour 100: a 100-floor rainbow tower with lava traps, fake platforms, checkpoints, and multiplayer push fun.',
+  alternates: { canonical: 'https://lifehacks.zeey-app.net/tech/roblox/' },
+};
+
+const templates = [
+  {
+    id: 'parkour100',
+    title: 'Parkour 100 · 一百层跑酷',
+    file: '/downloads/roblox/parkour100.rbxmx',
+    fileName: 'parkour100.rbxmx',
+    scriptFile: '/downloads/roblox/parkour100.lua',
+    scriptFileName: 'parkour100.lua',
+    image: '/images/roblox-parkour100.jpg',
+    imageAlt:
+      'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
+    description:
+      'A fancy 100-floor rainbow tower. Every floor has platforms in several directions — pick the right way! Red lava platforms kill you, fake platforms vanish under your feet, and the real one hides a tiny white dot in the middle. Checkpoints every 10 floors, friends can join, and everyone gets a push tool.',
+    descriptionZh:
+      '一百层彩虹塔，每层多个方向的台阶要选准方向：红色 lava 踩上就死，假台阶踩上消失，真台阶中间藏着一个白色小圆点。每 10 层一个存档点，可以多人一起玩，还有推推手！',
+    features: [
+      { icon: Flame, label: 'Lava traps · lava 陷阱' },
+      { icon: Ghost, label: 'Fake platforms · 假台阶' },
+      { icon: Star, label: 'Checkpoint every 10 floors · 每 10 层存档' },
+      { icon: Users, label: 'Multiplayer + push tool · 多人 + 推推手' },
+    ],
+  },
+];
+
+export default function RobloxTemplatesPage() {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-blue-950 to-slate-900">
+      <div className="relative z-10 container max-w-5xl mx-auto px-6 pt-8 pb-16">
+        <Link
+          href="/tech/"
+          className="inline-flex items-center text-white/60 hover:text-white transition-colors mb-12"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to AI Techs
+        </Link>
+
+        <div className="text-center mb-14">
+          <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 tracking-tight">
+            Roblox Templates
+          </h1>
+          <p className="text-xl text-white/60 max-w-2xl mx-auto">
+            Free Lua scripts you can download and import straight into Roblox
+            Studio. 免费脚本，下载后直接导入 Roblox Studio 就能玩。
+          </p>
+        </div>
+
+        <div className="space-y-10">
+          {templates.map((t) => (
+            <article
+              key={t.id}
+              className="bg-white/5 border border-white/10 rounded-3xl overflow-hidden"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={t.image}
+                alt={t.imageAlt}
+                className="w-full aspect-video object-cover"
+              />
+              <div className="p-8">
+                <h2 className="text-3xl font-bold text-white mb-3">{t.title}</h2>
+                <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
+                <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
+
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+                  {t.features.map((f) => (
+                    <li
+                      key={f.label}
+                      className="flex items-center gap-3 text-white/80 text-sm bg-white/5 border border-white/10 rounded-xl px-4 py-3"
+                    >
+                      <f.icon className="w-5 h-5 text-amber-300 shrink-0" />
+                      {f.label}
+                    </li>
+                  ))}
+                </ul>
+
+                <a
+                  href={t.file}
+                  download={t.fileName}
+                  className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-full px-7 py-3.5 transition-colors"
+                >
+                  <Download className="w-5 h-5" />
+                  Download {t.fileName} · 下载模板（拖进 Studio 就能玩）
+                </a>
+                <a
+                  href={t.scriptFile}
+                  download={t.scriptFileName}
+                  className="inline-flex items-center gap-2 ml-3 mt-3 sm:mt-0 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold rounded-full px-7 py-3.5 transition-colors"
+                >
+                  <Download className="w-5 h-5" />
+                  {t.scriptFileName} · 脚本版
+                </a>
+
+                <div className="mt-8 text-white/60 text-sm leading-relaxed space-y-2">
+                  <p className="font-semibold text-white/80">How to import · 怎么导入</p>
+                  <p>
+                    Easiest: download the <strong>.rbxmx</strong> template and drag
+                    it straight into your Roblox Studio window, then press{' '}
+                    <strong>Play</strong>. Or use the .lua script version: copy
+                    everything in the file and paste it into a Script inside{' '}
+                    <strong>ServerScriptService</strong>. The tower builds itself
+                    next to your existing scene and won&apos;t break anything you
+                    already made. Delete the Script to remove it.
+                  </p>
+                  <p>
+                    最简单：下载 <strong>.rbxmx</strong> 模板文件，直接拖进 Roblox
+                    Studio 窗口，点 <strong>Play</strong> 就能玩。也可以用 .lua
+                    脚本版：把里面的字全部复制，贴到{' '}
+                    <strong>ServerScriptService</strong> 里的一个 Script 里面。
+                    塔会建在你原来的场景旁边，不会弄坏你原来的东西，
+                    不想要了删掉 Script 就行。
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <footer className="border-t border-white/10 py-8">
+        <div className="container max-w-5xl mx-auto px-6 text-center">
+          <p className="text-white/40 text-sm">
+            © {new Date().getFullYear()} Great Seattle Life Hacks
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
