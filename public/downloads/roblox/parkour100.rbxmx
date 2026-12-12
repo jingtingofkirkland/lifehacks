@@ -6,8 +6,8 @@
 		<Properties>
 			<string name="Name">Parkour 100</string>
 			<ProtectedString name="Source"><![CDATA[--[[
-	Parkour 100 v13 - Fancy Trap Edition 🌈🔥
-	Version: v13 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v14 - Fancy Trap Edition 🌈🔥
+	Version: v14 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -22,7 +22,7 @@
 	- 👻 Fake platforms look just like the real one, but vanish under your feet
 	- ⭐ Secret: the real platform has a tiny white glowing dot in the middle.
 	  Higher up, the dot gets smaller and there are more fakes - look closely!
-	- Checkpoint every 10 floors. Dying sends you back to the last checkpoint
+	- Checkpoint every 5 floors. Dying sends you back to the last checkpoint
 	- Falling does NOT force you back: press R or tap the button (bottom right)
 	- 3 floors in every 10 are a straight sprint with a speed pad 💨
 	- ⚡ Speed orb = run faster. 🦘 Jump orb = jump super high, skip floors!
@@ -58,7 +58,7 @@ if not TOWER_POSITION then
 		TOWER_POSITION = Vector3.new(150, 0, 0)
 	end
 end
-print("🏰 Parkour 100 v13 built at", TOWER_POSITION, "- look for the green beacon!")
+print("🏰 Parkour 100 v14 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
@@ -366,7 +366,7 @@ local function onPlatformTouched(floor, platform)
 		if stage and floor > stage.Value then
 			stage.Value = floor
 		end
-		if floor % 10 == 0 and floor > (player:GetAttribute("CheckpointFloor") or 0) then
+		if floor % 5 == 0 and floor > (player:GetAttribute("CheckpointFloor") or 0) then
 			player:SetAttribute("CheckpointFloor", floor)
 			player:SetAttribute("CheckpointPos", platform.Position + Vector3.new(0, 3, 0))
 		end
