@@ -72,7 +72,7 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v4 — roomier platforms, more moving platforms,
+                  Updated Dec 11, 2026 · v4 + web version — roomier platforms, play in browser,
                   checkpoint button · 已更新到 v4
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
@@ -90,6 +90,12 @@ export default function RobloxTemplatesPage() {
                   ))}
                 </ul>
 
+                <a
+                  href="/games/parkour100/"
+                  className="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-full px-7 py-3.5 transition-colors mr-3 mb-3"
+                >
+                  🎮 Play in browser · 网页版直接玩
+                </a>
                 <a
                   href={t.file}
                   download={t.fileName}
