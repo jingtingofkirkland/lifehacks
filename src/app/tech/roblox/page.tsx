@@ -72,8 +72,8 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v7 — taller floors, ice platforms, beacon,
-                  checkpoint button · 已更新到 v7
+                  Updated Dec 11, 2026 · v8 — builds next to your spawn, taller floors,
+                  checkpoint button · 已更新到 v8
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
