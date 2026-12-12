@@ -21,7 +21,7 @@ const templates = [
     imageAlt:
       'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
     description:
-      'A fancy 100-floor rainbow tower, now in English! Gentle turns, straight sprint sections with speed pads, speed & jump pickup orbs, and sliding platforms. Every floor has platforms in several directions — pick the right way! Red lava kills you, fake platforms vanish, and the real one hides a tiny white dot. Checkpoint every 10 floors; press R or tap the on-screen button to go back. Friends can join, and everyone gets a push tool.',
+      'A fancy 100-floor rainbow tower, now in English! Gentle turns, straight sprint sections with speed pads, speed & jump pickup orbs, and sliding platforms. Every floor has platforms in several directions — pick the right way! Red lava kills you, fake platforms vanish, and the real one hides a tiny white dot. Checkpoint every 5 floors; press R or tap the on-screen button to go back. Friends can join, and everyone gets a push tool.',
     descriptionZh:
       '一百层彩虹塔（英文版）：转弯更缓、直线冲刺+加速垫、加速球/跳跳球、平移平台。每层多个方向选准方向，lava 踩上就死、假台阶踩上消失、真台阶藏白色小圆点。每 5 层存档，掉下去按 R 或点按钮回存档点。',
     features: [
