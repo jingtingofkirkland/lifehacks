@@ -1,14 +1,17 @@
 --[[
-	Parkour 100 - Fancy Trap Edition 🌈🔥
+	Parkour 100 v7 - Fancy Trap Edition 🌈🔥
+	Version: v7 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
 	2. Press the Play button and start jumping!
+	   (Pasting into the Command Bar only previews the tower -
+	   traps/checkpoints won't work that way. Use a Script + Play!)
 
 	How to play:
 	- 100 floors - reach the top to win 🏆
 	- Every floor has platforms in different directions. Pick the right way!
-	- 🔥 Red lava platforms kill you
+	- 🔥 Red lava platforms kill you. 🧊 Ice platforms make you slide!
 	- 👻 Fake platforms look just like the real one, but vanish under your feet
 	- ⭐ Secret: the real platform has a tiny white glowing dot in the middle.
 	  Higher up, the dot gets smaller and there are more fakes - look closely!
@@ -29,7 +32,7 @@ local StarterPack = game:GetService("StarterPack")
 -- ===== Settings you can change =====
 local TOTAL_FLOORS = 100                        -- how many floors
 local TOWER_POSITION = Vector3.new(150, 0, 0)   -- where the tower is built (change to move it)
-local FLOOR_HEIGHT = 3.2                        -- height of each floor
+local FLOOR_HEIGHT = 5                        -- height of each floor
 local TOWER_RADIUS = 26                         -- tower radius (bigger circle = gentler turns)
 local ANGLE_STEP = 0.22                         -- turn per floor in radians (smaller = gentler, less camera turning)
 local TRAPS_ENABLED = true                      -- true = trap platforms on, false = easy mode
@@ -120,6 +123,13 @@ spawn.Anchored = true
 spawn.Neutral = true
 spawn.Parent = tower
 
+-- tall light beacon so you can spot the tower from anywhere
+local beacon = makePart(tower, Vector3.new(3, 340, 3),
+	CFrame.new(startPos + Vector3.new(0, 170, 0)),
+	Color3.fromRGB(120, 255, 170), Enum.Material.Neon, "Beacon")
+beacon.Transparency = 0.75
+beacon.CanCollide = false
+
 -- glowing pillars around the start
 for i = 0, 7 do
 	local a = i / 8 * math.pi * 2
@@ -183,6 +193,37 @@ local function makeFakeTrap(pos, size, angle, color)
 		busy = false
 	end)
 	return fake
+end
+
+-- ice platform: super slippery, you slide fast and might fly off!
+local function makeIceTrap(pos, size, angle)
+	local ice = makePart(tower, size,
+		CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+		Color3.fromRGB(170, 225, 255), Enum.Material.Ice, "🧊IcePlatform")
+	ice.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.05, 0.5)
+	local busy = false
+	ice.Touched:Connect(function(hit)
+		if busy then return end
+		local character = hit.Parent
+		local player = character and Players:GetPlayerFromCharacter(character)
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local hrp = character and character:FindFirstChild("HumanoidRootPart")
+		if not (player and humanoid and hrp) then return end
+		busy = true
+		-- slide! boost speed in the direction you're facing
+		humanoid.WalkSpeed = 30
+		player:SetAttribute("SpeedUntil", os.clock() + 2)
+		local look = hrp.CFrame.LookVector
+		hrp.AssemblyLinearVelocity = Vector3.new(look.X * 26, hrp.AssemblyLinearVelocity.Y, look.Z * 26)
+		task.delay(2.1, function()
+			if humanoid.Parent and os.clock() >= (player:GetAttribute("SpeedUntil") or 0) then
+				humanoid.WalkSpeed = 16
+			end
+		end)
+		task.wait(1)
+		busy = false
+	end)
+	return ice
 end
 
 -- the real platform's secret mark: a tiny white glowing dot (smaller higher up)
@@ -314,10 +355,13 @@ for floor = 1, TOTAL_FLOORS do
 			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
 			local trapDir = Vector3.new(-math.sin(trapAngle), 0, math.cos(trapAngle))
 			local trapPos = pos + trapDir * 11
-			if (floor + t) % 2 == 0 then
+			local kind = (floor + t) % 3
+			if kind == 0 then
 				makeLavaTrap(trapPos, size, trapAngle)
-			else
+			elseif kind == 1 then
 				makeFakeTrap(trapPos, size, trapAngle, color)
+			else
+				makeIceTrap(trapPos, size, trapAngle)
 			end
 		end
 	end
@@ -440,7 +484,7 @@ deco.Parent = tower
 for _ = 1, 40 do
 	local a = math.random() * math.pi * 2
 	local r = math.random(42, 72)
-	local y = math.random(8, 310)
+	local y = math.random(8, 480)
 	local center = TOWER_POSITION + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 	for _ = 1, math.random(3, 5) do
 		local s = math.random(6, 13)
@@ -490,7 +534,7 @@ end
 for _ = 1, 90 do
 	local a = math.random() * math.pi * 2
 	local r = math.random(42, 95)
-	local y = math.random(200, 380)
+	local y = math.random(300, 560)
 	local s = math.random(1, 2.4)
 	local star = makePart(deco, Vector3.new(s, s, s),
 		CFrame.new(TOWER_POSITION + Vector3.new(math.cos(a) * r, y, math.sin(a) * r)),
@@ -500,7 +544,7 @@ for _ = 1, 90 do
 end
 
 local moon = makePart(deco, Vector3.new(26, 26, 26),
-	CFrame.new(TOWER_POSITION + Vector3.new(-120, 360, -160)),
+	CFrame.new(TOWER_POSITION + Vector3.new(-120, 540, -160)),
 	Color3.fromRGB(245, 245, 220), Enum.Material.Neon, "Moon")
 moon.Shape = Enum.PartType.Ball
 moon.CanCollide = false
@@ -559,7 +603,10 @@ local function teleportToCheckpoint(player)
 	hrp.AssemblyLinearVelocity = Vector3.zero
 end
 
-Players.PlayerAdded:Connect(function(player)
+local function setupPlayer(player)
+	player.RespawnLocation = spawn
+	local oldStats = player:FindFirstChild("leaderstats")
+	if oldStats then oldStats:Destroy() end
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	leaderstats.Parent = player
@@ -580,7 +627,18 @@ Players.PlayerAdded:Connect(function(player)
 	for _, child in ipairs(backpack:GetChildren()) do
 		hookPushTool(player, child)
 	end
-end)
+	-- already in the game (script re-run)? bring them to the start right away
+	if player.Character then
+		task.spawn(function()
+			task.wait(0.2)
+			teleportToCheckpoint(player)
+		end)
+	end
+end
+Players.PlayerAdded:Connect(setupPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(setupPlayer, player)
+end
 
 -- Falling does NOT force you back: climb back, press R, or tap the button.
 -- Only falling into the void sends you back automatically, so nobody gets stuck.

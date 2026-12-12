@@ -72,8 +72,8 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v4 + web version — roomier platforms, play in browser,
-                  checkpoint button · 已更新到 v4
+                  Updated Dec 11, 2026 · v7 — taller floors, ice platforms, beacon,
+                  checkpoint button · 已更新到 v7
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
@@ -127,7 +127,7 @@ export default function RobloxTemplatesPage() {
                     already made. Delete the Script to remove it.
                   </p>
                   <p>
-                    最简单：下载 <strong>.rbxmx</strong> 模板文件，直接拖进 Roblox
+                    注意：贴到 Command Bar 只能看塔的样子，陷阱/存档不会生效；要真正玩请拖模板或贴到 Script 里再 Play。最简单：下载 <strong>.rbxmx</strong> 模板文件，直接拖进 Roblox
                     Studio 窗口，点 <strong>Play</strong> 就能玩。也可以用 .lua
                     脚本版：把里面的字全部复制，贴到{' '}
                     <strong>ServerScriptService</strong> 里的一个 Script 里面。
