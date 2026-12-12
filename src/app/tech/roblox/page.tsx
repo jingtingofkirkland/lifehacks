@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowLeft, Download, Flame, Ghost, Star, Users } from 'lucide-react';
+import { ArrowLeft, Download, Flame, Ghost, Rocket, Star, Users, Zap } from 'lucide-react';
+import ScriptCopy from './ScriptCopy';
 
 export const metadata = {
   title: 'Roblox Templates - Great Seattle Life Hacks',
@@ -28,6 +29,8 @@ const templates = [
       { icon: Ghost, label: 'Fake platforms · 假台阶' },
       { icon: Star, label: 'Checkpoint every 10 floors · 每 10 层存档' },
       { icon: Users, label: 'Multiplayer + push tool · 多人 + 推推手' },
+      { icon: Zap, label: 'Sprint straights + speed pads · 直线冲刺 + 加速垫' },
+      { icon: Rocket, label: 'Speed & jump pickups · 加速球 + 跳跳球' },
     ],
   },
 ];
@@ -99,6 +102,8 @@ export default function RobloxTemplatesPage() {
                   <Download className="w-5 h-5" />
                   {t.scriptFileName} · 脚本版
                 </a>
+
+                <ScriptCopy scriptFile={t.scriptFile} />
 
                 <div className="mt-8 text-white/60 text-sm leading-relaxed space-y-2">
                   <p className="font-semibold text-white/80">How to import · 怎么导入</p>
