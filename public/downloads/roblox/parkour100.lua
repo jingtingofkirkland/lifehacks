@@ -1,10 +1,19 @@
 --[[
-	一百层跑酷 · Fancy 版 🌈
+	一百层跑酷 · Fancy 陷阱版 🌈🔥
 	用法：
 	1. 把这个文件直接拖进 Roblox Studio，
 	   或者把里面的字全部复制，贴到 ServerScriptService 里的一个 Script 里面
 	2. 点上面的 Play 按钮，就能玩啦！
-	朋友进来可以一起跳，还能把别人挤下去哦。
+
+	玩法：
+	- 一共 100 层，跳到最顶层就赢啦 🏆
+	- 每一层有好几个台阶，在不同的方向，要选准方向跳！
+	- 🔥 红色的 lava 台阶踩上去就死
+	- 👻 假台阶长得和真台阶很像，踩上去会消失掉下去（过几秒会变回来）
+	- ⭐ 小秘密：真台阶正中间有一个小小的白色发光圆点，假台阶没有！
+	  越往上圆点越小、假台阶越多，要仔细看哦
+	- 每 10 层是存档点，死了会回到最近的存档点
+	- 朋友进来可以一起跳，还能用推推手把别人挤下去 😆
 	不想要了，把这个 Script 删掉就行，不会弄坏你原来的东西。
 ]]
 
@@ -19,6 +28,7 @@ local TOTAL_FLOORS = 100                        -- 一共多少层
 local TOWER_POSITION = Vector3.new(150, 0, 0)   -- 塔建在哪里（改数字可以换地方）
 local FLOOR_HEIGHT = 3.2                        -- 每层高多少
 local TOWER_RADIUS = 16                         -- 塔有多宽
+local TRAPS_ENABLED = true                      -- true = 有陷阱台阶，false = 只有真台阶（简单版）
 
 -- 如果以前建过，先拆掉旧的
 local old = workspace:FindFirstChild("一百层跑酷")
@@ -95,7 +105,7 @@ local startDisc = makePart(tower, Vector3.new(2, 38, 38),
 	CFrame.new(startPos) * CFrame.Angles(0, 0, math.rad(90)),
 	Color3.fromRGB(90, 220, 130), Enum.Material.Grass, "起点")
 startDisc.Shape = Enum.PartType.Cylinder
-makeSign(startDisc, "🏁 起点！跳上 100 层！", Color3.fromRGB(255, 240, 150))
+makeSign(startDisc, "🏁 起点！小心陷阱，跳上 100 层！", Color3.fromRGB(255, 240, 150))
 
 local spawn = Instance.new("SpawnLocation")
 spawn.Size = Vector3.new(8, 1, 8)
@@ -112,6 +122,75 @@ for i = 0, 7 do
 	local pos = startPos + Vector3.new(math.cos(a) * 17, 5, math.sin(a) * 17)
 	makePart(tower, Vector3.new(1.2, 10, 1.2), CFrame.new(pos),
 		Color3.fromHSV(i / 8, 0.7, 1), Enum.Material.Neon, "光柱")
+end
+
+-- ===== 陷阱台阶 =====
+-- 这一层放几个陷阱？越往上越多
+local function trapCountForFloor(floor)
+	if not TRAPS_ENABLED then return 0 end
+	if floor <= 20 then return 1 end
+	if floor <= 50 then return 2 end
+	if floor <= 80 then return 3 end
+	return 4
+end
+
+-- lava 台阶：红红的、冒火，踩上就死
+local function makeLavaTrap(pos, size, angle)
+	local lava = makePart(tower, size,
+		CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+		Color3.fromRGB(255, 70, 20), Enum.Material.Neon, "🔥lava陷阱")
+	local fire = Instance.new("Fire")
+	fire.Size = 6
+	fire.Heat = 8
+	fire.Color = Color3.fromRGB(255, 120, 30)
+	fire.SecondaryColor = Color3.fromRGB(255, 40, 10)
+	fire.Parent = lava
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 100, 40)
+	light.Range = 12
+	light.Brightness = 1.2
+	light.Parent = lava
+	lava.Touched:Connect(function(hit)
+		local humanoid = hit.Parent and hit.Parent:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			humanoid.Health = 0
+		end
+	end)
+	return lava
+end
+
+-- 假台阶：长得和真台阶一模一样，踩上就消失（3 秒后变回来）
+local function makeFakeTrap(pos, size, angle, color)
+	local fake = makePart(tower, size,
+		CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+		color, Enum.Material.SmoothPlastic, "👻假台阶")
+	fake.Transparency = 0.12
+	local busy = false
+	fake.Touched:Connect(function(hit)
+		if busy then return end
+		local character = hit.Parent
+		if not character or not character:FindFirstChildOfClass("Humanoid") then return end
+		busy = true
+		fake.CanCollide = false
+		fake.Transparency = 1
+		task.wait(3)
+		fake.CanCollide = true
+		fake.Transparency = 0.12
+		busy = false
+	end)
+	return fake
+end
+
+-- 真台阶的小秘密标记：正中间一个白色发光小圆点（越往上越小）
+local function addRealMark(platform, floor)
+	local dotSize = math.max(0.35, 1.1 - (floor / TOTAL_FLOORS) * 0.75)
+	local dot = makePart(platform, Vector3.new(dotSize, 0.15, dotSize),
+		platform.CFrame * CFrame.new(0, 0.58, 0),
+		Color3.fromRGB(255, 255, 255), Enum.Material.Neon, "⭐真台阶标记")
+	dot.Shape = Enum.PartType.Cylinder
+	dot.CFrame = platform.CFrame * CFrame.new(0, 0.58, 0) * CFrame.Angles(0, 0, math.rad(90))
+	dot.CanCollide = false
+	return dot
 end
 
 -- ===== 一百层平台 =====
@@ -177,6 +256,27 @@ for floor = 1, TOTAL_FLOORS do
 	platform:SetAttribute("Floor", floor)
 	platform.Touched:Connect(onPlatformTouched(floor, platform))
 
+	-- 普通层：放陷阱台阶在其他方向，真台阶带白色小圆点标记
+	if not isCheckpoint and not isWin then
+		if TRAPS_ENABLED then
+			addRealMark(platform, floor)
+		end
+		local traps = trapCountForFloor(floor)
+		for t = 1, traps do
+			-- 陷阱分布在塔的其他方向，要绕着塔选方向
+			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
+			local trapPos = TOWER_POSITION + Vector3.new(
+				math.cos(trapAngle) * TOWER_RADIUS,
+				2 + floor * FLOOR_HEIGHT,
+				math.sin(trapAngle) * TOWER_RADIUS)
+			if (floor + t) % 2 == 0 then
+				makeLavaTrap(trapPos, size, trapAngle)
+			else
+				makeFakeTrap(trapPos, size, trapAngle, color)
+			end
+		end
+	end
+
 	if isCheckpoint and not isWin then
 		makeSign(platform, "⭐ 第 " .. floor .. " 层 · 存档点", Color3.fromRGB(255, 240, 170))
 		local light = Instance.new("PointLight")
@@ -218,7 +318,7 @@ for floor = 1, TOTAL_FLOORS do
 		winEmitter.Parent = platform
 	end
 
-	-- 有些平台会慢慢左右移动
+	-- 有些真平台会慢慢左右移动（陷阱不动，要看准时机）
 	if floor % 7 == 3 and not isCheckpoint then
 		table.insert(movers, {
 			part = platform,
@@ -400,4 +500,4 @@ task.spawn(function()
 	end
 end)
 
-print("🌈 一百层跑酷建好啦！点 Play 开始跳！")
+print("🌈 一百层跑酷（陷阱版）建好啦！小心 lava 和假台阶，点 Play 开始跳！")
