@@ -6,8 +6,8 @@
 		<Properties>
 			<string name="Name">Parkour 100</string>
 			<ProtectedString name="Source"><![CDATA[--[[
-	Parkour 100 v10 - Fancy Trap Edition 🌈🔥
-	Version: v10 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v11 - Fancy Trap Edition 🌈🔥
+	Version: v11 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -58,7 +58,7 @@ if not TOWER_POSITION then
 		TOWER_POSITION = Vector3.new(150, 0, 0)
 	end
 end
-print("🏰 Parkour 100 v10 built at", TOWER_POSITION, "- look for the green beacon!")
+print("🏰 Parkour 100 v11 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
@@ -332,16 +332,16 @@ for floor = 1, TOTAL_FLOORS do
 	local angle = floorAngle[floor]
 	local pos = floorPos[floor]
 	local isSprint = (floor % 10 == 4 or floor % 10 == 5 or floor % 10 == 6)
-	local isCheckpoint = (floor % 10 == 0)
+	local isCheckpoint = (floor % 5 == 0)
 	local isWin = (floor == TOTAL_FLOORS)
 
 	local size
 	if isWin then
-		size = Vector3.new(15, 1, 15)
+		size = Vector3.new(16, 1, 16)
 	elseif isCheckpoint then
-		size = Vector3.new(12, 1, 12)
+		size = Vector3.new(14, 1, 14)
 	else
-		local s = 8.5 - (floor / TOTAL_FLOORS) * 2
+		local s = 10.5 - (floor / TOTAL_FLOORS) * 2
 		size = Vector3.new(s, 1, s)
 	end
 
@@ -373,7 +373,7 @@ for floor = 1, TOTAL_FLOORS do
 		-- left/right of your path) - pick the right one!
 		local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 		local side = Vector3.new(-heading.Z, 0, heading.X)
-		local offsets = {-10.5, 10.5, -21, 21}
+		local offsets = {-12.5, 12.5, -25, 25}
 		for t = 1, traps do
 			local trapAngle = angle
 			local trapPos = pos + side * offsets[t]
@@ -669,7 +669,8 @@ task.spawn(function()
 		task.wait(0.5)
 		for _, player in ipairs(Players:GetPlayers()) do
 			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if hrp and hrp.Position.Y < -30 then
+			local cp = player:GetAttribute("CheckpointPos")
+			if hrp and (hrp.Position.Y < -30 or (cp and hrp.Position.Y < cp.Y - 18)) then
 				teleportToCheckpoint(player)
 			end
 		end
