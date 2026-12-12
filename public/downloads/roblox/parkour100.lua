@@ -1,5 +1,6 @@
 --[[
-	Parkour 100 - Fancy Trap Edition 🌈🔥
+	Parkour 100 v7 - Fancy Trap Edition 🌈🔥
+	Version: v7 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
