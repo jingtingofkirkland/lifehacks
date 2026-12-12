@@ -72,8 +72,8 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v8 — builds next to your spawn, taller floors,
-                  checkpoint button · 已更新到 v8
+                  Updated Dec 11, 2026 · v9 — builds next to your spawn, roomier jumps,
+                  checkpoint button · 已更新到 v9
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
