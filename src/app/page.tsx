@@ -128,6 +128,16 @@ const SECTION_BLOCKS = [
       'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 hover:border-amber-400 dark:hover:border-amber-500',
     buttonClass: 'bg-amber-600 group-hover:bg-amber-700',
   },
+  {
+    emoji: '🧱',
+    title: 'Roblox Templates',
+    body: 'Free drag-and-drop game templates for Roblox Studio — download, drop in, press Play. Parkour 100 with lava traps is live now.',
+    href: '/tech/roblox/',
+    cta: 'Get the templates',
+    cardClass:
+      'border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/25 hover:border-rose-400 dark:hover:border-rose-500',
+    buttonClass: 'bg-rose-600 group-hover:bg-rose-700',
+  },
 ];
 
 export default function HomePage() {
@@ -231,10 +241,10 @@ export default function HomePage() {
           More sections to explore
         </h2>
         <p className="text-center text-muted-foreground mb-8">
-          Three sibling sections of the site — tap a block to jump straight
+          Sibling sections of the site — tap a block to jump straight
           in.
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {SECTION_BLOCKS.map((item) => (
             <Link
               key={item.title}
