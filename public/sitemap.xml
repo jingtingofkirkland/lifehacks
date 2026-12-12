@@ -21,6 +21,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://lifehacks.zeey-app.net/tech/roblox/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://lifehacks.zeey-app.net/tools/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
