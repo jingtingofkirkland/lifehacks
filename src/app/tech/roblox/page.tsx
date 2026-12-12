@@ -1,41 +1,31 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Download, Gamepad2, Users, Flag, Hand } from 'lucide-react';
+import { ArrowLeft, Download, Flame, Ghost, Star, Users } from 'lucide-react';
 
-export const metadata: Metadata = {
-  title: 'Roblox Templates — Free Lua Scripts for Roblox Studio | Great Seattle Life Hacks',
+export const metadata = {
+  title: 'Roblox Templates - Great Seattle Life Hacks',
   description:
-    'Free downloadable Roblox Lua script templates you can drop straight into Roblox Studio. Start with Parkour 100: a 100-floor rainbow tower obby with checkpoints every 10 floors, multiplayer racing, and a push hand.',
-  alternates: {
-    canonical: 'https://lifehacks.zeey-app.net/tech/roblox/',
-  },
+    'Free Roblox Lua script templates you can download and import straight into Roblox Studio. Parkour 100: a 100-floor rainbow tower with lava traps, fake platforms, checkpoints, and multiplayer push fun.',
+  alternates: { canonical: 'https://lifehacks.zeey-app.net/tech/roblox/' },
 };
 
-/**
- * /tech/roblox/
- *
- * Downloadable Roblox Lua script / scene templates. Each template is a
- * single .lua file in public/downloads/roblox/ that kids can drag into
- * Roblox Studio (or paste into a Script in ServerScriptService) and play
- * immediately. Add new templates by appending to this array and dropping
- * the .lua file into public/downloads/roblox/.
- */
 const templates = [
   {
     id: 'parkour100',
-    name: 'Parkour 100 · 一百层跑酷',
-    badge: 'Obby · Multiplayer',
-    description:
-      'A 100-floor rainbow tower to climb: clouds, floating islands, rainbow rings, and stars and a moon near the top. Race your friends to the top — and use the push hand to shove them off. Checkpoints every 10 floors send you back up when you fall.',
-    descriptionZh:
-      '一百层彩虹塔：云朵、漂浮小岛、彩虹圈，高处还有星星和月亮。可以和朋友一起比赛往上跳，还能用推推手把别人推下去；每 10 层有一个存档点，掉下去会送你回来。',
+    title: 'Parkour 100 · 一百层跑酷',
     file: '/downloads/roblox/parkour100.lua',
     fileName: 'parkour100.lua',
-    highlights: [
-      { icon: Gamepad2, text: '100 rainbow floors, one script builds it all' },
-      { icon: Users, text: 'Multiplayer — friends can join and race' },
-      { icon: Hand, text: 'Push hand included: shove rivals off the tower' },
-      { icon: Flag, text: 'Checkpoint every 10 floors' },
+    image: '/images/roblox-parkour100.jpg',
+    imageAlt:
+      'Rainbow parkour tower with lava trap platforms, fake platforms, and a golden checkpoint',
+    description:
+      'A fancy 100-floor rainbow tower. Every floor has platforms in several directions — pick the right way! Red lava platforms kill you, fake platforms vanish under your feet, and the real one hides a tiny white dot in the middle. Checkpoints every 10 floors, friends can join, and everyone gets a push tool.',
+    descriptionZh:
+      '一百层彩虹塔，每层多个方向的台阶要选准方向：红色 lava 踩上就死，假台阶踩上消失，真台阶中间藏着一个白色小圆点。每 10 层一个存档点，可以多人一起玩，还有推推手！',
+    features: [
+      { icon: Flame, label: 'Lava traps · lava 陷阱' },
+      { icon: Ghost, label: 'Fake platforms · 假台阶' },
+      { icon: Star, label: 'Checkpoint every 10 floors · 每 10 层存档' },
+      { icon: Users, label: 'Multiplayer + push tool · 多人 + 推推手' },
     ],
   },
 ];
@@ -43,110 +33,88 @@ const templates = [
 export default function RobloxTemplatesPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 via-blue-950 to-slate-900">
-      <div className="container max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-16">
+      <div className="relative z-10 container max-w-5xl mx-auto px-6 pt-8 pb-16">
         <Link
           href="/tech/"
-          className="inline-flex items-center text-white/60 hover:text-white transition-colors mb-10"
+          className="inline-flex items-center text-white/60 hover:text-white transition-colors mb-12"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to AI Techs
         </Link>
 
-        <header className="mb-12 max-w-3xl">
-          <span className="inline-block px-3 py-1 text-xs font-medium bg-blue-500/20 text-blue-300 rounded-full mb-4">
-            Games · Roblox Studio
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold text-white mb-4 tracking-tight">
+        <div className="text-center mb-14">
+          <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 tracking-tight">
             Roblox Templates
           </h1>
-          <p className="text-lg text-white/60 leading-relaxed">
-            Free Lua script templates you can drop straight into your own Roblox
-            Studio place. Download a file, drag it in, press Play — a whole new
-            scene appears next to whatever you already built. 删除 Script 就能
-            移除，不会弄坏你原来的场景。
+          <p className="text-xl text-white/60 max-w-2xl mx-auto">
+            Free Lua scripts you can download and import straight into Roblox
+            Studio. 免费脚本，下载后直接导入 Roblox Studio 就能玩。
           </p>
-        </header>
+        </div>
 
-        {/* Template cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-14">
-          {templates.map((template) => (
+        <div className="space-y-10">
+          {templates.map((t) => (
             <article
-              key={template.id}
-              className="group relative bg-white/5 backdrop-blur-sm border border-white/10 rounded-lg p-6 hover:bg-white/10 hover:border-white/20 transition-all duration-300"
+              key={t.id}
+              className="bg-white/5 border border-white/10 rounded-3xl overflow-hidden"
             >
-              <span className="inline-block px-3 py-1 text-xs font-medium bg-blue-500/20 text-blue-300 rounded-full mb-4">
-                {template.badge}
-              </span>
-              <h2 className="text-2xl font-semibold text-white mb-3 group-hover:text-blue-300 transition-colors">
-                {template.name}
-              </h2>
-              <p className="text-white/60 text-sm leading-relaxed mb-3">
-                {template.description}
-              </p>
-              <p className="text-white/60 text-sm leading-relaxed mb-5">
-                {template.descriptionZh}
-              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={t.image}
+                alt={t.imageAlt}
+                className="w-full aspect-video object-cover"
+              />
+              <div className="p-8">
+                <h2 className="text-3xl font-bold text-white mb-3">{t.title}</h2>
+                <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
+                <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
 
-              <ul className="space-y-2 mb-6">
-                {template.highlights.map((highlight) => (
-                  <li
-                    key={highlight.text}
-                    className="flex items-center text-sm text-white/50"
-                  >
-                    <highlight.icon className="w-4 h-4 mr-2 text-blue-400 shrink-0" />
-                    {highlight.text}
-                  </li>
-                ))}
-              </ul>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+                  {t.features.map((f) => (
+                    <li
+                      key={f.label}
+                      className="flex items-center gap-3 text-white/80 text-sm bg-white/5 border border-white/10 rounded-xl px-4 py-3"
+                    >
+                      <f.icon className="w-5 h-5 text-amber-300 shrink-0" />
+                      {f.label}
+                    </li>
+                  ))}
+                </ul>
 
-              <a
-                href={template.file}
-                download={template.fileName}
-                className="inline-flex items-center rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
-              >
-                <Download className="w-4 h-4 mr-2" />
-                Download {template.fileName}
-              </a>
+                <a
+                  href={t.file}
+                  download={t.fileName}
+                  className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-full px-7 py-3.5 transition-colors"
+                >
+                  <Download className="w-5 h-5" />
+                  Download {t.fileName} · 下载脚本
+                </a>
+
+                <div className="mt-8 text-white/60 text-sm leading-relaxed space-y-2">
+                  <p className="font-semibold text-white/80">How to import · 怎么导入</p>
+                  <p>
+                    1. Download the .lua file. 2. Drag it into your Roblox Studio
+                    window — or copy everything in the file and paste it into a
+                    Script inside <strong>ServerScriptService</strong>. 3. Press{' '}
+                    <strong>Play</strong>. The tower builds itself next to your
+                    existing scene and won&apos;t break anything you already made.
+                    Delete the Script to remove it.
+                  </p>
+                  <p>
+                    1. 下载 .lua 文件。2. 把文件拖进 Roblox Studio，或者把里面的字全部复制，
+                    贴到 <strong>ServerScriptService</strong> 里的一个 Script 里面。
+                    3. 点 <strong>Play</strong> 就能玩啦！塔会建在你原来的场景旁边，
+                    不会弄坏你原来的东西，不想要了删掉 Script 就行。
+                  </p>
+                </div>
+              </div>
             </article>
           ))}
         </div>
-
-        {/* How to import */}
-        <section aria-label="How to import" className="max-w-3xl">
-          <h2 className="text-2xl font-semibold text-white mb-4">
-            How to import into Roblox Studio
-          </h2>
-          <ol className="list-decimal list-inside space-y-3 text-white/70 leading-relaxed mb-6">
-            <li>
-              Download the <code className="text-blue-300">.lua</code> file
-              above.
-            </li>
-            <li>
-              Drag the file straight into your Roblox Studio window — or copy
-              all of its text and paste it into a <strong>Script</strong>{' '}
-              inside <strong>ServerScriptService</strong>.
-            </li>
-            <li>
-              Press the <strong>Play</strong> button. The scene builds itself
-              on empty ground next to your existing build.
-            </li>
-            <li>
-              Want it gone? Just delete the Script. Your original place is
-              untouched.
-            </li>
-          </ol>
-          <p className="text-white/60 leading-relaxed">
-            中文说明：下载 .lua 文件后，直接把它拖进 Roblox Studio
-            窗口，或者把文件里的字全部复制，贴到 ServerScriptService
-            里的一个 Script 里面，然后点 Play 就能玩。不想要了，把这个
-            Script 删掉就行，不会弄坏你原来的东西。
-          </p>
-        </section>
       </div>
 
-      {/* Footer */}
       <footer className="border-t border-white/10 py-8">
-        <div className="container max-w-6xl mx-auto px-6 text-center">
+        <div className="container max-w-5xl mx-auto px-6 text-center">
           <p className="text-white/40 text-sm">
             © {new Date().getFullYear()} Great Seattle Life Hacks
           </p>
