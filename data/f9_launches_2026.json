@@ -1371,5 +1371,17 @@
     "mass": "4726",
     "orbit": "PO",
     "landing": "RTLS"
+  },
+  {
+    "flight": 714,
+    "time": "December 11, 2026 14:00",
+    "rocket": "B1097‑15",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "NROL-53",
+    "mass": "6130",
+    "orbit": "LEO (Retrograde)",
+    "landing": "RTLS",
+    "massEstimated": true,
+    "massEstimateBasis": "orbit+landing:LEO+RTLS"
   }
 ]
