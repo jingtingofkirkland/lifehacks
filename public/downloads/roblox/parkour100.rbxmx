@@ -6,8 +6,8 @@
 		<Properties>
 			<string name="Name">Parkour 100</string>
 			<ProtectedString name="Source"><![CDATA[--[[
-	Parkour 100 v9 - Fancy Trap Edition 🌈🔥
-	Version: v9 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v10 - Fancy Trap Edition 🌈🔥
+	Version: v10 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -58,7 +58,7 @@ if not TOWER_POSITION then
 		TOWER_POSITION = Vector3.new(150, 0, 0)
 	end
 end
-print("🏰 Parkour 100 v9 built at", TOWER_POSITION, "- look for the green beacon!")
+print("🏰 Parkour 100 v10 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
@@ -369,11 +369,14 @@ for floor = 1, TOTAL_FLOORS do
 			addRealMark(platform, floor)
 		end
 		local traps = trapCountForFloor(floor)
+		-- traps sit SIDE BY SIDE with the real platform (same height,
+		-- left/right of your path) - pick the right one!
+		local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+		local side = Vector3.new(-heading.Z, 0, heading.X)
+		local offsets = {-10.5, 10.5, -21, 21}
 		for t = 1, traps do
-			-- traps spread around the real platform - choose your direction
-			local trapAngle = angle + (t / (traps + 1)) * math.pi * 2
-			local trapDir = Vector3.new(-math.sin(trapAngle), 0, math.cos(trapAngle))
-			local trapPos = pos + trapDir * 12.5
+			local trapAngle = angle
+			local trapPos = pos + side * offsets[t]
 			local kind = (floor + t) % 3
 			if kind == 0 then
 				makeLavaTrap(trapPos, size, trapAngle)
@@ -668,6 +671,27 @@ task.spawn(function()
 			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			if hrp and hrp.Position.Y < -30 then
 				teleportToCheckpoint(player)
+			end
+		end
+	end
+end)
+
+-- Standing on lava always burns (checked every 0.2s, not just on touch)
+task.spawn(function()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	while true do
+		task.wait(0.2)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if hrp and humanoid and humanoid.Health > 0 then
+				params.FilterDescendantsInstances = {character}
+				local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -4.5, 0), params)
+				if hit and hit.Instance.Name == "🔥Lava" then
+					humanoid.Health = 0
+				end
 			end
 		end
 	end
