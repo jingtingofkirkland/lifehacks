@@ -120,6 +120,13 @@ spawn.Anchored = true
 spawn.Neutral = true
 spawn.Parent = tower
 
+-- tall light beacon so you can spot the tower from anywhere
+local beacon = makePart(tower, Vector3.new(3, 220, 3),
+	CFrame.new(startPos + Vector3.new(0, 110, 0)),
+	Color3.fromRGB(120, 255, 170), Enum.Material.Neon, "Beacon")
+beacon.Transparency = 0.75
+beacon.CanCollide = false
+
 -- glowing pillars around the start
 for i = 0, 7 do
 	local a = i / 8 * math.pi * 2
@@ -559,7 +566,10 @@ local function teleportToCheckpoint(player)
 	hrp.AssemblyLinearVelocity = Vector3.zero
 end
 
-Players.PlayerAdded:Connect(function(player)
+local function setupPlayer(player)
+	player.RespawnLocation = spawn
+	local oldStats = player:FindFirstChild("leaderstats")
+	if oldStats then oldStats:Destroy() end
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 	leaderstats.Parent = player
@@ -580,7 +590,18 @@ Players.PlayerAdded:Connect(function(player)
 	for _, child in ipairs(backpack:GetChildren()) do
 		hookPushTool(player, child)
 	end
-end)
+	-- already in the game (script re-run)? bring them to the start right away
+	if player.Character then
+		task.spawn(function()
+			task.wait(0.2)
+			teleportToCheckpoint(player)
+		end)
+	end
+end
+Players.PlayerAdded:Connect(setupPlayer)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(setupPlayer, player)
+end
 
 -- Falling does NOT force you back: climb back, press R, or tap the button.
 -- Only falling into the void sends you back automatically, so nobody gets stuck.
