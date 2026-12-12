@@ -1,6 +1,6 @@
 --[[
-	Parkour 100 v11 - Fancy Trap Edition 🌈🔥
-	Version: v11 (Dec 11, 2026) - check this line to know which copy you have!
+	Parkour 100 v13 - Fancy Trap Edition 🌈🔥
+	Version: v13 (Dec 11, 2026) - check this line to know which copy you have!
 	How to use:
 	1. Drag this file straight into Roblox Studio,
 	   or copy everything and paste it into a Script in ServerScriptService
@@ -51,7 +51,7 @@ if not TOWER_POSITION then
 		TOWER_POSITION = Vector3.new(150, 0, 0)
 	end
 end
-print("🏰 Parkour 100 v11 built at", TOWER_POSITION, "- look for the green beacon!")
+print("🏰 Parkour 100 v13 built at", TOWER_POSITION, "- look for the green beacon!")
 
 local tower = Instance.new("Folder")
 tower.Name = "Parkour 100"
@@ -255,8 +255,77 @@ local movers = {}
 local pickups = {}
 local winEmitter = nil
 
--- pickup effects: speed / jump, both timed
+-- pickup effects: speed / jump, both timed, with visible effects on the body
+local function showEffect(player, humanoid, kind, seconds)
+	local character = humanoid.Parent
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	local name = "Effect_" .. kind
+	local old = hrp:FindFirstChild(name)
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = hrp
+	-- icon floating above the head
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(60, 60)
+	gui.StudsOffset = Vector3.new(0, 3.2, 0)
+	gui.AlwaysOnTop = true
+	gui.Adornee = hrp
+	gui.Parent = folder
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = (kind == "speed") and "⚡" or "🦘"
+	label.TextScaled = true
+	label.Parent = gui
+	if kind == "speed" then
+		-- afterimage trail while running fast
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, 1, 0)
+		a0.Parent = folder
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, -1, 0)
+		a1.Parent = folder
+		-- attachments must live in the part to follow it
+		a0.Parent = hrp
+		a1.Parent = hrp
+		a0.Name = name .. "_a0"
+		a1.Name = name .. "_a1"
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = a0
+		trail.Attachment1 = a1
+		trail.Color = ColorSequence.new(Color3.fromRGB(255, 220, 60))
+		trail.Transparency = NumberSequence.new(0.25, 1)
+		trail.Lifetime = 0.4
+		trail.MinLength = 0.1
+		trail.Parent = folder
+	else
+		-- springy green sparkles + glow while jump boost is on
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(90, 255, 140)
+		light.Range = 10
+		light.Brightness = 1.5
+		light.Parent = folder
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Color = ColorSequence.new(Color3.fromRGB(90, 255, 140))
+		sparkles.Rate = 35
+		sparkles.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkles.Speed = NumberRange.new(2, 4)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new(0.35)
+		sparkles.Parent = folder
+	end
+	task.delay(seconds, function()
+		if folder.Parent then folder:Destroy() end
+		for _, suffix in ipairs({"_a0", "_a1"}) do
+			local att = hrp:FindFirstChild(name .. suffix)
+			if att then att:Destroy() end
+		end
+	end)
+end
 local function giveSpeed(player, humanoid, seconds)
+	showEffect(player, humanoid, "speed", seconds)
 	humanoid.WalkSpeed = 34
 	player:SetAttribute("SpeedUntil", os.clock() + seconds)
 	task.delay(seconds + 0.1, function()
@@ -266,6 +335,7 @@ local function giveSpeed(player, humanoid, seconds)
 	end)
 end
 local function giveJump(player, humanoid, seconds)
+	showEffect(player, humanoid, "jump", seconds)
 	humanoid.JumpPower = 90
 	humanoid.JumpHeight = 15
 	player:SetAttribute("JumpUntil", os.clock() + seconds)
@@ -312,7 +382,7 @@ do
 			pos = pos + Vector3.new(0, FLOOR_HEIGHT, 0)
 		else
 			if not sprint then angle = angle + ANGLE_STEP end
-			local step = sprint and 11 or 9
+			local step = sprint and 12 or 10
 			local dir = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 			pos = pos + dir * step + Vector3.new(0, FLOOR_HEIGHT, 0)
 		end
@@ -332,9 +402,9 @@ for floor = 1, TOTAL_FLOORS do
 	if isWin then
 		size = Vector3.new(16, 1, 16)
 	elseif isCheckpoint then
-		size = Vector3.new(14, 1, 14)
+		size = Vector3.new(15, 1, 15)
 	else
-		local s = 10.5 - (floor / TOTAL_FLOORS) * 2
+		local s = 11.5 - (floor / TOTAL_FLOORS) * 2
 		size = Vector3.new(s, 1, s)
 	end
 
@@ -366,7 +436,7 @@ for floor = 1, TOTAL_FLOORS do
 		-- left/right of your path) - pick the right one!
 		local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 		local side = Vector3.new(-heading.Z, 0, heading.X)
-		local offsets = {-12.5, 12.5, -25, 25}
+		local offsets = {-16, 16, -32, 32}
 		for t = 1, traps do
 			local trapAngle = angle
 			local trapPos = pos + side * offsets[t]
@@ -470,10 +540,10 @@ for floor = 1, TOTAL_FLOORS do
 	if not isCheckpoint and not isSprint and not isWin then
 		if floor % 5 == 3 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
-				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 3, phase = floor})
+				dir = Vector3.new(math.cos(angle), 0, math.sin(angle)), amp = 6, phase = floor})
 		elseif floor % 8 == 5 then
 			table.insert(movers, {part = platform, base = platform.CFrame,
-				dir = Vector3.new(0, 1, 0), amp = 2, phase = floor})
+				dir = Vector3.new(0, 1, 0), amp = 3.5, phase = floor})
 		end
 	end
 end
@@ -481,7 +551,7 @@ end
 RunService.Heartbeat:Connect(function()
 	local t = os.clock()
 	for _, m in ipairs(movers) do
-		local offset = math.sin(t * 0.8 + m.phase) * (m.amp or 3)
+		local offset = math.sin(t * 0.7 + m.phase) * (m.amp or 3)
 		m.part.CFrame = m.base + m.dir * offset
 	end
 	for _, p in ipairs(pickups) do
