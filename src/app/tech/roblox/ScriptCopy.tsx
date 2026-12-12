@@ -16,7 +16,7 @@ export default function ScriptCopy({ scriptFile }: { scriptFile: string }) {
   async function loadCode(): Promise<string | null> {
     if (code !== null) return code;
     try {
-      const res = await fetch(scriptFile);
+      const res = await fetch(`${scriptFile}?v=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const text = await res.text();
       setCode(text);
