@@ -12,6 +12,9 @@ export const metadata = {
 const templates = [
   {
     id: 'parkour100',
+    updated:
+      'Updated Dec 11, 2026 · v14 — checkpoint respawn every 5 floors, checkpoint button · 已更新到 v14',
+    playUrl: '/games/parkour100/',
     title: 'Parkour 100 · 一百层跑酷',
     file: '/downloads/roblox/parkour100.rbxmx',
     fileName: 'parkour100.rbxmx',
@@ -31,6 +34,28 @@ const templates = [
       { icon: Users, label: 'Multiplayer + push tool · 多人 + 推推手' },
       { icon: Zap, label: 'Sprint straights + speed pads · 直线冲刺 + 加速垫' },
       { icon: Rocket, label: 'Speed & jump pickups · 加速球 + 跳跳球' },
+    ],
+  },
+  {
+    id: 'junglebounce',
+    updated: 'New Dec 12, 2026 · v1 — first release · 首次发布 v1',
+    title: 'Jungle Bounce Run · 竹林蹦蹦跑',
+    file: '/downloads/roblox/junglebounce.rbxmx',
+    fileName: 'junglebounce.rbxmx',
+    scriptFile: '/downloads/roblox/junglebounce.lua',
+    scriptFileName: 'junglebounce.lua',
+    image: '/images/roblox-junglebounce.jpg',
+    imageAlt:
+      'Blocky character bouncing over a jungle river on a dirt path through bamboo',
+    description:
+      'A long bamboo-canyon course! Run the dirt path, step on yellow bounce pads to fly over gullies and rivers, ride sliding platforms, hit speed pads, collect golden coins, and reach the trophy. 24 stages with checkpoint flags every 4 stages; press R or tap the button to go back.',
+    descriptionZh:
+      '竹林峡谷长跑道：沿土路跑，踩黄色踏板蹦过沟壑和河流，坐平移平台、踩加速垫、吃金币，冲到终点奖杯。共 24 关，每 4 关一个存档旗，按 R 或点按钮回存档点。',
+    features: [
+      { icon: Rocket, label: 'Bounce pads over rivers · 踏板蹦过河流' },
+      { icon: Star, label: '24 stages + checkpoints · 24 关 + 存档旗' },
+      { icon: Zap, label: 'Speed pads + coin trail · 加速垫 + 金币' },
+      { icon: Users, label: 'Multiplayer friendly · 可多人一起跑' },
     ],
   },
 ];
@@ -72,8 +97,7 @@ export default function RobloxTemplatesPage() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold text-white mb-1">{t.title}</h2>
                 <p className="text-emerald-300/90 text-sm font-semibold mb-3">
-                  Updated Dec 11, 2026 · v14 — checkpoint respawn every 5 floors,
-                  checkpoint button · 已更新到 v14
+                  {t.updated}
                 </p>
                 <p className="text-white/70 leading-relaxed mb-3">{t.description}</p>
                 <p className="text-white/70 leading-relaxed mb-6">{t.descriptionZh}</p>
@@ -90,12 +114,14 @@ export default function RobloxTemplatesPage() {
                   ))}
                 </ul>
 
-                <a
-                  href="/games/parkour100/"
-                  className="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-full px-7 py-3.5 transition-colors mr-3 mb-3"
-                >
-                  🎮 Play in browser · 网页版直接玩
-                </a>
+                {t.playUrl && (
+                  <a
+                    href={t.playUrl}
+                    className="inline-flex items-center gap-2 bg-violet-600 hover:bg-violet-500 text-white font-bold rounded-full px-7 py-3.5 transition-colors mr-3 mb-3"
+                  >
+                    🎮 Play in browser · 网页版直接玩
+                  </a>
+                )}
                 <a
                   href={t.file}
                   download={t.fileName}
