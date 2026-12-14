@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>横版大冒险 · Side Adventure</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+         background:#0ea5e9; color:#fff; overflow:hidden; }
+  #game { display:block; width:100vw; height:100dvh; }
+  .overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center;
+             justify-content:center; padding:16px; background:rgba(2,60,110,.35); }
+  .card { background:rgba(255,255,255,.95); color:#0c4a6e; border-radius:20px;
+          padding:22px; text-align:center; max-width:420px; width:100%; }
+  .big { display:block; width:100%; padding:14px; font-size:18px; font-weight:900;
+         border:none; border-radius:14px; background:#f59e0b; color:#451a03; margin-top:10px; }
+  .big.ghost { background:#e0f2fe; color:#075985; }
+  .hidden { display:none !important; }
+  .roomcode { font-size:42px; font-weight:900; letter-spacing:6px; }
+  #qr { display:flex; justify-content:center; margin:10px 0; }
+  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
+  #hud { position:fixed; top:10px; left:12px; z-index:5; font-weight:900; font-size:18px;
+         text-shadow:0 2px 4px rgba(0,0,0,.4); }
+  .touch { position:fixed; bottom:18px; z-index:5; display:flex; gap:12px; }
+  #touch-left { left:16px; } #touch-right { right:16px; }
+  .tbtn { width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,.8);
+          background:rgba(255,255,255,.25); color:#fff; font-size:30px; font-weight:900; }
+  .tbtn:active { background:rgba(255,255,255,.5); }
+  #jumpBtn { width:88px; height:88px; background:rgba(245,158,11,.75); font-size:20px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">🪙 <span id="coins">0</span> · ❤️ <span id="lives">3</span></div>
+<div class="touch hidden" id="touch-left">
+  <button class="tbtn" id="btn-l">◀</button>
+  <button class="tbtn" id="btn-r">▶</button>
+</div>
+<div class="touch hidden" id="touch-right">
+  <button class="tbtn" id="jumpBtn">跳！</button>
+</div>
+
+<div class="overlay" id="screen-home">
+  <div class="card">
+    <div style="font-size:50px">🍄🪙🏃</div>
+    <h1 style="margin:6px 0">横版大冒险</h1>
+    <p>跑跳过关、踩怪、吃金币和蘑菇，冲到终点旗！<br>
+       手机：左右按钮走路，大按钮跳（按住跳更高）<br>
+       电脑：←→ 走路，空格跳</p>
+    <button class="big" id="btn-solo">🎮 单人玩</button>
+    <button class="big" id="btn-create">👥 双人房间</button>
+    <button class="big ghost" id="btn-join">加入房间</button>
+    <div id="join-box" class="hidden">
+      <input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号"
+        style="width:100%;padding:13px;font-size:22px;text-align:center;border-radius:12px;border:2px solid #bae6fd;margin-top:10px">
+      <button class="big" id="btn-join-go">进入</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="screen-lobby">
+  <div class="card">
+    <div>房间号</div>
+    <div class="roomcode" id="room-code">----</div>
+    <div id="qr"></div>
+    <div id="lobby-status">连接中…</div>
+    <button class="big hidden" id="btn-start">▶️ 开始冒险</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="screen-end">
+  <div class="card">
+    <div style="font-size:54px" id="end-icon">🏆</div>
+    <h1 id="end-title">过关啦！</h1>
+    <p id="end-text"></p>
+    <button class="big" id="btn-again">🔄 再玩一次</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("game"), ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+/* ---------- level ---------- */
+const TILE = 48, GROUND_Y = 0; // world units in px, y down, ground top at y=0
+const platforms = []; // {x,y,w,h,type}
+function plat(x, y, w, type) { platforms.push({ x, y, w, h: 26, type: type || "grass" }); }
+// ground segments with pits
+[[0, 900], [1050, 800], [2000, 700], [2850, 900], [3900, 800], [4850, 1200]].forEach(([x, w]) =>
+  platforms.push({ x, y: 0, w, h: 400, type: "ground" }));
+// floating platforms + blocks
+plat(420, -150, 180); plat(700, -260, 150); plat(1150, -160, 200); plat(1500, -300, 160);
+plat(2100, -170, 220); plat(2500, -320, 150); plat(3000, -180, 200); plat(3400, -320, 180);
+plat(4000, -170, 220); plat(4400, -310, 160); plat(5000, -180, 240); plat(5450, -320, 180);
+const qblocks = [520, 1250, 2250, 3150, 4150, 5150].map(x => ({ x, y: -190, hit: false }));
+const coins = [];
+[300,360,420,480, 760,820, 1200,1260,1320, 1650,1710, 2200,2260,2320, 2650,2710,
+ 3100,3160,3220, 3550,3610, 4100,4160,4220, 4550,4610, 5100,5160,5220, 5550,5610]
+  .forEach((x, i) => coins.push({ x, y: i % 3 === 0 ? -300 : -90, taken: false }));
+const mushrooms = [{ x: 1450, y: -60, taken: false }, { x: 3350, y: -60, taken: false },
+                   { x: 5300, y: -60, taken: false }];
+const stars = [{ x: 2550, y: -380, taken: false }];
+const FLAG_X = 5850;
+let enemies = [];
+function resetEnemies() {
+  enemies = [650, 1350, 1900, 2400, 3250, 3750, 4300, 4750, 5400].map(x => ({
+    x, y: -40, vx: -0.7, alive: true, min: x - 130, max: x + 130 }));
+}
+resetEnemies();
+
+/* ---------- player ---------- */
+const player = { x: 80, y: -80, vx: 0, vy: 0, w: 34, h: 44, grounded: false,
+                 face: 1, big: false, star: 0, coins: 0, lives: 3, dead: 0 };
+const remote = { x: 140, y: -80, face: 1, big: false, seen: 0 };
+let camX = 0, playing = false, finished = false, mode = "solo";
+const keys = {};
+addEventListener("keydown", e => { keys[e.key] = true; if (e.key === " ") e.preventDefault(); });
+addEventListener("keyup", e => keys[e.key] = false);
+function bindBtn(id, key) {
+  const el = $(id);
+  const on = e => { e.preventDefault(); keys[key] = true; };
+  const off = e => { e.preventDefault(); keys[key] = false; };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+}
+bindBtn("btn-l", "ArrowLeft"); bindBtn("btn-r", "ArrowRight"); bindBtn("jumpBtn", " ");
+
+function resetPlayer() {
+  player.x = 80; player.y = -80; player.vx = 0; player.vy = 0;
+  player.big = false; player.star = 0; player.dead = 0;
+}
+function startGame() {
+  resetPlayer(); resetEnemies();
+  coins.forEach(c => c.taken = false);
+  mushrooms.forEach(m => m.taken = false);
+  stars.forEach(s => s.taken = false);
+  qblocks.forEach(q => q.hit = false);
+  player.coins = 0; player.lives = 3; finished = false; playing = true;
+  $("screen-home").classList.add("hidden");
+  $("screen-lobby").classList.add("hidden");
+  $("screen-end").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  $("touch-left").classList.remove("hidden");
+  $("touch-right").classList.remove("hidden");
+  updateHud();
+}
+function updateHud() { $("coins").textContent = player.coins; $("lives").textContent = player.lives; }
+function endGame(won, text) {
+  finished = true; playing = false;
+  $("end-icon").textContent = won ? "🏆" : "💀";
+  $("end-title").textContent = won ? "过关啦！" : "游戏结束";
+  $("end-text").textContent = text;
+  $("screen-end").classList.remove("hidden");
+}
+function hurt() {
+  if (player.star > 0) return;
+  if (player.big) { player.big = false; player.star = 90; return; }
+  player.lives--; updateHud();
+  if (player.lives <= 0) endGame(false, "金币 " + player.coins + " 个，再试一次吧！");
+  else resetPlayer();
+}
+
+/* ---------- physics ---------- */
+function step() {
+  if (!playing) return;
+  const speed = 4.6;
+  const left = keys["ArrowLeft"] || keys["a"], right = keys["ArrowRight"] || keys["d"];
+  const jump = keys[" "] || keys["ArrowUp"] || keys["w"];
+  player.vx = (right ? speed : 0) - (left ? speed : 0);
+  if (player.vx) player.face = Math.sign(player.vx);
+  if (jump && player.grounded) { player.vy = -13.5; player.grounded = false; }
+  player.vy += jump && player.vy < 0 ? 0.42 : 0.75; // hold jump = higher
+  player.vy = Math.min(player.vy, 16);
+  player.x += player.vx;
+  player.x = Math.max(10, player.x);
+  const prevBottom = player.y + player.h;
+  player.y += player.vy;
+  player.grounded = false;
+  const solids = platforms.concat(qblocks.map(q => ({ x: q.x, y: q.y, w: 44, h: 44 })));
+  solids.forEach(p => {
+    if (player.x + player.w > p.x && player.x < p.x + p.w) {
+      if (player.vy >= 0 && prevBottom <= p.y + 14 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h; player.vy = 0; player.grounded = true;
+      } else if (player.vy < 0 && player.y < p.y + p.h && player.y > p.y) {
+        player.y = p.y + p.h; player.vy = 1;
+        const q = qblocks.find(q => q.x === p.x && q.y === p.y);
+        if (q && !q.hit) { q.hit = true; player.coins += 5; updateHud(); }
+      }
+    }
+  });
+  if (player.star > 0) player.star--;
+  if (player.y > 320) hurt();
+  // pickups
+  coins.forEach(c => {
+    if (!c.taken && Math.abs(player.x + 17 - c.x) < 36 && Math.abs(player.y + 22 - c.y) < 48) {
+      c.taken = true; player.coins++; updateHud();
+    }
+  });
+  mushrooms.forEach(m => {
+    if (!m.taken && Math.abs(player.x - m.x) < 44 && Math.abs(player.y - m.y) < 60) {
+      m.taken = true; player.big = true;
+    }
+  });
+  stars.forEach(s => {
+    if (!s.taken && Math.abs(player.x - s.x) < 44 && Math.abs(player.y - s.y) < 60) {
+      s.taken = true; player.star = 600;
+    }
+  });
+  // enemies
+  enemies.forEach(e => {
+    if (!e.alive) return;
+    e.x += e.vx;
+    if (e.x < e.min || e.x > e.max) e.vx *= -1;
+    if (Math.abs(player.x - e.x) < 36 && Math.abs(player.y - e.y) < 48) {
+      if (player.vy > 1 && player.y + player.h - e.y < 30 || player.star > 0) {
+        e.alive = false; player.vy = -9; player.coins += 2; updateHud();
+      } else hurt();
+    }
+  });
+  if (player.x >= FLAG_X) endGame(true, "金币 " + player.coins + " 个，太棒了！🎉");
+  camX += ((player.x - W * 0.38) - camX) * 0.08;
+  camX = Math.max(0, camX);
+}
+
+/* ---------- drawing ---------- */
+function drawChar(x, y, face, big, color, star) {
+  const s = big ? 1.35 : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(face * s, s);
+  if (star) { ctx.shadowColor = "#facc15"; ctx.shadowBlur = 22; }
+  ctx.fillStyle = color; ctx.fillRect(-14, -30, 28, 30);          // body
+  ctx.fillStyle = "#ffd9b3"; ctx.fillRect(-12, -52, 24, 24);      // head
+  ctx.fillStyle = color; ctx.fillRect(-14, -58, 28, 10);          // cap
+  ctx.fillRect(2, -50, 16, 5);                                    // brim
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(4, -42, 5, 7);          // eye
+  ctx.fillStyle = "#78350f";
+  const run = Math.sin(Date.now() / 90) * (Math.abs(player.vx) > 0 ? 7 : 0);
+  ctx.fillRect(-13 + run, 0, 11, 8); ctx.fillRect(3 - run, 0, 11, 8); // shoes
+  ctx.restore();
+}
+function draw() {
+  const groundScreenY = H * 0.78;
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#38bdf8"); grad.addColorStop(1, "#bae6fd");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  // clouds + hills (parallax)
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  for (let i = 0; i < 8; i++) {
+    const cx = ((i * 340 - camX * 0.3) % (W + 300) + W + 300) % (W + 300) - 150;
+    ctx.beginPath(); ctx.ellipse(cx, 70 + (i % 3) * 42, 52, 22, 0, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = "#4ade80";
+  for (let i = 0; i < 6; i++) {
+    const hx = ((i * 520 - camX * 0.5) % (W + 600) + W + 600) % (W + 600) - 300;
+    ctx.beginPath(); ctx.ellipse(hx, groundScreenY + 30, 240, 110, 0, Math.PI, 7); ctx.fill();
+  }
+  const sx = x => x - camX, sy = y => groundScreenY + y;
+  platforms.forEach(p => {
+    if (sx(p.x + p.w) < 0 || sx(p.x) > W) return;
+    if (p.type === "ground") {
+      ctx.fillStyle = "#b45309"; ctx.fillRect(sx(p.x), sy(p.y), p.w, H);
+      ctx.fillStyle = "#22c55e"; ctx.fillRect(sx(p.x), sy(p.y), p.w, 20);
+    } else {
+      ctx.fillStyle = "#16a34a"; ctx.fillRect(sx(p.x), sy(p.y), p.w, 14);
+      ctx.fillStyle = "#92400e"; ctx.fillRect(sx(p.x), sy(p.y) + 14, p.w, 12);
+    }
+  });
+  qblocks.forEach(q => {
+    ctx.fillStyle = q.hit ? "#a16207" : "#f59e0b";
+    ctx.fillRect(sx(q.x), sy(q.y), 44, 44);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(q.hit ? "·" : "?", sx(q.x) + 22, sy(q.y) + 33);
+  });
+  ctx.font = "26px sans-serif"; ctx.textAlign = "center";
+  coins.forEach(c => { if (!c.taken) ctx.fillText("🪙", sx(c.x), sy(c.y)); });
+  mushrooms.forEach(m => { if (!m.taken) ctx.fillText("🍄", sx(m.x), sy(m.y)); });
+  stars.forEach(s => { if (!s.taken) ctx.fillText("⭐", sx(s.x), sy(s.y)); });
+  enemies.forEach(e => { if (e.alive) ctx.fillText("👾", sx(e.x) + 17, sy(e.y) + 34); });
+  // flag
+  ctx.fillStyle = "#64748b"; ctx.fillRect(sx(FLAG_X), sy(-330), 7, 330);
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath(); ctx.moveTo(sx(FLAG_X) + 7, sy(-330));
+  ctx.lineTo(sx(FLAG_X) + 74, sy(-306)); ctx.lineTo(sx(FLAG_X) + 7, sy(-282)); ctx.fill();
+  ctx.font = "34px sans-serif"; ctx.fillText("🏰", sx(FLAG_X) + 90, sy(-6));
+  if (mode === "room" && Date.now() - remote.seen < 4000)
+    drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", false);
+  drawChar(sx(player.x) + 17, sy(player.y) + 44, player.face, player.big, "#dc2626", player.star > 0);
+}
+function loop() { step(); draw(); requestAnimationFrame(loop); }
+loop();
+
+/* ---------- room ---------- */
+let client = null, topic = null, isHost = false;
+const myId = Math.random().toString(36).slice(2, 8);
+function sendMsg(obj) {
+  if (client && client.connected)
+    client.publish(topic, JSON.stringify({ ...obj, from: myId }), { qos: 0 });
+}
+setInterval(() => {
+  if (mode === "room" && playing)
+    sendMsg({ type: "pos", x: player.x, y: player.y, face: player.face, big: player.big });
+}, 90);
+function connectRoom(room) {
+  topic = "lifehacks-mario/" + room;
+  client = mqtt.connect("wss://broker.emqx.io:8084/mqtt");
+  client.on("connect", () => { client.subscribe(topic, { qos: 1 }); sendMsg({ type: "hello" }); });
+  client.on("message", (t, payload) => {
+    try {
+      const m = JSON.parse(payload.toString());
+      if (m.from === myId) return;
+      if (m.type === "hello") {
+        $("lobby-status").textContent = "朋友已加入！";
+        if (isHost) $("btn-start").classList.remove("hidden");
+        sendMsg({ type: "hello-ack" });
+      } else if (m.type === "hello-ack") $("lobby-status").textContent = "已连接，等房主开始…";
+      else if (m.type === "start" || m.type === "restart") startGame();
+      else if (m.type === "pos") {
+        remote.x = m.x; remote.y = m.y; remote.face = m.face; remote.big = m.big;
+        remote.seen = Date.now();
+      }
+    } catch (e) {}
+  });
+}
+function showLobby(room) {
+  $("screen-home").classList.add("hidden");
+  $("screen-lobby").classList.remove("hidden");
+  $("room-code").textContent = room;
+  $("lobby-status").textContent = isHost ? "等朋友扫码加入…" : "连接中…";
+  try {
+    new QRCode($("qr"), { text: location.origin + location.pathname + "?room=" + room,
+                          width: 170, height: 170 });
+  } catch (e) {}
+}
+$("btn-solo").onclick = () => { mode = "solo"; startGame(); };
+$("btn-create").onclick = () => {
+  mode = "room"; isHost = true;
+  const room = String(Math.floor(1000 + Math.random() * 9000));
+  showLobby(room); connectRoom(room);
+};
+$("btn-join").onclick = () => $("join-box").classList.toggle("hidden");
+$("btn-join-go").onclick = () => {
+  const room = $("join-code").value.trim();
+  if (room.length === 4) { mode = "room"; isHost = false; showLobby(room); connectRoom(room); }
+};
+$("btn-start").onclick = () => { sendMsg({ type: "start" }); startGame(); };
+$("btn-again").onclick = () => { if (mode === "room") sendMsg({ type: "restart" }); startGame(); };
+const urlRoom = new URLSearchParams(location.search).get("room");
+if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
+window.__MARIO = { player, get playing() { return playing; } };
+</script>
+</body>
+</html>
