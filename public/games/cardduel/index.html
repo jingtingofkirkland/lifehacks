@@ -58,13 +58,25 @@
   .log { background:rgba(0,0,0,.3); border-radius:14px; padding:10px 14px;
          font-size:13px; color:#d1fae5; height:96px; overflow-y:auto; }
   .hidden { display:none; }
+  .minion { width:76px; height:104px; border-radius:12px; padding:6px 4px;
+            background:linear-gradient(170deg,#eff6ff,#bfdbfe); color:#1e3a8a;
+            display:flex; flex-direction:column; align-items:center; text-align:center;
+            box-shadow:0 4px 10px rgba(0,0,0,.35); }
+  .minion .icon { font-size:26px; }
+  .minion .name { font-weight:800; font-size:13px; }
+  .minion .stats { font-weight:800; font-size:16px; margin-top:auto; }
+  .minion.ready { outline:3px solid #4ade80; }
+  .minion.sleep { opacity:.65; }
+  .targetable { outline:3px solid #f87171 !important; cursor:pointer; }
+  .selected { outline:3px solid #facc15 !important; }
+  .weapon-tag { font-size:13px; color:#fde68a; font-weight:700; }
   .small { font-size:13px; color:#86efac; text-align:center; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🃏 Card Duel</h1>
-  <div class="sub">双人卡牌框架版 · 先跑通抓牌/发牌/出牌，牌面以后再设计</div>
+  <div class="sub">简化版炉石 · 英雄可攻击 · 武器/法术/随从</div>
 
   <div id="screen-home" class="card">
     <button class="big" id="btn-create">🏠 创建房间</button>
@@ -88,23 +100,19 @@
     <div class="hero" id="hero-opp">
       <div class="avatar">🧙</div>
       <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
-      <div class="meta">对手 · 手牌 <span class="hand-num">0</span> 张</div></div>
+      <div class="meta">对手 · 手牌 <span class="hand-num">0</span> 张 <span class="weapon-tag"></span></div></div>
       <div class="turn-tag"></div>
     </div>
-    <div class="board" id="board-opp">
-      <div class="slot">随从位</div><div class="slot">随从位</div>
-    </div>
+    <div class="board" id="board-opp"></div>
     <div class="piles">
       <div class="pile deck"><div>牌堆</div><div id="deck-num">0</div></div>
       <div class="pile discard"><div>弃牌</div><div id="discard-top">—</div></div>
     </div>
-    <div class="board" id="board-me">
-      <div class="slot">随从位</div><div class="slot">随从位</div>
-    </div>
+    <div class="board" id="board-me"></div>
     <div class="hero" id="hero-me">
       <div class="avatar">🦸</div>
       <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
-      <div class="meta">我 · 手牌 <span class="hand-num">0</span> 张</div></div>
+      <div class="meta">我 · 手牌 <span class="hand-num">0</span> 张 <span class="weapon-tag"></span></div></div>
       <div class="turn-tag"></div>
     </div>
     <div class="status" id="turn-status"></div>
@@ -156,14 +164,23 @@ const transport = new MqttTransport();
    effect(state, actor, card) runs on the HOST (authoritative).
    ============================================================ */
 const CARDS = {
-  placeholder_a: { name: "占位牌A", icon: "🅰️", desc: "效果待设计", count: 16,
-                   effect: (s, actor) => logLine(actor, "打出占位牌A（无效果）") },
-  placeholder_b: { name: "占位牌B", icon: "🅱️", desc: "效果待设计", count: 16,
-                   effect: (s, actor) => logLine(actor, "打出占位牌B（无效果）") },
-  placeholder_c: { name: "占位牌C", icon: "🆑", desc: "效果待设计", count: 16,
-                   effect: (s, actor) => logLine(actor, "打出占位牌C（无效果）") },
-  placeholder_d: { name: "占位随从", icon: "👾", desc: "随从位待设计", count: 12,
-                   effect: (s, actor) => logLine(actor, "打出占位随从（无效果）") },
+  // 随从 minions: atk/hp, attack next turn, max 2 on board
+  soldier:  { name:"小兵", icon:"🐴", desc:"随从 2攻/3血", count:6, kind:"minion", atk:2, hp:3 },
+  archer:   { name:"弓箭手", icon:"🏹", desc:"随从 3攻/2血", count:4, kind:"minion", atk:3, hp:2 },
+  knight:   { name:"骑士", icon:"🛡️", desc:"随从 3攻/5血", count:4, kind:"minion", atk:3, hp:5 },
+  giant:    { name:"巨人", icon:"👹", desc:"随从 5攻/6血", count:2, kind:"minion", atk:5, hp:6 },
+  // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
+  sword:    { name:"木剑", icon:"🗡️", desc:"武器 攻击+2 耐久2", count:4, kind:"weapon", atk:2, dur:2 },
+  axe:      { name:"铁斧", icon:"🪓", desc:"武器 攻击+3 耐久2", count:3, kind:"weapon", atk:3, dur:2 },
+  // 法术 spells (targeted)
+  fireball: { name:"火球术", icon:"🔥", desc:"法术 打任意目标4点", count:5, kind:"spell", target:"any", dmg:4 },
+  heal:     { name:"治疗术", icon:"💚", desc:"法术 己方目标回5血", count:4, kind:"spell", target:"friendly", heal:5 },
+  shield:   { name:"圣盾术", icon:"✨", desc:"法术 英雄得4点护盾", count:3, kind:"spell", target:"self", shield:4 },
+  // 策略/过牌 strategy & draw
+  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:5, kind:"draw", draw:2 },
+  demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:3, kind:"discard_opp" },
+  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 偷对方随机手牌", count:2, kind:"steal" },
+  strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄3点", count:6, kind:"spell", target:"opp_hero", dmg:3 },
 };
 
 /* ============================================================
@@ -172,15 +189,16 @@ const CARDS = {
 const myId = Math.random().toString(16).slice(2, 10);
 let isHost = false, peerHere = false;
 let localMode = null; // null=online, 'switch'=control both, 'ai'=random AI
-let viewRole = "host"; // which side the screen shows in local mode
-let state = null; // {deck:[], discard:[], hands:{host:[],guest:[]},
-                  //  hp:{host,guest}, turn:'host'|'guest', log:[]}
+let viewRole = "host";
+let state = null;
+let selected = null; // {kind:'card'|'hero'|'minion', handIndex?, boardIndex?}
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => ["screen-home","screen-lobby","screen-game"]
   .forEach(s => $(s).classList.toggle("hidden", s !== id));
 const myRole = () => localMode ? viewRole : (isHost ? "host" : "guest");
 const oppRole = () => myRole() === "host" ? "guest" : "host";
+const other = (r) => r === "host" ? "guest" : "host";
 function send(type, data) {
   transport.send(Object.assign({ from: myId, type }, data || {}));
 }
@@ -195,6 +213,7 @@ function logLine(role, text) {
   state.log.push((role === "host" ? "🏠房主 " : "🚀客人 ") + text);
   if (state.log.length > 40) state.log.shift();
 }
+const heroAtk = (role) => 1 + (state.weapons[role] ? state.weapons[role].atk : 0);
 
 /* ---------- host: game engine ---------- */
 function buildDeck() {
@@ -217,72 +236,303 @@ function drawCards(role, n) {
 function hostStartGame() {
   state = { deck: buildDeck(), discard: [],
             hands: { host: [], guest: [] },
-            hp: { host: 20, guest: 20 }, turn: "host", log: [] };
+            hp: { host: 20, guest: 20 },
+            shield: { host: 0, guest: 0 },
+            weapons: { host: null, guest: null },
+            board: { host: [], guest: [] },
+            heroAttacked: { host: false, guest: false },
+            turn: "host", winner: null, log: [] };
   drawCards("host", 4);
   drawCards("guest", 4);
   logLine("host", "游戏开始，各发 4 张，房主先手");
-  drawCards("host", 2);
-  logLine("host", "回合开始，摸 2 张");
+  beginTurn("host");
   broadcast();
 }
-function hostPlayCard(role, handIndex) {
-  if (!state || state.turn !== role) return;
+function beginTurn(role) {
+  state.heroAttacked[role] = false;
+  state.board[role].forEach(m => m.canAttack = true);
+  drawCards(role, 2);
+  logLine(role, "回合开始，摸 2 张");
+}
+function damageHero(role, dmg) {
+  const absorbed = Math.min(state.shield[role], dmg);
+  state.shield[role] -= absorbed;
+  state.hp[role] -= (dmg - absorbed);
+  if (state.hp[role] <= 0 && !state.winner) {
+    state.winner = other(role);
+    logLine(state.winner, "🏆 获胜！");
+  }
+}
+function damageMinion(role, idx, dmg) {
+  const m = state.board[role][idx];
+  if (!m) return;
+  m.hp -= dmg;
+  if (m.hp <= 0) {
+    logLine(role, CARDS[m.cardId].name + " 阵亡");
+    state.board[role].splice(idx, 1);
+  }
+}
+// target: {side:'hero'|'minion', role, index?}
+function applyTargetDamage(actor, target, dmg) {
+  if (target.side === "hero") damageHero(target.role, dmg);
+  else damageMinion(target.role, target.index, dmg);
+}
+function hostPlayCard(role, handIndex, target) {
+  if (!state || state.turn !== role || state.winner) return;
   const hand = state.hands[role];
   if (handIndex < 0 || handIndex >= hand.length) return;
-  const cardId = hand.splice(handIndex, 1)[0];
+  const cardId = hand[handIndex];
+  const def = CARDS[cardId];
+  if (def.kind === "minion" && state.board[role].length >= 2) {
+    logLine(role, "随从位已满，不能召唤");
+    broadcast(); return;
+  }
+  hand.splice(handIndex, 1);
   state.discard.push(cardId);
-  CARDS[cardId].effect(state, role);
+  const opp = other(role);
+  if (def.kind === "minion") {
+    state.board[role].push({ cardId, atk: def.atk, hp: def.hp, canAttack: false });
+    logLine(role, "召唤 " + def.icon + def.name + " " + def.atk + "/" + def.hp);
+  } else if (def.kind === "weapon") {
+    state.weapons[role] = { cardId, atk: def.atk, dur: def.dur };
+    logLine(role, "装备 " + def.icon + def.name + "（攻击+" + def.atk + "）");
+  } else if (def.kind === "spell") {
+    if (def.dmg) {
+      const tgt = target || { side: "hero", role: opp };
+      applyTargetDamage(role, tgt, def.dmg);
+      logLine(role, def.icon + def.name + " 造成 " + def.dmg + " 点伤害");
+    } else if (def.heal) {
+      const tgt = target || { side: "hero", role };
+      if (tgt.side === "hero") state.hp[tgt.role] = Math.min(20, state.hp[tgt.role] + def.heal);
+      else { const m = state.board[tgt.role][tgt.index];
+             if (m) m.hp = Math.min(CARDS[m.cardId].hp, m.hp + def.heal); }
+      logLine(role, def.icon + def.name + " 回复 " + def.heal + " 点");
+    } else if (def.shield) {
+      state.shield[role] += def.shield;
+      logLine(role, def.icon + def.name + " 获得 " + def.shield + " 点护盾");
+    }
+  } else if (def.kind === "draw") {
+    drawCards(role, def.draw);
+    logLine(role, def.icon + def.name + " 摸 " + def.draw + " 张");
+  } else if (def.kind === "discard_opp") {
+    if (state.hands[opp].length) {
+      const i = Math.floor(Math.random() * state.hands[opp].length);
+      const lost = state.hands[opp].splice(i, 1)[0];
+      state.discard.push(lost);
+      logLine(role, def.icon + def.name + " 弃掉对方 " + CARDS[lost].name);
+    } else logLine(role, def.icon + def.name + "（对方没手牌）");
+  } else if (def.kind === "steal") {
+    if (state.hands[opp].length) {
+      const i = Math.floor(Math.random() * state.hands[opp].length);
+      state.hands[role].push(state.hands[opp].splice(i, 1)[0]);
+      logLine(role, def.icon + def.name + " 偷了对方一张手牌");
+    } else logLine(role, def.icon + def.name + "（对方没手牌）");
+  }
+  broadcast();
+}
+// attacker: {side:'hero'|'minion', index?}; target like applyTargetDamage
+function hostAttack(role, attacker, target) {
+  if (!state || state.turn !== role || state.winner) return;
+  const opp = other(role);
+  if (!target || target.role !== opp) return;
+  if (attacker.side === "hero") {
+    if (state.heroAttacked[role]) return;
+    state.heroAttacked[role] = true;
+    const dmg = heroAtk(role);
+    logLine(role, "🦸 英雄攻击，造成 " + dmg + " 点");
+    if (target.side === "minion") {
+      const m = state.board[opp][target.index];
+      const retaliation = m ? m.atk : 0;
+      applyTargetDamage(role, target, dmg);
+      if (retaliation) {
+        damageHero(role, retaliation);
+        logLine(role, "被随从反击，英雄掉 " + retaliation + " 血");
+      }
+    } else {
+      applyTargetDamage(role, target, dmg);
+    }
+    const w = state.weapons[role];
+    if (w) {
+      w.dur -= 1;
+      if (w.dur <= 0) {
+        logLine(role, CARDS[w.cardId].name + " 耐久用完，损坏");
+        state.weapons[role] = null;
+      }
+    }
+  } else {
+    const m = state.board[role][attacker.index];
+    if (!m || !m.canAttack) return;
+    m.canAttack = false;
+    logLine(role, CARDS[m.cardId].icon + CARDS[m.cardId].name + " 攻击，造成 " + m.atk + " 点");
+    if (target.side === "minion") {
+      const tm = state.board[opp][target.index];
+      const retaliation = tm ? tm.atk : 0;
+      applyTargetDamage(role, target, m.atk);
+      damageMinion(role, attacker.index, retaliation);
+    } else {
+      applyTargetDamage(role, target, m.atk);
+    }
+  }
   broadcast();
 }
 function hostEndTurn(role) {
-  if (!state || state.turn !== role) return;
+  if (!state || state.turn !== role || state.winner) return;
   logLine(role, "结束回合");
-  state.turn = role === "host" ? "guest" : "host";
-  drawCards(state.turn, 2);
-  logLine(state.turn, "回合开始，摸 2 张");
+  state.turn = other(role);
+  beginTurn(state.turn);
   broadcast();
 }
 function broadcast() {
   send("state", { state });
   render();
+  maybeAiTurn();
 }
 
-/* ---------- rendering ---------- */
+/* ---------- rendering + targeting UI ---------- */
+function validTargetsFor(def, me) {
+  // returns list of target descriptors the UI should highlight
+  const opp = other(me);
+  const list = [];
+  if (!def) return list;
+  if (def.target === "any" || def.target === "opp_hero") {
+    list.push({ side: "hero", role: opp });
+    if (def.target === "any")
+      state.board[opp].forEach((m, i) => list.push({ side: "minion", role: opp, index: i }));
+  } else if (def.target === "friendly") {
+    list.push({ side: "hero", role: me });
+    state.board[me].forEach((m, i) => list.push({ side: "minion", role: me, index: i }));
+  }
+  return list;
+}
+function isTargetable(target) {
+  if (!selected || !state || state.turn !== myRole()) return false;
+  const me = myRole();
+  if (selected.kind === "card") {
+    const def = CARDS[state.hands[me][selected.handIndex]];
+    return validTargetsFor(def, me).some(t =>
+      t.side === target.side && t.role === target.role && t.index === target.index);
+  }
+  // hero/minion attack: only opponent side
+  return target.role === other(me);
+}
+function doAction(action) {
+  // action: {type:'play', handIndex, target} | {type:'attack', attacker, target}
+  selected = null;
+  if (localMode || isHost) {
+    if (action.type === "play") hostPlayCard(myRole(), action.handIndex, action.target);
+    else hostAttack(myRole(), action.attacker, action.target);
+  } else {
+    send(action.type, action);
+  }
+}
+function onTargetClick(target) {
+  if (!selected || !isTargetable(target)) return;
+  if (selected.kind === "card") {
+    doAction({ type: "play", handIndex: selected.handIndex, target });
+  } else {
+    doAction({ type: "attack",
+               attacker: { side: selected.kind, index: selected.boardIndex },
+               target });
+  }
+}
+function renderBoard(el, role) {
+  el.innerHTML = "";
+  const me = myRole();
+  for (let i = 0; i < 2; i++) {
+    const m = state.board[role][i];
+    if (!m) {
+      const slot = document.createElement("div");
+      slot.className = "slot";
+      slot.textContent = "随从位";
+      el.appendChild(slot);
+      continue;
+    }
+    const def = CARDS[m.cardId];
+    const div = document.createElement("div");
+    div.className = "minion" +
+      (role === me && state.turn === me && m.canAttack ? " ready" : "") +
+      (role === me && !m.canAttack ? " sleep" : "") +
+      (selected && selected.kind === "minion" && selected.boardIndex === i && role === me ? " selected" : "") +
+      (isTargetable({ side: "minion", role, index: i }) ? " targetable" : "");
+    div.innerHTML = '<div class="icon">' + def.icon + '</div>' +
+      '<div class="name">' + def.name + '</div>' +
+      '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>';
+    div.onclick = () => {
+      if (state.turn !== me || state.winner) return;
+      if (isTargetable({ side: "minion", role, index: i })) {
+        onTargetClick({ side: "minion", role, index: i });
+      } else if (role === me && m.canAttack) {
+        selected = (selected && selected.kind === "minion" && selected.boardIndex === i)
+          ? null : { kind: "minion", boardIndex: i };
+        render();
+      }
+    };
+    el.appendChild(div);
+  }
+}
 function render() {
   if (!state) return;
   show("screen-game");
   const me = myRole(), opp = oppRole();
-  $("hero-me").querySelector(".hp-num").textContent = state.hp[me];
-  $("hero-opp").querySelector(".hp-num").textContent = state.hp[opp];
-  $("hero-me").querySelector(".hand-num").textContent = state.hands[me].length;
-  $("hero-opp").querySelector(".hand-num").textContent = state.hands[opp].length;
-  $("hero-me").classList.toggle("turn", state.turn === me);
-  $("hero-opp").classList.toggle("turn", state.turn === opp);
-  $("hero-me").querySelector(".turn-tag").textContent = state.turn === me ? "▶️ 我的回合" : "";
-  $("hero-opp").querySelector(".turn-tag").textContent = state.turn === opp ? "▶️ 对手回合" : "";
+  const fillHero = (el, role) => {
+    el.querySelector(".hp-num").textContent =
+      state.hp[role] + (state.shield[role] ? " 🛡️" + state.shield[role] : "");
+    el.querySelector(".hand-num").textContent = state.hands[role].length;
+    const w = state.weapons[role];
+    el.querySelector(".weapon-tag").textContent =
+      "⚔️攻" + heroAtk(role) + (w ? " " + CARDS[w.cardId].icon + "耐久" + w.dur : "");
+    el.classList.toggle("turn", state.turn === role);
+    el.classList.toggle("targetable", isTargetable({ side: "hero", role }));
+    el.classList.toggle("selected",
+      !!(selected && selected.kind === "hero" && role === me));
+    el.querySelector(".turn-tag").textContent =
+      state.turn === role ? "▶️ 回合中" : "";
+    el.onclick = () => {
+      if (state.turn !== me || state.winner) return;
+      if (isTargetable({ side: "hero", role })) {
+        onTargetClick({ side: "hero", role });
+      } else if (role === me && !state.heroAttacked[me]) {
+        selected = (selected && selected.kind === "hero") ? null : { kind: "hero" };
+        render();
+      }
+    };
+  };
+  fillHero($("hero-me"), me);
+  fillHero($("hero-opp"), opp);
+  renderBoard($("board-me"), me);
+  renderBoard($("board-opp"), opp);
   $("deck-num").textContent = state.deck.length + " 张";
   const top = state.discard[state.discard.length - 1];
   $("discard-top").textContent = top ? CARDS[top].icon + " " + CARDS[top].name : "—";
-  $("turn-status").textContent = localMode === "switch"
-    ? "🧪 调试模式：现在控制" + (me === "host" ? "🏠房主" : "🚀客人") +
-      (state.turn === me ? "，点手牌出牌" : "，等对方回合")
-    : state.turn === me
-      ? "轮到你：点手牌出牌，或结束回合" : "等对手出牌…";
-  $("btn-end").disabled = state.turn !== me;
+  $("turn-status").textContent = state.winner
+    ? (state.winner === me ? "🏆 你赢了！" : "😅 对手赢了")
+    : selected
+      ? "选一个红框目标（再点一次取消）"
+      : state.turn === me
+        ? "你的回合：点牌出牌，点英雄/绿框随从攻击"
+        : "等对手…";
+  $("btn-end").disabled = state.turn !== me || !!state.winner;
   const handBox = $("hand");
   handBox.innerHTML = "";
   state.hands[me].forEach((cardId, idx) => {
     const def = CARDS[cardId];
     const el = document.createElement("div");
-    el.className = "pcard" + (state.turn === me ? " playable" : "");
+    el.className = "pcard" +
+      (state.turn === me && !state.winner ? " playable" : "") +
+      (selected && selected.kind === "card" && selected.handIndex === idx ? " selected" : "");
     el.innerHTML = '<div class="icon">' + def.icon + '</div>' +
       '<div class="name">' + def.name + '</div>' +
       '<div class="desc">' + def.desc + '</div>';
     el.onclick = () => {
-      if (state.turn !== me) return;
-      if (localMode) hostPlayCard(me, idx);
-      else if (isHost) hostPlayCard("host", idx);
-      else send("play", { handIndex: idx });
+      if (state.turn !== me || state.winner) return;
+      if (def.target && def.target !== "self" && def.target !== "opp_hero") {
+        selected = (selected && selected.kind === "card" && selected.handIndex === idx)
+          ? null : { kind: "card", handIndex: idx };
+        render();
+      } else {
+        doAction({ type: "play", handIndex: idx,
+                   target: def.target === "opp_hero" ? { side: "hero", role: opp } : null });
+      }
     };
     handBox.appendChild(el);
   });
@@ -330,9 +580,12 @@ transport.onMessage = (msg) => {
     }
   } else if (msg.type === "state" && !isHost) {
     state = msg.state;
+    selected = null;
     render();
   } else if (msg.type === "play" && isHost) {
-    hostPlayCard("guest", msg.handIndex);
+    hostPlayCard("guest", msg.handIndex, msg.target);
+  } else if (msg.type === "attack" && isHost) {
+    hostAttack("guest", msg.attacker, msg.target);
   } else if (msg.type === "endturn" && isHost) {
     hostEndTurn("guest");
   }
@@ -343,15 +596,44 @@ function startLocal(mode) {
   localMode = mode;
   isHost = true;
   viewRole = "host";
+  selected = null;
   hostStartGame();
 }
 function maybeAiTurn() {
-  if (localMode !== "ai" || !state || state.turn !== "guest") return;
+  if (localMode !== "ai" || !state || state.turn !== "guest" || state.winner) return;
   const step = () => {
-    if (!state || state.turn !== "guest") return;
-    const hand = state.hands.guest;
-    if (hand.length && Math.random() < 0.75) {
-      hostPlayCard("guest", Math.floor(Math.random() * hand.length));
+    if (!state || state.turn !== "guest" || state.winner) return;
+    const acts = [];
+    state.hands.guest.forEach((cardId, i) => {
+      const def = CARDS[cardId];
+      if (def.kind === "minion" && state.board.guest.length >= 2) return;
+      let target = null;
+      if (def.target === "any") {
+        const opts = [{ side: "hero", role: "host" }];
+        state.board.host.forEach((m, j) => opts.push({ side: "minion", role: "host", index: j }));
+        target = opts[Math.floor(Math.random() * opts.length)];
+      } else if (def.target === "friendly") {
+        target = { side: "hero", role: "guest" };
+      } else if (def.target === "opp_hero") {
+        target = { side: "hero", role: "host" };
+      }
+      acts.push(() => hostPlayCard("guest", i, target));
+    });
+    if (!state.heroAttacked.guest) {
+      const opts = [{ side: "hero", role: "host" }];
+      state.board.host.forEach((m, j) => opts.push({ side: "minion", role: "host", index: j }));
+      const target = opts[Math.floor(Math.random() * opts.length)];
+      acts.push(() => hostAttack("guest", { side: "hero" }, target));
+    }
+    state.board.guest.forEach((m, i) => {
+      if (!m.canAttack) return;
+      const opts = [{ side: "hero", role: "host" }];
+      state.board.host.forEach((tm, j) => opts.push({ side: "minion", role: "host", index: j }));
+      const target = opts[Math.floor(Math.random() * opts.length)];
+      acts.push(() => hostAttack("guest", { side: "minion", index: i }, target));
+    });
+    if (acts.length && Math.random() < 0.85) {
+      acts[Math.floor(Math.random() * acts.length)]();
       setTimeout(step, 900);
     } else {
       setTimeout(() => hostEndTurn("guest"), 700);
@@ -359,8 +641,6 @@ function maybeAiTurn() {
   };
   setTimeout(step, 900);
 }
-const _broadcast = broadcast;
-broadcast = function () { _broadcast(); maybeAiTurn(); };
 
 /* ---------- buttons ---------- */
 $("btn-create").onclick = () =>
@@ -373,6 +653,7 @@ $("btn-start").onclick = () => { if (isHost) hostStartGame(); };
 $("btn-end").onclick = () => {
   if (!state || state.turn !== myRole()) return;
   if (localMode === "switch") {
+    selected = null;
     hostEndTurn(viewRole);
     viewRole = state.turn;
     render();
