@@ -179,7 +179,7 @@ const CARDS = {
   // 策略/过牌 strategy & draw
   wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:5, kind:"draw", draw:2 },
   demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:3, kind:"discard_opp" },
-  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 偷对方随机手牌", count:2, kind:"steal" },
+  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 复制对方随机手牌", count:2, kind:"copy" },
   strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄3点", count:6, kind:"spell", target:"opp_hero", dmg:3 },
 };
 
@@ -321,11 +321,13 @@ function hostPlayCard(role, handIndex, target) {
       state.discard.push(lost);
       logLine(role, def.icon + def.name + " 弃掉对方 " + CARDS[lost].name);
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
-  } else if (def.kind === "steal") {
+  } else if (def.kind === "copy") {
+    // Hearthstone philosophy: copy, don't steal — opponent keeps their card
     if (state.hands[opp].length) {
       const i = Math.floor(Math.random() * state.hands[opp].length);
-      state.hands[role].push(state.hands[opp].splice(i, 1)[0]);
-      logLine(role, def.icon + def.name + " 偷了对方一张手牌");
+      const copied = state.hands[opp][i];
+      state.hands[role].push(copied);
+      logLine(role, def.icon + def.name + " 复制了对方一张手牌");
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
   }
   broadcast();
