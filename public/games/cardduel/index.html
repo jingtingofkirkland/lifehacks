@@ -167,8 +167,8 @@ const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
   soldier:  { name:"小兵", icon:"🐴", desc:"随从 2攻/3血", count:6, kind:"minion", atk:2, hp:3 },
   archer:   { name:"弓箭手", icon:"🏹", desc:"随从 3攻/2血", count:4, kind:"minion", atk:3, hp:2 },
-  knight:   { name:"骑士", icon:"🛡️", desc:"随从 3攻/5血", count:4, kind:"minion", atk:3, hp:5 },
-  giant:    { name:"巨人", icon:"👹", desc:"随从 5攻/6血", count:2, kind:"minion", atk:5, hp:6 },
+  knight:   { name:"骑士", icon:"🛡️", desc:"随从 3/5 嘲讽", count:4, kind:"minion", atk:3, hp:5, taunt:true },
+  giant:    { name:"巨人", icon:"👹", desc:"随从 5/6 嘲讽", count:2, kind:"minion", atk:5, hp:6, taunt:true },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
   sword:    { name:"木剑", icon:"🗡️", desc:"武器 攻击+2 耐久2", count:4, kind:"weapon", atk:2, dur:2 },
   axe:      { name:"铁斧", icon:"🪓", desc:"武器 攻击+3 耐久2", count:3, kind:"weapon", atk:3, dur:2 },
@@ -179,7 +179,7 @@ const CARDS = {
   // 策略/过牌 strategy & draw
   wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:5, kind:"draw", draw:2 },
   demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:3, kind:"discard_opp" },
-  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 偷对方随机手牌", count:2, kind:"steal" },
+  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 复制对方随机手牌", count:2, kind:"copy" },
   strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄3点", count:6, kind:"spell", target:"opp_hero", dmg:3 },
 };
 
@@ -291,7 +291,7 @@ function hostPlayCard(role, handIndex, target) {
   state.discard.push(cardId);
   const opp = other(role);
   if (def.kind === "minion") {
-    state.board[role].push({ cardId, atk: def.atk, hp: def.hp, canAttack: false });
+    state.board[role].push({ cardId, atk: def.atk, hp: def.hp, canAttack: false, taunt: !!def.taunt });
     logLine(role, "召唤 " + def.icon + def.name + " " + def.atk + "/" + def.hp);
   } else if (def.kind === "weapon") {
     state.weapons[role] = { cardId, atk: def.atk, dur: def.dur };
@@ -321,11 +321,13 @@ function hostPlayCard(role, handIndex, target) {
       state.discard.push(lost);
       logLine(role, def.icon + def.name + " 弃掉对方 " + CARDS[lost].name);
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
-  } else if (def.kind === "steal") {
+  } else if (def.kind === "copy") {
+    // Hearthstone philosophy: copy, don't steal — opponent keeps their card
     if (state.hands[opp].length) {
       const i = Math.floor(Math.random() * state.hands[opp].length);
-      state.hands[role].push(state.hands[opp].splice(i, 1)[0]);
-      logLine(role, def.icon + def.name + " 偷了对方一张手牌");
+      const copied = state.hands[opp][i];
+      state.hands[role].push(copied);
+      logLine(role, def.icon + def.name + " 复制了对方一张手牌");
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
   }
   broadcast();
@@ -335,6 +337,12 @@ function hostAttack(role, attacker, target) {
   if (!state || state.turn !== role || state.winner) return;
   const opp = other(role);
   if (!target || target.role !== opp) return;
+  // Taunt: attacks must go into a taunt minion first (spells bypass)
+  const tauntIdx = state.board[opp].findIndex(m => m.taunt);
+  if (tauntIdx >= 0 && !(target.side === "minion" && target.index === tauntIdx)) {
+    logLine(role, "🛡️ 有嘲讽随从，必须先打它");
+    broadcast(); return;
+  }
   if (attacker.side === "hero") {
     if (state.heroAttacked[role]) return;
     state.heroAttacked[role] = true;
@@ -412,8 +420,12 @@ function isTargetable(target) {
     return validTargetsFor(def, me).some(t =>
       t.side === target.side && t.role === target.role && t.index === target.index);
   }
-  // hero/minion attack: only opponent side
-  return target.role === other(me);
+  // hero/minion attack: opponent side, taunt first
+  if (target.role !== other(me)) return false;
+  const tauntIdx = state.board[other(me)].findIndex(m => m.taunt);
+  if (tauntIdx >= 0)
+    return target.side === "minion" && target.index === tauntIdx;
+  return true;
 }
 function doAction(action) {
   // action: {type:'play', handIndex, target} | {type:'attack', attacker, target}
@@ -456,7 +468,8 @@ function renderBoard(el, role) {
       (isTargetable({ side: "minion", role, index: i }) ? " targetable" : "");
     div.innerHTML = '<div class="icon">' + def.icon + '</div>' +
       '<div class="name">' + def.name + '</div>' +
-      '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>';
+      '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
+      (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '');
     div.onclick = () => {
       if (state.turn !== me || state.winner) return;
       if (isTargetable({ side: "minion", role, index: i })) {
