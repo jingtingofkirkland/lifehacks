@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Math Duel · 双人抢答</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         background:linear-gradient(160deg,#1e1b4b,#312e81 55%,#0f172a); color:#fff; min-height:100vh; }
+  .wrap { max-width:520px; margin:0 auto; padding:24px 18px 40px; }
+  h1 { font-size:34px; margin:8px 0 4px; text-align:center; }
+  .sub { text-align:center; color:#c7d2fe; margin-bottom:22px; font-size:15px; }
+  .card { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);
+          border-radius:20px; padding:22px; margin-bottom:16px; }
+  button { font:inherit; cursor:pointer; border:none; border-radius:999px; }
+  .big { display:block; width:100%; padding:16px; font-size:20px; font-weight:700;
+         background:#f59e0b; color:#1e1b4b; margin-bottom:12px; }
+  .big:active { transform:scale(.98); }
+  .ghost { background:rgba(255,255,255,.14); color:#fff; }
+  input { width:100%; padding:14px; font-size:22px; text-align:center; letter-spacing:6px;
+          border-radius:14px; border:2px solid rgba(255,255,255,.3);
+          background:rgba(0,0,0,.25); color:#fff; margin-bottom:12px; }
+  .roomcode { font-size:52px; font-weight:800; letter-spacing:10px; text-align:center; margin:6px 0; }
+  #qr { display:flex; justify-content:center; margin:14px 0; }
+  #qr img, #qr canvas { border-radius:12px; background:#fff; padding:8px; }
+  .status { text-align:center; color:#c7d2fe; font-size:16px; min-height:24px; }
+  .scores { display:flex; gap:12px; margin-bottom:16px; }
+  .score { flex:1; text-align:center; background:rgba(255,255,255,.08);
+           border:2px solid transparent; border-radius:16px; padding:12px 6px; }
+  .score.me { border-color:#f59e0b; }
+  .score .name { font-size:15px; color:#c7d2fe; }
+  .score .pts { font-size:40px; font-weight:800; }
+  .question { font-size:56px; font-weight:800; text-align:center; margin:18px 0 6px; }
+  .round { text-align:center; color:#c7d2fe; }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+  .choice { padding:22px 8px; font-size:30px; font-weight:700; border-radius:16px;
+            background:rgba(255,255,255,.14); color:#fff; }
+  .choice:active { transform:scale(.97); }
+  .choice.right { background:#16a34a; }
+  .choice.wrong { background:#dc2626; }
+  .choice:disabled { opacity:.85; }
+  .banner { text-align:center; font-size:24px; font-weight:700; min-height:36px; margin-top:16px; }
+  .hidden { display:none; }
+  .small { font-size:13px; color:#a5b4fc; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔️ Math Duel</h1>
+  <div class="sub">双人抢答 · Two phones, one room, fastest finger wins!</div>
+
+  <div id="screen-home" class="card">
+    <button class="big" id="btn-create">🏠 Create a room · 创建房间</button>
+    <input id="input-code" inputmode="numeric" maxlength="4" placeholder="----">
+    <button class="big ghost" id="btn-join">🚪 Join with code · 输入房间号加入</button>
+    <div class="small">Parent creates, kid scans the QR code 📷</div>
+  </div>
+
+  <div id="screen-lobby" class="card hidden">
+    <div class="status">Room code · 房间号</div>
+    <div class="roomcode" id="room-code">----</div>
+    <div id="qr"></div>
+    <div class="status" id="lobby-status">Connecting…</div>
+    <button class="big hidden" id="btn-start">▶️ Start game · 开始</button>
+  </div>
+
+  <div id="screen-game" class="hidden">
+    <div class="scores">
+      <div class="score" id="score-host"><div class="name">🏠 Host</div><div class="pts">0</div></div>
+      <div class="score" id="score-guest"><div class="name">🚀 Guest</div><div class="pts">0</div></div>
+    </div>
+    <div class="card">
+      <div class="round" id="round-label">Round 1 / 10</div>
+      <div class="question" id="question">Ready?</div>
+      <div class="choices" id="choices"></div>
+      <div class="banner" id="banner"></div>
+    </div>
+    <button class="big hidden" id="btn-rematch">🔁 Rematch · 再来一局</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Transport abstraction
+   ------------------------------------------------------------
+   The game only talks to this interface:
+     transport.connect(roomCode)
+     transport.send(messageObject)
+     transport.onMessage = (messageObject) => {}
+     transport.onStatus  = (text) => {}
+
+   Today: MqttTransport (free public broker, zero server).
+   Later: CloudflareTransport (Workers + Durable Objects
+   WebSocket relay) — swap one line, game code untouched.
+   ============================================================ */
+class MqttTransport {
+  constructor() { this.onMessage = () => {}; this.onStatus = () => {}; }
+  connect(roomCode) {
+    this.topic = "lifehacks-mathduel/" + roomCode;
+    this.client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+      clientId: "duel-" + Math.random().toString(16).slice(2, 10),
+      clean: true, connectTimeout: 8000,
+    });
+    this.client.on("connect", () => {
+      this.client.subscribe(this.topic, { qos: 0 });
+      this.onStatus("connected");
+    });
+    this.client.on("message", (_t, payload) => {
+      try { this.onMessage(JSON.parse(payload.toString())); } catch (e) {}
+    });
+    this.client.on("error", () => this.onStatus("error"));
+    this.client.on("offline", () => this.onStatus("offline"));
+  }
+  send(msg) {
+    if (this.client && this.client.connected) {
+      this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 });
+    }
+  }
+}
+/* TODO(cloudflare): class CloudflareTransport { ... same interface,
+   wss://lifehacks.zeey-app.net/duel/<roomCode> ... } */
+
+const transport = new MqttTransport(); // <-- swap transport here later
+
+const myId = Math.random().toString(16).slice(2, 10);
+const ROUNDS = 10;
+let isHost = false, roomCode = "", peerHere = false;
+let scores = { host: 0, guest: 0 };
+let current = null; // {round, text, choices, answer}
+let answered = false, roundWinner = null;
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => {
+  ["screen-home", "screen-lobby", "screen-game"].forEach(s =>
+    $(s).classList.toggle("hidden", s !== id));
+};
+
+function send(type, data) {
+  transport.send(Object.assign({ from: myId, type }, data || {}));
+}
+
+function enterRoom(code, host) {
+  roomCode = code; isHost = host;
+  show("screen-lobby");
+  $("room-code").textContent = code;
+  $("lobby-status").textContent = "Connecting… 连接中…";
+  const url = location.origin + location.pathname + "?room=" + code;
+  $("qr").innerHTML = "";
+  new QRCode($("qr"), { text: url, width: 180, height: 180 });
+  transport.connect(code);
+}
+
+transport.onStatus = (s) => {
+  if (s === "connected") {
+    $("lobby-status").textContent = isHost
+      ? "Waiting for player 2… 等第二位玩家扫码加入"
+      : "Connected! Waiting for host to start… 已连接，等房主开始";
+    send("hello", { role: isHost ? "host" : "guest" });
+    // keep announcing until peer shows up (public broker, no retained msgs)
+    const iv = setInterval(() => {
+      if (peerHere) { clearInterval(iv); return; }
+      send("hello", { role: isHost ? "host" : "guest" });
+    }, 2000);
+  } else if (s === "error" || s === "offline") {
+    $("lobby-status").textContent = "Connection trouble… retrying 连接不稳定，重试中";
+  }
+};
+
+transport.onMessage = (msg) => {
+  if (!msg || msg.from === myId) return;
+  if (msg.type === "hello") {
+    if (!peerHere) {
+      peerHere = true;
+      send("hello", { role: isHost ? "host" : "guest" });
+      if (isHost) {
+        $("lobby-status").textContent = "Player 2 is in! 🎉 对手已加入";
+        $("btn-start").classList.remove("hidden");
+      } else {
+        $("lobby-status").textContent = "You're in! Waiting for host… 已加入，等房主开始";
+      }
+    }
+  } else if (msg.type === "question") {
+    showQuestion(msg);
+  } else if (msg.type === "answer" && isHost) {
+    judge(msg);
+  } else if (msg.type === "result") {
+    showResult(msg);
+  } else if (msg.type === "gameover") {
+    showGameOver(msg);
+  }
+};
+
+/* ---------- host logic ---------- */
+function makeQuestion(round) {
+  const ops = ["+", "-", "×"];
+  const op = ops[Math.floor(Math.random() * (round <= 3 ? 2 : 3))];
+  let a, b, answer;
+  if (op === "+") { a = rnd(6, 48); b = rnd(6, 48); answer = a + b; }
+  else if (op === "-") { a = rnd(15, 90); b = rnd(4, a - 2); answer = a - b; }
+  else { a = rnd(3, 9); b = rnd(3, 9); answer = a * b; }
+  const choices = new Set([answer]);
+  while (choices.size < 4) {
+    const off = [1, -1, 2, -2, 10, -10][rnd(0, 5)];
+    if (answer + off >= 0) choices.add(answer + off);
+  }
+  return { round, text: a + " " + op + " " + b + " = ?",
+           choices: shuffle([...choices]), answer };
+}
+function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+function hostNextRound(round) {
+  if (round > ROUNDS) {
+    const msg = { type: "gameover", scores };
+    send("gameover", { scores });
+    showGameOver(msg);
+    return;
+  }
+  current = makeQuestion(round);
+  roundWinner = null;
+  send("question", current);
+  showQuestion(current);
+}
+
+function judge(msg) {
+  if (!current || msg.round !== current.round || roundWinner) return;
+  if (msg.value === current.answer) {
+    roundWinner = msg.role;
+    scores[msg.role]++;
+    const result = { round: current.round, winner: msg.role,
+                     answer: current.answer, scores };
+    send("result", result);
+    showResult(result);
+    setTimeout(() => hostNextRound(current.round + 1), 2200);
+  } else {
+    send("result", { round: current.round, winner: null,
+                     wrongRole: msg.role, answer: null, scores });
+    showResult({ round: current.round, winner: null,
+                 wrongRole: msg.role, answer: null, scores });
+  }
+}
+
+/* ---------- shared UI ---------- */
+function showQuestion(q) {
+  current = q; answered = false; roundWinner = null;
+  show("screen-game");
+  $("btn-rematch").classList.add("hidden");
+  $("round-label").textContent = "Round " + q.round + " / " + ROUNDS;
+  $("question").textContent = q.text;
+  $("banner").textContent = "";
+  const box = $("choices");
+  box.innerHTML = "";
+  q.choices.forEach(v => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = v;
+    btn.onclick = () => pick(btn, v);
+    box.appendChild(btn);
+  });
+  updateScores();
+}
+
+function pick(btn, value) {
+  if (answered || roundWinner) return;
+  answered = true;
+  const role = isHost ? "host" : "guest";
+  if (isHost) {
+    judge({ round: current.round, value, role });
+    if (value !== current.answer) btn.classList.add("wrong");
+  } else {
+    btn.style.outline = "3px solid #f59e0b";
+    send("answer", { round: current.round, value, role });
+  }
+}
+
+function showResult(r) {
+  scores = r.scores;
+  updateScores();
+  if (r.winner) {
+    roundWinner = r.winner;
+    document.querySelectorAll(".choice").forEach(btn => {
+      btn.disabled = true;
+      if (Number(btn.textContent) === r.answer) btn.classList.add("right");
+    });
+    const mine = (r.winner === "host") === isHost;
+    $("banner").textContent = mine ? "🎉 You got it! 你抢到了！"
+                                   : "😅 Opponent was faster! 对手更快";
+  } else if (r.wrongRole) {
+    const mine = (r.wrongRole === "host") === isHost;
+    $("banner").textContent = mine ? "❌ Wrong! Keep trying 再想想"
+                                   : "👀 Opponent missed! 你的机会";
+    if (!mine) answered = false;
+  }
+}
+
+function showGameOver(msg) {
+  scores = msg.scores;
+  updateScores();
+  const mine = isHost ? scores.host : scores.guest;
+  const theirs = isHost ? scores.guest : scores.host;
+  $("question").textContent = mine > theirs ? "🏆 You win! 你赢了！"
+    : mine < theirs ? "🤝 Good game! 对手赢了" : "🤝 It's a tie! 平局";
+  $("choices").innerHTML = "";
+  $("round-label").textContent = "Final · 最终比分";
+  $("banner").textContent = scores.host + " : " + scores.guest;
+  if (isHost) $("btn-rematch").classList.remove("hidden");
+}
+
+function updateScores() {
+  $("score-host").querySelector(".pts").textContent = scores.host;
+  $("score-guest").querySelector(".pts").textContent = scores.guest;
+  $("score-host").classList.toggle("me", isHost);
+  $("score-guest").classList.toggle("me", !isHost);
+}
+
+/* ---------- buttons ---------- */
+$("btn-create").onclick = () => {
+  const code = String(rnd(1000, 9999));
+  enterRoom(code, true);
+};
+$("btn-join").onclick = () => {
+  const code = $("input-code").value.trim();
+  if (code.length === 4) enterRoom(code, false);
+};
+$("btn-start").onclick = () => {
+  scores = { host: 0, guest: 0 };
+  hostNextRound(1);
+};
+$("btn-rematch").onclick = () => {
+  scores = { host: 0, guest: 0 };
+  hostNextRound(1);
+};
+
+// auto-join from QR link ?room=1234
+const params = new URLSearchParams(location.search);
+if (params.get("room")) enterRoom(params.get("room"), false);
+</script>
+</body>
+</html>
