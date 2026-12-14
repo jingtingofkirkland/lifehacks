@@ -115,9 +115,9 @@ function qFracToDec() {
   const k = rnd(2, 6);
   const N = n * k, D = d * k, ans = n / d;
   return {
-    type: "分数变小数（先约分！）",
+    type: "Fraction → Decimal (reduce first!)",
     text: N + "/" + D + " = ?",
-    hint: "先约分：" + N + "/" + D + " = " + n + "/" + d,
+    hint: "Reduce first: " + N + "/" + D + " = " + n + "/" + d,
     opts: makeOpts(ans, [ans + 0.1, ans - 0.1, N / (D + 2), (N + 1) / D], fmtDec),
   };
 }
@@ -133,9 +133,9 @@ function qFracAddSub() {
   const ans = plus ? a + b : a - b;
   if (ans <= 0 || ans >= 2) return qFracAddSub();
   return {
-    type: "分数加减（先约分再口算）",
+    type: "Fraction Add/Subtract (reduce, then mental math)",
     text: (n1 * k1) + "/" + (d1 * k1) + (plus ? " + " : " − ") + (n2 * k2) + "/" + (d2 * k2) + " = ?",
-    hint: "约分后是 " + n1 + "/" + d1 + (plus ? " + " : " − ") + n2 + "/" + d2 + "，变成小数口算",
+    hint: "After reducing: " + n1 + "/" + d1 + (plus ? " + " : " − ") + n2 + "/" + d2 + ", turn into decimals",
     opts: makeOpts(Math.round(ans * 1000) / 1000,
       [ans + 0.1, ans - 0.1, a + b + 0.05, Math.abs(a - b)], fmtDec),
   };
@@ -143,33 +143,33 @@ function qFracAddSub() {
 function qContest() {
   const kinds = [
     () => { const a = rnd(2, 9), d = rnd(2, 7), n = rnd(6, 10);
-      return { text: "数列 " + [0,1,2,3].map(i => a + i * d).join(", ") + ", … 第 " + n + " 个数是？",
-               ans: a + (n - 1) * d, hint: "每次加 " + d }; },
+      return { text: "Sequence " + [0,1,2,3].map(i => a + i * d).join(", ") + ", … What is the " + n + "th number?",
+               ans: a + (n - 1) * d, hint: "Add " + d }; },
     () => { const x = rnd(3, 12), y = rnd(2, 9);
-      return { text: "一个数加上 " + x + " 再乘以 2 等于 " + (x + y) * 2 + "，这个数是？",
-               ans: y, hint: "倒着算：先除以2再减" + x }; },
+      return { text: "A number plus " + x + ", then times 2, equals " + (x + y) * 2 + ". What is the number?",
+               ans: y, hint: "Work backwards: divide by 2, then subtract " + x }; },
     () => { const w = rnd(4, 15), h = rnd(3, 12);
-      return { text: "长方形长 " + w + " 宽 " + h + "，周长是？",
-               ans: 2 * (w + h), hint: "周长 = 2×(长+宽)" }; },
+      return { text: "A rectangle is " + w + " long and " + h + " wide. What is its perimeter?",
+               ans: 2 * (w + h), hint: "Perimeter = 2 × (length + width)" }; },
     () => { const n = rnd(5, 30);
       return { text: "1+2+3+…+" + n + " = ?",
-               ans: n * (n + 1) / 2, hint: "首尾配对：" + n + "×" + (n + 1) + "÷2" }; },
+               ans: n * (n + 1) / 2, hint: "Pair first and last: " + n + "×" + (n + 1) + "÷2" }; },
     () => { const a = rnd(6, 15), b = rnd(2, 5);
-      return { text: "哥哥今年 " + a + " 岁，弟弟 " + Math.round(a / b) + " 岁，哥哥比弟弟大几岁？",
+      return { text: "Big brother is " + a + ", little brother is " + Math.round(a / b) + ". How many years older is big brother?",
 
-               ans: a - Math.round(a / b), hint: "直接相减" }; },
+               ans: a - Math.round(a / b), hint: "Just subtract" }; },
     () => { const q = rnd(3, 9), d = rnd(2, 8);
-      return { text: q + " 个小朋友平分 " + q * d + " 颗糖，每人几颗？还剩几颗？（只答每人颗数）",
+      return { text: q + " kids share " + q * d + " candies equally. How many does each get?",
                ans: d, hint: q * d + " ÷ " + q }; },
     () => { const a = rnd(11, 39), b = rnd(11, 39);
-      return { text: a + " × " + b + " 的个位数字是？",
-               ans: (a * b) % 10, hint: "只看个位相乘：" + (a % 10) + "×" + (b % 10) }; },
+      return { text: a + " × " + b + " — what is the ones digit?",
+               ans: (a * b) % 10, hint: "Multiply only the ones digits: " + (a % 10) + "×" + (b % 10) }; },
     () => { const n = rnd(20, 90);
-      return { text: "比 " + n + " 大的最小的 7 的倍数是？",
-               ans: (Math.floor(n / 7) + 1) * 7, hint: n + " ÷ 7 商几余几" }; },
+      return { text: "What is the smallest multiple of 7 greater than " + n + "?",
+               ans: (Math.floor(n / 7) + 1) * 7, hint: n + " ÷ 7, check the remainder" }; },
   ];
   const q = kinds[rnd(0, kinds.length - 1)]();
-  return { type: "竞赛小题（MOEMS 风格）", text: q.text, hint: q.hint,
+  return { type: "Contest Problem (MOEMS style)", text: q.text, hint: q.hint,
            opts: makeOpts(q.ans, [q.ans + 1, q.ans - 1, q.ans + 2, q.ans + 10]) };
 }
 
@@ -177,38 +177,38 @@ function qGeometry() {
   const kinds = [
     () => { // L-shape composite area
       const a = rnd(4, 10), b = rnd(3, 8), c = rnd(2, a - 1), d = rnd(2, b - 1);
-      return { text: "L形图形：大长方形 " + a + "×" + b + "，右上角缺一个 " + c + "×" + d + " 的小长方形，面积是？",
-               ans: a * b - c * d, hint: "大面积减小面积：" + a + "×" + b + " − " + c + "×" + d };
+      return { text: "L-shape: a " + a + "×" + b + " rectangle with a " + c + "×" + d + " piece cut out of the corner. What is the area?",
+               ans: a * b - c * d, hint: "Big area minus small area: " + a + "×" + b + " − " + c + "×" + d };
     },
     () => { // shaded: square minus inner square
       const a = rnd(6, 14), b = rnd(2, a - 2);
-      return { text: "边长 " + a + " 的正方形，中间挖掉边长 " + b + " 的正方形，阴影面积是？",
+      return { text: "A square with side " + a + " has a square hole of side " + b + " in the middle. What is the shaded area?",
                ans: a * a - b * b, hint: a + "×" + a + " − " + b + "×" + b };
     },
     () => { // two overlapping rectangles shaded overlap
       const a = rnd(5, 10), b = rnd(3, 7), c = rnd(2, 4), d = rnd(2, 4);
-      return { text: "两个长方形重叠，重叠部分是 " + c + "×" + d + "。一个长方形 " + a + "×" + b +
-               "，另一个 " + (a + 2) + "×" + b + "，盖住的总面积是？",
-               ans: a * b + (a + 2) * b - c * d, hint: "两个面积相加，再减去重叠部分（算了两次）" };
+      return { text: "Two rectangles overlap by " + c + "×" + d + ". One is " + a + "×" + b +
+               ", the other is " + (a + 2) + "×" + b + ". What is the total covered area?",
+               ans: a * b + (a + 2) * b - c * d, hint: "Add both areas, subtract the overlap (counted twice)" };
     },
     () => { // perimeter of L shape = big rectangle perimeter
       const a = rnd(5, 12), b = rnd(4, 10);
-      return { text: "长方形 " + a + "×" + b + " 的一个角切掉一个小长方形（L形），周长是？",
-               ans: 2 * (a + b), hint: "把切掉的边平移出去，周长和原长方形一样" };
+      return { text: "A " + a + "×" + b + " rectangle has a corner cut out (L-shape). What is the perimeter?",
+               ans: 2 * (a + b), hint: "Slide the cut edges out — perimeter stays the same" };
     },
     () => { // frame / border area
       const a = rnd(8, 16), b = rnd(6, 12), w = 1;
-      return { text: "一幅画长 " + a + " 宽 " + b + "，四周加宽 " + w + " 的画框，画框面积是？",
-               ans: (a + 2) * (b + 2) - a * b, hint: "外框大长方形面积减画的面积" };
+      return { text: "A picture is " + a + " long and " + b + " with a frame of width " + w + " around it. What is the frame area?",
+               ans: (a + 2) * (b + 2) - a * b, hint: "Outer rectangle area minus picture area" };
     },
     () => { // path cross shaded
       const a = rnd(8, 14), b = rnd(6, 10), w = rnd(1, 2);
-      return { text: "长方形草地 " + a + "×" + b + "，中间有一条宽 " + w + " 的十字小路（横竖各一条），草地面积是？",
-               ans: (a - w) * (b - w), hint: "把草地拼到一起：(" + a + "−" + w + ")×(" + b + "−" + w + ")" };
+      return { text: "A lawn is " + a + "×" + b + " with a cross-shaped path of width " + w + ". What is the grass area?",
+               ans: (a - w) * (b - w), hint: "Push the grass together: (" + a + "−" + w + ")×(" + b + "−" + w + ")" };
     },
   ];
   const q = kinds[rnd(0, kinds.length - 1)]();
-  return { type: "图形面积（叠加/阴影）", text: q.text, hint: q.hint,
+  return { type: "Area (overlap / shaded)", text: q.text, hint: q.hint,
            opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
 }
 
