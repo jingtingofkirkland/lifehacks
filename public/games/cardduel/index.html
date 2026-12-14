@@ -74,7 +74,10 @@
   .minion .stats { font-weight:800; font-size:16px; margin-top:auto; }
   .minion.ready { outline:3px solid #4ade80; }
   .minion.sleep { opacity:.65; }
-  .targetable { outline:3px solid #f87171 !important; cursor:pointer; }
+  .targetable { outline:4px solid #ef4444 !important; cursor:pointer;
+                animation:pulse .7s infinite alternate; }
+  @keyframes pulse { from { outline-color:#ef4444; } to { outline-color:#fca5a5; } }
+  .status { font-size:17px !important; font-weight:900 !important; }
   .selected { outline:3px solid #facc15 !important; }
   .weapon-tag { font-size:13px; color:#fde68a; font-weight:700; }
   .small { font-size:13px; color:#86efac; text-align:center; }
@@ -172,26 +175,25 @@ const transport = new MqttTransport();
    ============================================================ */
 const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
-  soldier:  { name:"小兵", icon:"🐴", desc:"随从 2/2", count:4, cost:1, kind:"minion", atk:2, hp:2 },
-  archer:   { name:"弓箭手", icon:"🏹", desc:"随从 2/2 远程", count:4, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
+  soldier:  { name:"小兵", icon:"🥷", desc:"随从 2/2", count:6, cost:1, kind:"minion", atk:2, hp:2 },
+  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2 远程", count:4, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
   shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:4, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
-  knight:   { name:"骑士", icon:"🐎", desc:"随从 4/4", count:5, cost:3, kind:"minion", atk:4, hp:4 },
+  knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:5, cost:3, kind:"minion", atk:4, hp:4 },
   giant:    { name:"巨人", icon:"👹", desc:"随从 4/6", count:3, cost:4, kind:"minion", atk:4, hp:6 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
-  sword:    { name:"木剑", icon:"🗡️", desc:"武器 攻击+2 耐久1", count:3, cost:1, kind:"weapon", atk:2, dur:1 },
-  axe:      { name:"铁斧", icon:"🪓", desc:"武器 攻击+3 耐久2", count:3, cost:3, kind:"weapon", atk:3, dur:2 },
+  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:3, cost:1, kind:"weapon", atk:2, dur:1 },
+  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:3, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
-  fireball: { name:"火球术", icon:"🔥", desc:"法术 打任意目标3点", count:4, cost:2, kind:"spell", target:"any", dmg:3 },
-  heal:     { name:"治疗术", icon:"💚", desc:"法术 己方目标回4血", count:3, cost:3, kind:"spell", target:"friendly", heal:4 },
-  shield:   { name:"圣盾术", icon:"✨", desc:"法术 英雄得4点护盾", count:2, cost:1, kind:"spell", target:"self", shield:4 },
+  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:4, cost:2, kind:"spell", target:"any", dmg:3 },
+  heal:     { name:"治疗术", icon:"💚", desc:"己方目标 回4血", count:3, cost:3, kind:"spell", target:"friendly", heal:4 },
+  shield:   { name:"圣盾术", icon:"✨", desc:"护盾+4", count:2, cost:1, kind:"spell", target:"self", shield:4 },
   // 策略/过牌 strategy & draw
-  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:4, cost:2, kind:"draw", draw:2 },
-  demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:2, cost:2, kind:"discard_opp" },
-  steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 复制对方随机手牌", count:2, cost:1, kind:"copy" },
-  strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄2点", count:4, cost:1, kind:"spell", target:"opp_hero", dmg:2 },
+  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:4, cost:2, kind:"draw", draw:2 },
+  demolish: { name:"过河拆桥", icon:"🌉", desc:"对方随机弃1张", count:2, cost:2, kind:"discard_opp" },
+  steal:    { name:"顺手牵羊", icon:"🐑", desc:"复制对方1张手牌", count:2, cost:1, kind:"copy" },
   // AOE 群攻 (classic blue/white style)
-  arcane:   { name:"奥术爆炸", icon:"💥", desc:"群攻 对方随从各1点", count:3, cost:2, kind:"aoe", dmg:1 },
-  flame:    { name:"烈焰风暴", icon:"🌋", desc:"群攻 对方随从各2点", count:2, cost:4, kind:"aoe", dmg:2 },
+  arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:3, cost:2, kind:"aoe", dmg:1 },
+  flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-2血", count:2, cost:4, kind:"aoe", dmg:2 },
 };
 
 /* ============================================================
@@ -496,6 +498,9 @@ function renderBoard(el, role) {
       (isTargetable({ side: "minion", role, index: i }) ? " targetable" : "");
     div.innerHTML = '<div class="icon">' + def.icon + '</div>' +
       '<div class="name">' + def.name + '</div>' +
+      '<div style="font-size:10px;font-weight:800;color:#fff;border-radius:999px;padding:0 7px;background:' +
+      (def.kind === "minion" ? "#16a34a" : def.kind === "weapon" ? "#b45309" : "#7c3aed") + '">' +
+      (def.kind === "minion" ? "随从" : def.kind === "weapon" ? "武器" : "法术") + '</div>' +
       '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
       (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '') +
       (m.ranged ? '<div style="font-size:11px;font-weight:800;color:#0369a1">🏹远程</div>' : '');
@@ -553,7 +558,7 @@ function render() {
   $("turn-status").textContent = state.winner
     ? (state.winner === me ? "🏆 你赢了！" : "😅 对手赢了")
     : selected
-      ? "选一个红框目标（再点一次取消）"
+      ? "👉 点一个闪红框的目标！（再点一次取消）"
       : state.turn === me
         ? "你的回合：点牌出牌，点英雄/绿框随从攻击"
         : "等对手…";
