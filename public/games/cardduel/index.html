@@ -265,7 +265,7 @@ function logLine(role, text) {
   state.log.push((role === "host" ? "🏠房主 " : "🚀客人 ") + text);
   if (state.log.length > 40) state.log.shift();
 }
-const heroAtk = (role) => 1 + (state.weapons[role] ? state.weapons[role].atk : 0);
+const heroAtk = (role) => state.weapons[role] ? state.weapons[role].atk : 0;
 
 /* ---------- host: game engine ---------- */
 function buildDeck() {
@@ -413,7 +413,7 @@ function hostAttack(role, attacker, target) {
     broadcast(); return;
   }
   if (attacker.side === "hero") {
-    if (state.heroAttacked[role]) return;
+    if (state.heroAttacked[role] || heroAtk(role) === 0) return;
     state.heroAttacked[role] = true;
     const dmg = heroAtk(role);
     state.lastHit = { seq: Date.now() + Math.random(), fromRole: role, fromSide: "hero",
