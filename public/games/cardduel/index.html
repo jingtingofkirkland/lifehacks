@@ -45,7 +45,7 @@
   .deck { background:repeating-linear-gradient(45deg,#7c2d12,#7c2d12 8px,#9a3412 8px,#9a3412 16px);
           border:2px solid #fdba74; font-weight:700; }
   #screen-game { position:relative; }
-  .deck-side { position:absolute; right:2px; top:42%; z-index:5; text-align:center;
+  .deck-side { position:fixed; right:6px; top:50%; transform:translateY(-50%); z-index:5; text-align:center;
     background:linear-gradient(170deg,#1e3a8a,#172554); color:#dbeafe; border:2px solid #93c5fd;
     border-radius:12px; padding:8px 6px; font-size:12px; font-weight:800;
     box-shadow:0 4px 10px rgba(0,0,0,.4); }
@@ -154,7 +154,9 @@
       <div class="turn-tag"></div>
     </div>
     <div class="board" id="board-opp"></div>
-    <div class="deck-side"><div style="font-size:26px">🂠</div><div>牌堆</div><div id="deck-num">0</div></div>
+    <div class="deck-side"><div style="font-size:26px">🂠</div><div>牌堆</div><div id="deck-num">0</div>
+      <div style="margin-top:8px;border-top:1px solid #93c5fd;padding-top:6px">
+      <div style="font-size:10px">对方上一张</div><div id="opp-last" style="font-size:22px">—</div></div></div>
     <div class="board" id="board-me"></div>
     <div class="hero" id="hero-me">
       <div class="avatar">🦸</div>
@@ -684,6 +686,8 @@ function render() {
   prevHandCount = state.hands[me].length;
   playHitFx(me);
   playShowFx(me);
+  if (state.lastPlay && state.lastPlay.role !== me)
+    $("opp-last").textContent = CARDS[state.lastPlay.cardId].icon;
   const wo = $("win-overlay");
   if (state.winner) {
     $("win-icon").textContent = state.winner === me ? "🏆" : "😅";
