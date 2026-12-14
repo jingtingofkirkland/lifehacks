@@ -50,9 +50,15 @@
            background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
            display:flex; flex-direction:column; align-items:center; text-align:center;
            box-shadow:0 4px 10px rgba(0,0,0,.35); transition:transform .12s; }
-  .pcard .icon { font-size:30px; }
+  .pcard .icon { font-size:44px; line-height:1.15; margin-top:2px; }
+  .pcard { position:relative; }
+  .badge { position:absolute; bottom:5px; min-width:26px; height:26px; border-radius:999px;
+           color:#fff; font-weight:900; font-size:15px; display:flex; align-items:center;
+           justify-content:center; padding:0 4px; box-shadow:0 2px 5px rgba(0,0,0,.3); }
+  .badge.atk { left:5px; background:#d97706; }
+  .badge.hp { right:5px; background:#dc2626; }
   .pcard .name { font-weight:800; font-size:15px; margin-top:2px; }
-  .pcard .desc { font-size:11px; color:#92400e; margin-top:3px; line-height:1.3; }
+  .pcard .desc { font-size:10px; color:#92400e; margin-top:1px; line-height:1.25; }
   .pcard.playable { outline:3px solid #4ade80; }
   .pcard.unaffordable { filter:grayscale(.9); opacity:.55; }
   .pcard:active { transform:translateY(-8px); }
@@ -166,23 +172,23 @@ const transport = new MqttTransport();
    ============================================================ */
 const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
-  soldier:  { name:"小兵", icon:"🐴", desc:"随从 2/2", count:6, cost:1, kind:"minion", atk:2, hp:2 },
+  soldier:  { name:"小兵", icon:"🐴", desc:"随从 2/2", count:4, cost:1, kind:"minion", atk:2, hp:2 },
   archer:   { name:"弓箭手", icon:"🏹", desc:"随从 2/2 远程", count:4, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
   shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:4, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
-  knight:   { name:"骑士", icon:"🐎", desc:"随从 4/4", count:4, cost:3, kind:"minion", atk:4, hp:4 },
-  giant:    { name:"巨人", icon:"👹", desc:"随从 3/6 嘲讽", count:2, cost:4, kind:"minion", atk:3, hp:6, taunt:true },
+  knight:   { name:"骑士", icon:"🐎", desc:"随从 4/4", count:5, cost:3, kind:"minion", atk:4, hp:4 },
+  giant:    { name:"巨人", icon:"👹", desc:"随从 4/6", count:3, cost:4, kind:"minion", atk:4, hp:6 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
-  sword:    { name:"木剑", icon:"🗡️", desc:"武器 攻击+2 耐久1", count:4, cost:1, kind:"weapon", atk:2, dur:1 },
+  sword:    { name:"木剑", icon:"🗡️", desc:"武器 攻击+2 耐久1", count:3, cost:1, kind:"weapon", atk:2, dur:1 },
   axe:      { name:"铁斧", icon:"🪓", desc:"武器 攻击+3 耐久2", count:3, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
-  fireball: { name:"火球术", icon:"🔥", desc:"法术 打任意目标3点", count:5, cost:2, kind:"spell", target:"any", dmg:3 },
-  heal:     { name:"治疗术", icon:"💚", desc:"法术 己方目标回4血", count:4, cost:3, kind:"spell", target:"friendly", heal:4 },
-  shield:   { name:"圣盾术", icon:"✨", desc:"法术 英雄得4点护盾", count:3, cost:1, kind:"spell", target:"self", shield:4 },
+  fireball: { name:"火球术", icon:"🔥", desc:"法术 打任意目标3点", count:4, cost:2, kind:"spell", target:"any", dmg:3 },
+  heal:     { name:"治疗术", icon:"💚", desc:"法术 己方目标回4血", count:3, cost:3, kind:"spell", target:"friendly", heal:4 },
+  shield:   { name:"圣盾术", icon:"✨", desc:"法术 英雄得4点护盾", count:2, cost:1, kind:"spell", target:"self", shield:4 },
   // 策略/过牌 strategy & draw
-  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:5, cost:2, kind:"draw", draw:2 },
-  demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:3, cost:2, kind:"discard_opp" },
+  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"过牌 摸2张", count:4, cost:2, kind:"draw", draw:2 },
+  demolish: { name:"过河拆桥", icon:"🌉", desc:"策略 弃对方随机手牌", count:2, cost:2, kind:"discard_opp" },
   steal:    { name:"顺手牵羊", icon:"🐑", desc:"策略 复制对方随机手牌", count:2, cost:1, kind:"copy" },
-  strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄2点", count:6, cost:1, kind:"spell", target:"opp_hero", dmg:2 },
+  strike:   { name:"杀", icon:"⚔️", desc:"打对方英雄2点", count:4, cost:1, kind:"spell", target:"opp_hero", dmg:2 },
   // AOE 群攻 (classic blue/white style)
   arcane:   { name:"奥术爆炸", icon:"💥", desc:"群攻 对方随从各1点", count:3, cost:2, kind:"aoe", dmg:1 },
   flame:    { name:"烈焰风暴", icon:"🌋", desc:"群攻 对方随从各2点", count:2, cost:4, kind:"aoe", dmg:2 },
@@ -230,16 +236,17 @@ function buildDeck() {
 }
 function drawCards(role, n) {
   for (let i = 0; i < n; i++) {
-    if (state.deck.length === 0) {
-      state.deck = shuffle(state.discard);
-      state.discard = [];
+    if (state.decks[role].length === 0) {
+      state.decks[role] = shuffle(state.discards[role]);
+      state.discards[role] = [];
       logLine(role, "牌堆摸完，弃牌洗回牌堆");
     }
-    if (state.deck.length) state.hands[role].push(state.deck.pop());
+    if (state.decks[role].length) state.hands[role].push(state.decks[role].pop());
   }
 }
 function hostStartGame() {
-  state = { deck: buildDeck(), discard: [],
+  state = { decks: { host: buildDeck(), guest: buildDeck() },
+            discards: { host: [], guest: [] },
             hands: { host: [], guest: [] },
             hp: { host: 20, guest: 20 },
             shield: { host: 0, guest: 0 },
@@ -301,7 +308,7 @@ function hostPlayCard(role, handIndex, target) {
     broadcast(); return;
   }
   hand.splice(handIndex, 1);
-  state.discard.push(cardId);
+  state.discards[role].push(cardId);
   state.energy[role] -= (def.cost || 0);
   const opp = other(role);
   if (def.kind === "minion") {
@@ -338,7 +345,7 @@ function hostPlayCard(role, handIndex, target) {
     if (state.hands[opp].length) {
       const i = Math.floor(Math.random() * state.hands[opp].length);
       const lost = state.hands[opp].splice(i, 1)[0];
-      state.discard.push(lost);
+      state.discards[opp].push(lost);
       logLine(role, def.icon + def.name + " 弃掉对方 " + CARDS[lost].name);
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
   } else if (def.kind === "copy") {
@@ -536,8 +543,8 @@ function render() {
   fillHero($("hero-opp"), opp);
   renderBoard($("board-me"), me);
   renderBoard($("board-opp"), opp);
-  $("deck-num").textContent = state.deck.length + " 张";
-  const top = state.discard[state.discard.length - 1];
+  $("deck-num").textContent = state.decks[me].length + " 张";
+  const top = state.discards[me][state.discards[me].length - 1];
   $("discard-top").textContent = top ? CARDS[top].icon + " " + CARDS[top].name : "—";
   $("hero-me").querySelector(".weapon-tag").textContent +=
     " · 💎能量 " + state.energy[me] + "/" + state.energyMax[me];
@@ -566,7 +573,12 @@ function render() {
       (def.cost || 0) + '</div>' +
       '<div class="icon">' + def.icon + '</div>' +
       '<div class="name">' + def.name + '</div>' +
-      '<div class="desc">' + def.desc + '</div>';
+      '<div class="desc">' + (def.kind === "minion" ? (def.taunt ? "🛡️嘲讽" : def.ranged ? "🏹远程" : "") : def.desc) + '</div>' +
+      (def.kind === "minion"
+        ? '<div class="badge atk">⚔️' + def.atk + '</div><div class="badge hp">❤️' + def.hp + '</div>'
+        : def.kind === "weapon"
+        ? '<div class="badge atk">⚔️+' + def.atk + '</div><div class="badge hp">🔨' + def.dur + '</div>'
+        : '');
     el.onclick = () => {
       if (state.turn !== me || state.winner) return;
       if ((def.cost || 0) > state.energy[me]) return;
