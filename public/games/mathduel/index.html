@@ -47,7 +47,7 @@
   <div id="screen-home" class="card">
     <div style="font-size:50px">🧗‍♂️🪜🏆</div>
     <p>做对一题往上爬一格，先爬到顶（20格）获胜！<br>
-       题目：分数约分变小数 · 分数加减 · 竞赛小题</p>
+       题目：分数约分变小数 · 分数加减 · 图形面积 · 竞赛小题</p>
     <button class="big" id="btn-solo">🤖 单人 vs AI</button>
     <button class="big" id="btn-create">👥 创建房间（双人）</button>
     <button class="big ghost" id="btn-join">加入房间</button>
@@ -172,9 +172,49 @@ function qContest() {
   return { type: "竞赛小题（MOEMS 风格）", text: q.text, hint: q.hint,
            opts: makeOpts(q.ans, [q.ans + 1, q.ans - 1, q.ans + 2, q.ans + 10]) };
 }
+
+function qGeometry() {
+  const kinds = [
+    () => { // L-shape composite area
+      const a = rnd(4, 10), b = rnd(3, 8), c = rnd(2, a - 1), d = rnd(2, b - 1);
+      return { text: "L形图形：大长方形 " + a + "×" + b + "，右上角缺一个 " + c + "×" + d + " 的小长方形，面积是？",
+               ans: a * b - c * d, hint: "大面积减小面积：" + a + "×" + b + " − " + c + "×" + d };
+    },
+    () => { // shaded: square minus inner square
+      const a = rnd(6, 14), b = rnd(2, a - 2);
+      return { text: "边长 " + a + " 的正方形，中间挖掉边长 " + b + " 的正方形，阴影面积是？",
+               ans: a * a - b * b, hint: a + "×" + a + " − " + b + "×" + b };
+    },
+    () => { // two overlapping rectangles shaded overlap
+      const a = rnd(5, 10), b = rnd(3, 7), c = rnd(2, 4), d = rnd(2, 4);
+      return { text: "两个长方形重叠，重叠部分是 " + c + "×" + d + "。一个长方形 " + a + "×" + b +
+               "，另一个 " + (a + 2) + "×" + b + "，盖住的总面积是？",
+               ans: a * b + (a + 2) * b - c * d, hint: "两个面积相加，再减去重叠部分（算了两次）" };
+    },
+    () => { // perimeter of L shape = big rectangle perimeter
+      const a = rnd(5, 12), b = rnd(4, 10);
+      return { text: "长方形 " + a + "×" + b + " 的一个角切掉一个小长方形（L形），周长是？",
+               ans: 2 * (a + b), hint: "把切掉的边平移出去，周长和原长方形一样" };
+    },
+    () => { // frame / border area
+      const a = rnd(8, 16), b = rnd(6, 12), w = 1;
+      return { text: "一幅画长 " + a + " 宽 " + b + "，四周加宽 " + w + " 的画框，画框面积是？",
+               ans: (a + 2) * (b + 2) - a * b, hint: "外框大长方形面积减画的面积" };
+    },
+    () => { // path cross shaded
+      const a = rnd(8, 14), b = rnd(6, 10), w = rnd(1, 2);
+      return { text: "长方形草地 " + a + "×" + b + "，中间有一条宽 " + w + " 的十字小路（横竖各一条），草地面积是？",
+               ans: (a - w) * (b - w), hint: "把草地拼到一起：(" + a + "−" + w + ")×(" + b + "−" + w + ")" };
+    },
+  ];
+  const q = kinds[rnd(0, kinds.length - 1)]();
+  return { type: "图形面积（叠加/阴影）", text: q.text, hint: q.hint,
+           opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
+}
+
 function nextQuestion() {
   const r = Math.random();
-  current = r < 0.4 ? qFracToDec() : r < 0.75 ? qFracAddSub() : qContest();
+  current = r < 0.3 ? qFracToDec() : r < 0.55 ? qFracAddSub() : r < 0.8 ? qGeometry() : qContest();
   locked = false;
   $("qtype").textContent = current.type;
   $("qtext").textContent = current.text;
