@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Card Duel · 双人卡牌（框架版）</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         background:linear-gradient(160deg,#14532d,#166534 55%,#052e16); color:#fff; min-height:100vh; }
+  .wrap { max-width:560px; margin:0 auto; padding:20px 14px 36px; }
+  h1 { font-size:30px; margin:6px 0 2px; text-align:center; }
+  .sub { text-align:center; color:#bbf7d0; margin-bottom:18px; font-size:14px; }
+  .card { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);
+          border-radius:20px; padding:20px; margin-bottom:14px; }
+  button { font:inherit; cursor:pointer; border:none; border-radius:999px; }
+  .big { display:block; width:100%; padding:15px; font-size:19px; font-weight:700;
+         background:#f59e0b; color:#14532d; margin-bottom:12px; }
+  .big:active { transform:scale(.98); }
+  .big:disabled { opacity:.45; }
+  .ghost { background:rgba(255,255,255,.14); color:#fff; }
+  input { width:100%; padding:13px; font-size:22px; text-align:center; letter-spacing:6px;
+          border-radius:14px; border:2px solid rgba(255,255,255,.3);
+          background:rgba(0,0,0,.25); color:#fff; margin-bottom:12px; }
+  .roomcode { font-size:50px; font-weight:800; letter-spacing:10px; text-align:center; }
+  #qr { display:flex; justify-content:center; margin:12px 0; }
+  #qr img, #qr canvas { border-radius:12px; background:#fff; padding:8px; }
+  .status { text-align:center; color:#bbf7d0; min-height:24px; }
+  .hero { display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.08);
+          border:2px solid transparent; border-radius:16px; padding:10px 14px; margin-bottom:10px; }
+  .hero.turn { border-color:#f59e0b; }
+  .hero .avatar { font-size:34px; }
+  .hero .info { flex:1; }
+  .hero .hp { font-size:22px; font-weight:800; }
+  .hero .meta { color:#bbf7d0; font-size:13px; }
+  .board { display:flex; gap:10px; justify-content:center; margin:12px 0; }
+  .slot { width:76px; height:104px; border:2px dashed rgba(255,255,255,.35);
+          border-radius:12px; display:flex; align-items:center; justify-content:center;
+          color:rgba(255,255,255,.5); font-size:12px; text-align:center; }
+  .piles { display:flex; gap:12px; justify-content:center; margin:14px 0; }
+  .pile { width:76px; height:104px; border-radius:12px; text-align:center;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .deck { background:repeating-linear-gradient(45deg,#7c2d12,#7c2d12 8px,#9a3412 8px,#9a3412 16px);
+          border:2px solid #fdba74; font-weight:700; }
+  .discard { background:rgba(0,0,0,.3); border:2px solid rgba(255,255,255,.3); }
+  .hand { display:flex; gap:8px; overflow-x:auto; padding:10px 2px; min-height:128px; }
+  .pcard { flex:0 0 84px; height:118px; border-radius:12px; padding:8px 6px;
+           background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
+           display:flex; flex-direction:column; align-items:center; text-align:center;
+           box-shadow:0 4px 10px rgba(0,0,0,.35); transition:transform .12s; }
+  .pcard .icon { font-size:30px; }
+  .pcard .name { font-weight:800; font-size:15px; margin-top:2px; }
+  .pcard .desc { font-size:11px; color:#92400e; margin-top:3px; line-height:1.3; }
+  .pcard.playable { outline:3px solid #4ade80; }
+  .pcard:active { transform:translateY(-8px); }
+  .log { background:rgba(0,0,0,.3); border-radius:14px; padding:10px 14px;
+         font-size:13px; color:#d1fae5; height:96px; overflow-y:auto; }
+  .hidden { display:none; }
+  .small { font-size:13px; color:#86efac; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🃏 Card Duel</h1>
+  <div class="sub">双人卡牌框架版 · 先跑通抓牌/发牌/出牌，牌面以后再设计</div>
+
+  <div id="screen-home" class="card">
+    <button class="big" id="btn-create">🏠 创建房间</button>
+    <input id="input-code" inputmode="numeric" maxlength="4" placeholder="----">
+    <button class="big ghost" id="btn-join">🚪 输入房间号加入</button>
+    <div class="small">房主创建，另一台手机扫码加入 📷</div>
+  </div>
+
+  <div id="screen-lobby" class="card hidden">
+    <div class="status">房间号</div>
+    <div class="roomcode" id="room-code">----</div>
+    <div id="qr"></div>
+    <div class="status" id="lobby-status">连接中…</div>
+    <button class="big hidden" id="btn-start">▶️ 开始游戏</button>
+  </div>
+
+  <div id="screen-game" class="hidden">
+    <div class="hero" id="hero-opp">
+      <div class="avatar">🧙</div>
+      <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
+      <div class="meta">对手 · 手牌 <span class="hand-num">0</span> 张</div></div>
+      <div class="turn-tag"></div>
+    </div>
+    <div class="board" id="board-opp">
+      <div class="slot">随从位</div><div class="slot">随从位</div>
+    </div>
+    <div class="piles">
+      <div class="pile deck"><div>牌堆</div><div id="deck-num">0</div></div>
+      <div class="pile discard"><div>弃牌</div><div id="discard-top">—</div></div>
+    </div>
+    <div class="board" id="board-me">
+      <div class="slot">随从位</div><div class="slot">随从位</div>
+    </div>
+    <div class="hero" id="hero-me">
+      <div class="avatar">🦸</div>
+      <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
+      <div class="meta">我 · 手牌 <span class="hand-num">0</span> 张</div></div>
+      <div class="turn-tag"></div>
+    </div>
+    <div class="status" id="turn-status"></div>
+    <div class="hand" id="hand"></div>
+    <button class="big" id="btn-end" disabled>结束回合</button>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Transport abstraction — game only uses this interface:
+     transport.connect(roomCode) / transport.send(obj)
+     transport.onMessage(obj) / transport.onStatus(text)
+   Today: MqttTransport (free public broker, zero server).
+   Later: CloudflareTransport (Workers + Durable Objects).
+   ============================================================ */
+class MqttTransport {
+  constructor() { this.onMessage = () => {}; this.onStatus = () => {}; }
+  connect(roomCode) {
+    this.topic = "lifehacks-cardduel/" + roomCode;
+    this.client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+      clientId: "card-" + Math.random().toString(16).slice(2, 10),
+      clean: true, connectTimeout: 8000,
+    });
+    this.client.on("connect", () => {
+      this.client.subscribe(this.topic, { qos: 0 });
+      this.onStatus("connected");
+    });
+    this.client.on("message", (_t, payload) => {
+      try { this.onMessage(JSON.parse(payload.toString())); } catch (e) {}
+    });
+    this.client.on("error", () => this.onStatus("error"));
+    this.client.on("offline", () => this.onStatus("offline"));
+  }
+  send(msg) {
+    if (this.client && this.client.connected) {
+      this.client.publish(this.topic, JSON.stringify(msg), { qos: 0 });
+    }
+  }
+}
+/* TODO(cloudflare): class CloudflareTransport { same interface } */
+const transport = new MqttTransport();
+
+/* ============================================================
+   Card registry — framework placeholders ONLY.
+   Real card design goes here later: add entries + effect hooks.
+   effect(state, actor, card) runs on the HOST (authoritative).
+   ============================================================ */
+const CARDS = {
+  placeholder_a: { name: "占位牌A", icon: "🅰️", desc: "效果待设计", count: 16,
+                   effect: (s, actor) => logLine(actor, "打出占位牌A（无效果）") },
+  placeholder_b: { name: "占位牌B", icon: "🅱️", desc: "效果待设计", count: 16,
+                   effect: (s, actor) => logLine(actor, "打出占位牌B（无效果）") },
+  placeholder_c: { name: "占位牌C", icon: "🆑", desc: "效果待设计", count: 16,
+                   effect: (s, actor) => logLine(actor, "打出占位牌C（无效果）") },
+  placeholder_d: { name: "占位随从", icon: "👾", desc: "随从位待设计", count: 12,
+                   effect: (s, actor) => logLine(actor, "打出占位随从（无效果）") },
+};
+
+/* ============================================================
+   Game state (host authoritative, broadcast after each change)
+   ============================================================ */
+const myId = Math.random().toString(16).slice(2, 10);
+let isHost = false, peerHere = false;
+let state = null; // {deck:[], discard:[], hands:{host:[],guest:[]},
+                  //  hp:{host,guest}, turn:'host'|'guest', log:[]}
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => ["screen-home","screen-lobby","screen-game"]
+  .forEach(s => $(s).classList.toggle("hidden", s !== id));
+const myRole = () => isHost ? "host" : "guest";
+const oppRole = () => isHost ? "guest" : "host";
+function send(type, data) {
+  transport.send(Object.assign({ from: myId, type }, data || {}));
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function logLine(role, text) {
+  state.log.push((role === "host" ? "🏠房主 " : "🚀客人 ") + text);
+  if (state.log.length > 40) state.log.shift();
+}
+
+/* ---------- host: game engine ---------- */
+function buildDeck() {
+  const deck = [];
+  for (const [id, def] of Object.entries(CARDS)) {
+    for (let i = 0; i < def.count; i++) deck.push(id);
+  }
+  return shuffle(deck);
+}
+function drawCards(role, n) {
+  for (let i = 0; i < n; i++) {
+    if (state.deck.length === 0) {
+      state.deck = shuffle(state.discard);
+      state.discard = [];
+      logLine(role, "牌堆摸完，弃牌洗回牌堆");
+    }
+    if (state.deck.length) state.hands[role].push(state.deck.pop());
+  }
+}
+function hostStartGame() {
+  state = { deck: buildDeck(), discard: [],
+            hands: { host: [], guest: [] },
+            hp: { host: 20, guest: 20 }, turn: "host", log: [] };
+  drawCards("host", 4);
+  drawCards("guest", 4);
+  logLine("host", "游戏开始，各发 4 张，房主先手");
+  drawCards("host", 2);
+  logLine("host", "回合开始，摸 2 张");
+  broadcast();
+}
+function hostPlayCard(role, handIndex) {
+  if (!state || state.turn !== role) return;
+  const hand = state.hands[role];
+  if (handIndex < 0 || handIndex >= hand.length) return;
+  const cardId = hand.splice(handIndex, 1)[0];
+  state.discard.push(cardId);
+  CARDS[cardId].effect(state, role);
+  broadcast();
+}
+function hostEndTurn(role) {
+  if (!state || state.turn !== role) return;
+  logLine(role, "结束回合");
+  state.turn = role === "host" ? "guest" : "host";
+  drawCards(state.turn, 2);
+  logLine(state.turn, "回合开始，摸 2 张");
+  broadcast();
+}
+function broadcast() {
+  send("state", { state });
+  render();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  if (!state) return;
+  show("screen-game");
+  const me = myRole(), opp = oppRole();
+  $("hero-me").querySelector(".hp-num").textContent = state.hp[me];
+  $("hero-opp").querySelector(".hp-num").textContent = state.hp[opp];
+  $("hero-me").querySelector(".hand-num").textContent = state.hands[me].length;
+  $("hero-opp").querySelector(".hand-num").textContent = state.hands[opp].length;
+  $("hero-me").classList.toggle("turn", state.turn === me);
+  $("hero-opp").classList.toggle("turn", state.turn === opp);
+  $("hero-me").querySelector(".turn-tag").textContent = state.turn === me ? "▶️ 我的回合" : "";
+  $("hero-opp").querySelector(".turn-tag").textContent = state.turn === opp ? "▶️ 对手回合" : "";
+  $("deck-num").textContent = state.deck.length + " 张";
+  const top = state.discard[state.discard.length - 1];
+  $("discard-top").textContent = top ? CARDS[top].icon + " " + CARDS[top].name : "—";
+  $("turn-status").textContent = state.turn === me
+    ? "轮到你：点手牌出牌，或结束回合" : "等对手出牌…";
+  $("btn-end").disabled = state.turn !== me;
+  const handBox = $("hand");
+  handBox.innerHTML = "";
+  state.hands[me].forEach((cardId, idx) => {
+    const def = CARDS[cardId];
+    const el = document.createElement("div");
+    el.className = "pcard" + (state.turn === me ? " playable" : "");
+    el.innerHTML = '<div class="icon">' + def.icon + '</div>' +
+      '<div class="name">' + def.name + '</div>' +
+      '<div class="desc">' + def.desc + '</div>';
+    el.onclick = () => {
+      if (state.turn !== me) return;
+      if (isHost) hostPlayCard("host", idx);
+      else send("play", { handIndex: idx });
+    };
+    handBox.appendChild(el);
+  });
+  const logBox = $("log");
+  logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+/* ---------- networking ---------- */
+function enterRoom(code, host) {
+  isHost = host;
+  show("screen-lobby");
+  $("room-code").textContent = code;
+  $("lobby-status").textContent = "连接中…";
+  const url = location.origin + location.pathname + "?room=" + code;
+  $("qr").innerHTML = "";
+  new QRCode($("qr"), { text: url, width: 180, height: 180 });
+  transport.connect(code);
+}
+transport.onStatus = (s) => {
+  if (s === "connected") {
+    $("lobby-status").textContent = isHost
+      ? "等第二位玩家扫码加入…" : "已连接，等房主开始…";
+    send("hello", { role: myRole() });
+    const iv = setInterval(() => {
+      if (peerHere) { clearInterval(iv); return; }
+      send("hello", { role: myRole() });
+    }, 2000);
+  } else {
+    $("lobby-status").textContent = "连接不稳定，重试中…";
+  }
+};
+transport.onMessage = (msg) => {
+  if (!msg || msg.from === myId) return;
+  if (msg.type === "hello") {
+    if (!peerHere) {
+      peerHere = true;
+      send("hello", { role: myRole() });
+      if (isHost) {
+        $("lobby-status").textContent = "对手已加入 🎉";
+        $("btn-start").classList.remove("hidden");
+      } else {
+        $("lobby-status").textContent = "已加入，等房主开始…";
+      }
+    }
+  } else if (msg.type === "state" && !isHost) {
+    state = msg.state;
+    render();
+  } else if (msg.type === "play" && isHost) {
+    hostPlayCard("guest", msg.handIndex);
+  } else if (msg.type === "endturn" && isHost) {
+    hostEndTurn("guest");
+  }
+};
+
+/* ---------- buttons ---------- */
+$("btn-create").onclick = () =>
+  enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true);
+$("btn-join").onclick = () => {
+  const code = $("input-code").value.trim();
+  if (code.length === 4) enterRoom(code, false);
+};
+$("btn-start").onclick = () => { if (isHost) hostStartGame(); };
+$("btn-end").onclick = () => {
+  if (!state || state.turn !== myRole()) return;
+  if (isHost) hostEndTurn("host");
+  else send("endturn", {});
+};
+const params = new URLSearchParams(location.search);
+if (params.get("room")) enterRoom(params.get("room"), false);
+</script>
+</body>
+</html>
