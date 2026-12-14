@@ -54,6 +54,13 @@
   .pcard.drawn { animation:drawIn .45s ease-out; }
   @keyframes popIn { from { transform:scale(.4); opacity:0; } to { transform:scale(1); opacity:1; } }
   .minion { animation:popIn .3s ease-out; }
+  #fx { position:fixed; inset:0; pointer-events:none; z-index:50; }
+  .dmg-float { position:fixed; z-index:51; pointer-events:none; font-size:34px; font-weight:900;
+    color:#ef4444; text-shadow:0 2px 6px #000; animation:dmgUp .9s ease-out forwards; }
+  @keyframes dmgUp { from { transform:translate(-50%,0) scale(.7); opacity:1; }
+                     to { transform:translate(-50%,-56px) scale(1.25); opacity:0; } }
+  .shake { animation:shake .4s; }
+  @keyframes shake { 0%,100%{transform:none} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
   .hand { display:flex; gap:8px; overflow-x:auto; padding:10px 2px; min-height:128px; }
   .pcard { flex:0 0 84px; height:118px; border-radius:12px; padding:8px 6px;
            background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
@@ -115,6 +122,7 @@
     <button class="big hidden" id="btn-start">▶️ 开始游戏</button>
   </div>
 
+  <svg id="fx"></svg>
   <div id="screen-game" class="hidden">
     <div class="hero" id="hero-opp">
       <div class="avatar">🧙</div>
@@ -264,7 +272,7 @@ function hostStartGame() {
             heroAttacked: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
-            turn: "host", winner: null, log: [] };
+            turn: "host", winner: null, log: [], lastHit: null };
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
   logLine("host", "游戏开始，各发 4 张，房主先手");
@@ -383,6 +391,8 @@ function hostAttack(role, attacker, target) {
     if (state.heroAttacked[role]) return;
     state.heroAttacked[role] = true;
     const dmg = heroAtk(role);
+    state.lastHit = { seq: Date.now() + Math.random(), fromRole: role, fromSide: "hero",
+      toRole: opp, toSide: target.side, toIndex: target.index, dmg };
     logLine(role, "🦸 英雄攻击，造成 " + dmg + " 点");
     if (target.side === "minion") {
       const m = state.board[opp][target.index];
@@ -407,6 +417,8 @@ function hostAttack(role, attacker, target) {
     const m = state.board[role][attacker.index];
     if (!m || !m.canAttack) return;
     m.canAttack = false;
+    state.lastHit = { seq: Date.now() + Math.random(), fromRole: role, fromSide: "minion",
+      fromIndex: attacker.index, toRole: opp, toSide: target.side, toIndex: target.index, dmg: m.atk };
     logLine(role, CARDS[m.cardId].icon + CARDS[m.cardId].name + " 攻击，造成 " + m.atk + " 点");
     if (target.side === "minion") {
       const tm = state.board[opp][target.index];
@@ -433,6 +445,35 @@ function broadcast() {
   maybeAiTurn();
 }
 
+let lastHitSeq = null;
+function elFor(role, side, index, me) {
+  if (side === "hero") return $(role === me ? "hero-me" : "hero-opp");
+  const board = $(role === me ? "board-me" : "board-opp");
+  return board ? board.children[index] : null;
+}
+function playHitFx(me) {
+  const hit = state && state.lastHit;
+  if (!hit || hit.seq === lastHitSeq) return;
+  lastHitSeq = hit.seq;
+  const fromEl = elFor(hit.fromRole, hit.fromSide, hit.fromIndex, me);
+  const toEl = elFor(hit.toRole, hit.toSide, hit.toIndex, me);
+  if (!fromEl || !toEl) return;
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+  const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
+  const x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+  const fx = $("fx");
+  fx.setAttribute("viewBox", "0 0 " + innerWidth + " " + innerHeight);
+  fx.innerHTML = '<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto">' +
+    '<path d="M0,0 L8,3 L0,6 Z" fill="#ef4444"/></marker></defs>' +
+    '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+    '" stroke="#ef4444" stroke-width="5" stroke-linecap="round" marker-end="url(#ah)"/>';
+  toEl.classList.add("shake");
+  const d = document.createElement("div");
+  d.className = "dmg-float"; d.textContent = "-" + hit.dmg;
+  d.style.left = x2 + "px"; d.style.top = (y2 - 20) + "px";
+  document.body.appendChild(d);
+  setTimeout(() => { fx.innerHTML = ""; d.remove(); toEl.classList.remove("shake"); }, 900);
+}
 /* ---------- rendering + targeting UI ---------- */
 function validTargetsFor(def, me) {
   // returns list of target descriptors the UI should highlight
@@ -604,6 +645,7 @@ function render() {
     handBox.appendChild(el);
   });
   prevHandCount = state.hands[me].length;
+  playHitFx(me);
   const logBox = $("log");
   logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
   logBox.scrollTop = logBox.scrollHeight;
