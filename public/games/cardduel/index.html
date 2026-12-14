@@ -213,25 +213,25 @@ const transport = new MqttTransport();
    ============================================================ */
 const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
-  soldier:  { name:"小兵", icon:"🥷", desc:"随从 2/2", count:6, cost:1, kind:"minion", atk:2, hp:2 },
-  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2 远程", count:4, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
-  shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:4, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
-  knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:5, cost:3, kind:"minion", atk:4, hp:4 },
-  giant:    { name:"巨人", icon:"👹", desc:"随从 4/6", count:3, cost:4, kind:"minion", atk:4, hp:6 },
+  soldier:  { name:"小兵", icon:"🥷", desc:"随从 2/2", count:4, cost:1, kind:"minion", atk:2, hp:2 },
+  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2 远程", count:2, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
+  shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:2, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
+  knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:3, cost:3, kind:"minion", atk:4, hp:4 },
+  giant:    { name:"巨人", icon:"👹", desc:"随从 4/6", count:2, cost:4, kind:"minion", atk:4, hp:6 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
-  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:3, cost:1, kind:"weapon", atk:2, dur:1 },
-  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:3, cost:3, kind:"weapon", atk:3, dur:2 },
+  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:2, cost:1, kind:"weapon", atk:2, dur:1 },
+  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
-  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:4, cost:3, kind:"spell", target:"any", dmg:3 },
-  heal:     { name:"治疗术", icon:"💚", desc:"己方目标 回4血", count:3, cost:3, kind:"spell", target:"friendly", heal:4 },
-  shield:   { name:"圣盾术", icon:"✨", desc:"护盾+4", count:2, cost:1, kind:"spell", target:"self", shield:4 },
+  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:2, cost:3, kind:"spell", target:"any", dmg:3 },
+  heal:     { name:"治疗术", icon:"💚", desc:"己方目标 回4血", count:2, cost:3, kind:"spell", target:"friendly", heal:4 },
+  shield:   { name:"圣盾术", icon:"✨", desc:"护盾+4", count:1, cost:1, kind:"spell", target:"self", shield:4 },
   // 策略/过牌 strategy & draw
-  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:4, cost:2, kind:"draw", draw:2 },
-  demolish: { name:"过河拆桥", icon:"🌉", desc:"对方随机弃1张", count:2, cost:2, kind:"discard_opp" },
-  steal:    { name:"顺手牵羊", icon:"🐑", desc:"复制对方1张手牌", count:2, cost:1, kind:"copy" },
+  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:1, cost:2, kind:"draw", draw:2 },
+  demolish: { name:"过河拆桥", icon:"🌉", desc:"对方随机弃1张", count:1, cost:2, kind:"discard_opp" },
+  steal:    { name:"顺手牵羊", icon:"🐑", desc:"复制对方1张手牌", count:1, cost:1, kind:"copy" },
   // AOE 群攻 (classic blue/white style)
-  arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:3, cost:2, kind:"aoe", dmg:1 },
-  flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-2血", count:2, cost:4, kind:"aoe", dmg:2 },
+  arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:2, cost:2, kind:"aoe", dmg:1 },
+  flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-2血", count:1, cost:4, kind:"aoe", dmg:2 },
 };
 
 /* ============================================================
