@@ -71,6 +71,9 @@
     <input id="input-code" inputmode="numeric" maxlength="4" placeholder="----">
     <button class="big ghost" id="btn-join">🚪 输入房间号加入</button>
     <div class="small">房主创建，另一台手机扫码加入 📷</div>
+    <div style="height:14px"></div>
+    <button class="big ghost" id="btn-solo-switch">🧪 单人调试（我控制两边）</button>
+    <button class="big ghost" id="btn-solo-ai">🤖 单人 vs 随机AI</button>
   </div>
 
   <div id="screen-lobby" class="card hidden">
@@ -168,14 +171,16 @@ const CARDS = {
    ============================================================ */
 const myId = Math.random().toString(16).slice(2, 10);
 let isHost = false, peerHere = false;
+let localMode = null; // null=online, 'switch'=control both, 'ai'=random AI
+let viewRole = "host"; // which side the screen shows in local mode
 let state = null; // {deck:[], discard:[], hands:{host:[],guest:[]},
                   //  hp:{host,guest}, turn:'host'|'guest', log:[]}
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => ["screen-home","screen-lobby","screen-game"]
   .forEach(s => $(s).classList.toggle("hidden", s !== id));
-const myRole = () => isHost ? "host" : "guest";
-const oppRole = () => isHost ? "guest" : "host";
+const myRole = () => localMode ? viewRole : (isHost ? "host" : "guest");
+const oppRole = () => myRole() === "host" ? "guest" : "host";
 function send(type, data) {
   transport.send(Object.assign({ from: myId, type }, data || {}));
 }
@@ -258,8 +263,11 @@ function render() {
   $("deck-num").textContent = state.deck.length + " 张";
   const top = state.discard[state.discard.length - 1];
   $("discard-top").textContent = top ? CARDS[top].icon + " " + CARDS[top].name : "—";
-  $("turn-status").textContent = state.turn === me
-    ? "轮到你：点手牌出牌，或结束回合" : "等对手出牌…";
+  $("turn-status").textContent = localMode === "switch"
+    ? "🧪 调试模式：现在控制" + (me === "host" ? "🏠房主" : "🚀客人") +
+      (state.turn === me ? "，点手牌出牌" : "，等对方回合")
+    : state.turn === me
+      ? "轮到你：点手牌出牌，或结束回合" : "等对手出牌…";
   $("btn-end").disabled = state.turn !== me;
   const handBox = $("hand");
   handBox.innerHTML = "";
@@ -272,7 +280,8 @@ function render() {
       '<div class="desc">' + def.desc + '</div>';
     el.onclick = () => {
       if (state.turn !== me) return;
-      if (isHost) hostPlayCard("host", idx);
+      if (localMode) hostPlayCard(me, idx);
+      else if (isHost) hostPlayCard("host", idx);
       else send("play", { handIndex: idx });
     };
     handBox.appendChild(el);
@@ -329,6 +338,30 @@ transport.onMessage = (msg) => {
   }
 };
 
+/* ---------- local debug modes ---------- */
+function startLocal(mode) {
+  localMode = mode;
+  isHost = true;
+  viewRole = "host";
+  hostStartGame();
+}
+function maybeAiTurn() {
+  if (localMode !== "ai" || !state || state.turn !== "guest") return;
+  const step = () => {
+    if (!state || state.turn !== "guest") return;
+    const hand = state.hands.guest;
+    if (hand.length && Math.random() < 0.75) {
+      hostPlayCard("guest", Math.floor(Math.random() * hand.length));
+      setTimeout(step, 900);
+    } else {
+      setTimeout(() => hostEndTurn("guest"), 700);
+    }
+  };
+  setTimeout(step, 900);
+}
+const _broadcast = broadcast;
+broadcast = function () { _broadcast(); maybeAiTurn(); };
+
 /* ---------- buttons ---------- */
 $("btn-create").onclick = () =>
   enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true);
@@ -339,9 +372,17 @@ $("btn-join").onclick = () => {
 $("btn-start").onclick = () => { if (isHost) hostStartGame(); };
 $("btn-end").onclick = () => {
   if (!state || state.turn !== myRole()) return;
-  if (isHost) hostEndTurn("host");
+  if (localMode === "switch") {
+    hostEndTurn(viewRole);
+    viewRole = state.turn;
+    render();
+  } else if (localMode === "ai") {
+    hostEndTurn("host");
+  } else if (isHost) hostEndTurn("host");
   else send("endturn", {});
 };
+$("btn-solo-switch").onclick = () => startLocal("switch");
+$("btn-solo-ai").onclick = () => startLocal("ai");
 const params = new URLSearchParams(location.search);
 if (params.get("room")) enterRoom(params.get("room"), false);
 </script>
