@@ -44,7 +44,16 @@
           display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
   .deck { background:repeating-linear-gradient(45deg,#7c2d12,#7c2d12 8px,#9a3412 8px,#9a3412 16px);
           border:2px solid #fdba74; font-weight:700; }
-  .discard { background:rgba(0,0,0,.3); border:2px solid rgba(255,255,255,.3); }
+  #screen-game { position:relative; }
+  .deck-side { position:absolute; right:2px; top:42%; z-index:5; text-align:center;
+    background:linear-gradient(170deg,#1e3a8a,#172554); color:#dbeafe; border:2px solid #93c5fd;
+    border-radius:12px; padding:8px 6px; font-size:12px; font-weight:800;
+    box-shadow:0 4px 10px rgba(0,0,0,.4); }
+  @keyframes drawIn { from { transform:translate(120px,-160px) scale(.6) rotate(12deg); opacity:0; }
+                      to { transform:none; opacity:1; } }
+  .pcard.drawn { animation:drawIn .45s ease-out; }
+  @keyframes popIn { from { transform:scale(.4); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .minion { animation:popIn .3s ease-out; }
   .hand { display:flex; gap:8px; overflow-x:auto; padding:10px 2px; min-height:128px; }
   .pcard { flex:0 0 84px; height:118px; border-radius:12px; padding:8px 6px;
            background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
@@ -114,10 +123,7 @@
       <div class="turn-tag"></div>
     </div>
     <div class="board" id="board-opp"></div>
-    <div class="piles">
-      <div class="pile deck"><div>牌堆</div><div id="deck-num">0</div></div>
-      <div class="pile discard"><div>弃牌</div><div id="discard-top">—</div></div>
-    </div>
+    <div class="deck-side"><div style="font-size:26px">🂠</div><div>牌堆</div><div id="deck-num">0</div></div>
     <div class="board" id="board-me"></div>
     <div class="hero" id="hero-me">
       <div class="avatar">🦸</div>
@@ -204,7 +210,8 @@ let isHost = false, peerHere = false;
 let localMode = null; // null=online, 'switch'=control both, 'ai'=random AI
 let viewRole = "host";
 let state = null;
-let selected = null; // {kind:'card'|'hero'|'minion', handIndex?, boardIndex?}
+let selected = null;
+let prevHandCount = 0; // {kind:'card'|'hero'|'minion', handIndex?, boardIndex?}
 
 const $ = (id) => document.getElementById(id);
 const show = (id) => ["screen-home","screen-lobby","screen-game"]
@@ -549,8 +556,6 @@ function render() {
   renderBoard($("board-me"), me);
   renderBoard($("board-opp"), opp);
   $("deck-num").textContent = state.decks[me].length + " 张";
-  const top = state.discards[me][state.discards[me].length - 1];
-  $("discard-top").textContent = top ? CARDS[top].icon + " " + CARDS[top].name : "—";
   $("hero-me").querySelector(".weapon-tag").textContent +=
     " · 💎能量 " + state.energy[me] + "/" + state.energyMax[me];
   $("hero-opp").querySelector(".weapon-tag").textContent +=
@@ -569,7 +574,7 @@ function render() {
     const def = CARDS[cardId];
     const el = document.createElement("div");
     const affordable = (def.cost || 0) <= state.energy[me];
-    el.className = "pcard" +
+    el.className = "pcard" + (idx >= prevHandCount && prevHandCount > 0 ? " drawn" : "") +
       (state.turn === me && !state.winner && affordable ? " playable" : "") +
       (state.turn === me && !affordable ? " unaffordable" : "") +
       (selected && selected.kind === "card" && selected.handIndex === idx ? " selected" : "");
@@ -598,6 +603,7 @@ function render() {
     };
     handBox.appendChild(el);
   });
+  prevHandCount = state.hands[me].length;
   const logBox = $("log");
   logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
   logBox.scrollTop = logBox.scrollHeight;
