@@ -74,6 +74,7 @@
     <div class="qcard">
       <div class="qtype" id="qtype"></div>
       <div class="qtext" id="qtext"></div>
+      <div id="qsvg"></div>
       <div class="qhint" id="qhint"></div>
       <div class="opts" id="opts"></div>
     </div>
@@ -173,42 +174,91 @@ function qContest() {
            opts: makeOpts(q.ans, [q.ans + 1, q.ans - 1, q.ans + 2, q.ans + 10]) };
 }
 
+
+function svgWrap(inner, w, h) {
+  return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="max-width:300px;width:100%;margin:6px auto;display:block">' + inner + '</svg>';
+}
+function dim(x, y, text) {
+  return '<text x="' + x + '" y="' + y + '" font-size="15" font-weight="bold" fill="#075985" text-anchor="middle">' + text + '</text>';
+}
 function qGeometry() {
   const kinds = [
     () => { // L-shape composite area
       const a = rnd(4, 10), b = rnd(3, 8), c = rnd(2, a - 1), d = rnd(2, b - 1);
-      return { text: "L-shape: a " + a + "×" + b + " rectangle with a " + c + "×" + d + " piece cut out of the corner. What is the area?",
+      const s = 150 / Math.max(a, b), W = a * s, H = b * s, cw = c * s, ch = d * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<path d="M' + ox + ' ' + oy + ' H' + (ox + W - cw) + ' V' + (oy + ch) + ' H' + (ox + W) +
+        ' V' + (oy + H) + ' H' + ox + ' Z" fill="#7dd3fc" stroke="#0369a1" stroke-width="3"/>' +
+        dim(ox + W / 2, oy + H + 22, a) + dim(ox - 16, oy + H / 2, b) +
+        dim(ox + W - cw / 2, oy - 2, c) + dim(ox + W + 16, oy + ch / 2, d),
+        W + 90, H + 55);
+      return { svg, text: "Find the shaded area.",
                ans: a * b - c * d, hint: "Big area minus small area: " + a + "×" + b + " − " + c + "×" + d };
     },
     () => { // shaded: square minus inner square
       const a = rnd(6, 14), b = rnd(2, a - 2);
-      return { text: "A square with side " + a + " has a square hole of side " + b + " in the middle. What is the shaded area?",
+      const s = 150 / a, W = a * s, iw = b * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + W + '" fill="#7dd3fc" stroke="#0369a1" stroke-width="3"/>' +
+        '<rect x="' + (ox + (W - iw) / 2) + '" y="' + (oy + (W - iw) / 2) + '" width="' + iw + '" height="' + iw + '" fill="#fff" stroke="#0369a1" stroke-width="3"/>' +
+        dim(ox + W / 2, oy + W + 22, a) + dim(ox + W / 2, oy + W / 2 + 5, b),
+        W + 90, W + 40);
+      return { svg, text: "Find the shaded area.",
                ans: a * a - b * b, hint: a + "×" + a + " − " + b + "×" + b };
     },
     () => { // two overlapping rectangles shaded overlap
       const a = rnd(5, 10), b = rnd(3, 7), c = rnd(2, 4), d = rnd(2, 4);
-      return { text: "Two rectangles overlap by " + c + "×" + d + ". One is " + a + "×" + b +
-               ", the other is " + (a + 2) + "×" + b + ". What is the total covered area?",
+      const s = 130 / (a + 2), w1 = a * s, w2 = (a + 2) * s, h = b * s, ow = c * s, oh = d * s;
+      const ox = 45, oy = 26, x2 = ox + w1 - ow, y2 = oy + h - oh;
+      const svg = svgWrap(
+        '<rect x="' + ox + '" y="' + oy + '" width="' + w1 + '" height="' + h + '" fill="rgba(125,211,252,.75)" stroke="#0369a1" stroke-width="3"/>' +
+        '<rect x="' + x2 + '" y="' + y2 + '" width="' + w2 + '" height="' + h + '" fill="rgba(253,224,71,.65)" stroke="#a16207" stroke-width="3"/>' +
+        dim(ox + w1 / 2, oy - 8, a) + dim(ox - 16, oy + h / 2, b) +
+        dim(x2 + w2 / 2, y2 + h + 22, a + 2) +
+        dim(ox + w1 - ow / 2, oy + h - oh / 2 + 5, c + "×" + d),
+        x2 + w2 + 45, y2 + h + 40);
+      return { svg, text: "Two rectangles overlap. Find the total covered area.",
                ans: a * b + (a + 2) * b - c * d, hint: "Add both areas, subtract the overlap (counted twice)" };
     },
     () => { // perimeter of L shape = big rectangle perimeter
       const a = rnd(5, 12), b = rnd(4, 10);
-      return { text: "A " + a + "×" + b + " rectangle has a corner cut out (L-shape). What is the perimeter?",
+      const s = 150 / Math.max(a, b), W = a * s, H = b * s, cw = W * 0.4, ch = H * 0.45, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<path d="M' + ox + ' ' + oy + ' H' + (ox + W - cw) + ' V' + (oy + ch) + ' H' + (ox + W) +
+        ' V' + (oy + H) + ' H' + ox + ' Z" fill="#bbf7d0" stroke="#15803d" stroke-width="3"/>' +
+        dim(ox + W / 2, oy + H + 22, a) + dim(ox - 16, oy + H / 2, b),
+        W + 90, H + 40);
+      return { svg, text: "Find the perimeter of this L-shape.",
                ans: 2 * (a + b), hint: "Slide the cut edges out — perimeter stays the same" };
     },
     () => { // frame / border area
       const a = rnd(8, 16), b = rnd(6, 12), w = 1;
-      return { text: "A picture is " + a + " long and " + b + " with a frame of width " + w + " around it. What is the frame area?",
+      const s = 150 / (a + 2), W = (a + 2) * s, H = (b + 2) * s, iw = a * s, ih = b * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#fbbf24" stroke="#92400e" stroke-width="3"/>' +
+        '<rect x="' + (ox + s) + '" y="' + (oy + s) + '" width="' + iw + '" height="' + ih + '" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>' +
+        dim(ox + W / 2, oy + H / 2 + 5, a + "×" + b) +
+        dim(ox + W + 18, oy + s / 2 + 5, w),
+        W + 95, H + 30);
+      return { svg, text: "The frame is " + w + " wide. Find the frame area (yellow).",
                ans: (a + 2) * (b + 2) - a * b, hint: "Outer rectangle area minus picture area" };
     },
     () => { // path cross shaded
       const a = rnd(8, 14), b = rnd(6, 10), w = rnd(1, 2);
-      return { text: "A lawn is " + a + "×" + b + " with a cross-shaped path of width " + w + ". What is the grass area?",
+      const s = 150 / Math.max(a, b), W = a * s, H = b * s, pw = w * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#4ade80" stroke="#15803d" stroke-width="3"/>' +
+        '<rect x="' + (ox + (W - pw) / 2) + '" y="' + oy + '" width="' + pw + '" height="' + H + '" fill="#fef3c7"/>' +
+        '<rect x="' + ox + '" y="' + (oy + (H - pw) / 2) + '" width="' + W + '" height="' + pw + '" fill="#fef3c7"/>' +
+        dim(ox + W / 2, oy + H + 22, a) + dim(ox - 16, oy + H / 2, b) +
+        dim(ox + W / 2, oy + H / 2 + 5, w),
+        W + 90, H + 40);
+      return { svg, text: "Find the grass area (green). Path width is " + w + ".",
                ans: (a - w) * (b - w), hint: "Push the grass together: (" + a + "−" + w + ")×(" + b + "−" + w + ")" };
     },
   ];
   const q = kinds[rnd(0, kinds.length - 1)]();
-  return { type: "Area (overlap / shaded)", text: q.text, hint: q.hint,
+  return { type: "Area (overlap / shaded)", text: q.text, hint: q.hint, svg: q.svg,
            opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
 }
 
@@ -218,6 +268,7 @@ function nextQuestion() {
   locked = false;
   $("qtype").textContent = current.type;
   $("qtext").textContent = current.text;
+  $("qsvg").innerHTML = current.svg || "";
   $("qhint").textContent = "";
   $("opts").innerHTML = "";
   current.opts.forEach(o => {
@@ -233,7 +284,7 @@ function answer(btn, ok) {
     locked = true;
     btn.classList.add("right");
     myStep++;
-    $("status").textContent = "✅ 对了！爬上第 " + myStep + " 格";
+    $("status").textContent = "✅ Correct! Step " + myStep;
     sendProgress();
     renderLadders();
     if (myStep >= GOAL) return finish(true);
@@ -241,8 +292,7 @@ function answer(btn, ok) {
   } else {
     btn.classList.add("wrong");
     btn.disabled = true;
-    $("qhint").textContent = "💡 " + current.hint;
-    $("status").textContent = "再想想，提示在上面 👆";
+    $("status").textContent = "❌ Not quite — think again!";
   }
 }
 function renderLadders() {
