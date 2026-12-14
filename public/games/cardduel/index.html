@@ -60,6 +60,23 @@
   @keyframes dmgUp { from { transform:translate(-50%,0) scale(.7); opacity:1; }
                      to { transform:translate(-50%,-56px) scale(1.25); opacity:0; } }
   .shake { animation:shake .4s; }
+  #play-show { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%) scale(.6);
+    z-index:60; width:150px; padding:16px 10px; border-radius:18px; text-align:center;
+    background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
+    box-shadow:0 14px 40px rgba(0,0,0,.55); opacity:0; pointer-events:none;
+    transition:all .18s ease-out; }
+  #play-show.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #play-show .icon { font-size:64px; line-height:1.1; }
+  #play-show .name { font-size:22px; font-weight:900; }
+  #play-show .desc { font-size:15px; font-weight:700; color:#92400e; }
+  #play-show .who { font-size:13px; font-weight:800; color:#b45309; }
+  #win-overlay { position:fixed; inset:0; z-index:70; display:none;
+    background:rgba(0,0,0,.72); align-items:center; justify-content:center; }
+  #win-overlay.show { display:flex; }
+  #win-box { text-align:center; color:#fff; padding:30px; }
+  #win-box .big-icon { font-size:110px; line-height:1.1; }
+  #win-box .win-text { font-size:52px; font-weight:900; margin:8px 0 22px;
+    text-shadow:0 4px 18px rgba(0,0,0,.6); }
   @keyframes shake { 0%,100%{transform:none} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
   .hand { display:flex; gap:8px; overflow-x:auto; padding:10px 2px; min-height:128px; }
   .pcard { flex:0 0 84px; height:118px; border-radius:12px; padding:8px 6px;
@@ -123,6 +140,12 @@
   </div>
 
   <svg id="fx"></svg>
+  <div id="play-show"></div>
+  <div id="win-overlay"><div id="win-box">
+    <div class="big-icon" id="win-icon">🏆</div>
+    <div class="win-text" id="win-text">你赢了！</div>
+    <button class="big" id="btn-rematch">🔄 再来一局</button>
+  </div></div>
   <div id="screen-game" class="hidden">
     <div class="hero" id="hero-opp">
       <div class="avatar">🧙</div>
@@ -272,7 +295,7 @@ function hostStartGame() {
             heroAttacked: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
-            turn: "host", winner: null, log: [], lastHit: null };
+            turn: "host", winner: null, log: [], lastHit: null, lastPlay: null };
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
   logLine("host", "游戏开始，各发 4 张，房主先手");
@@ -325,6 +348,7 @@ function hostPlayCard(role, handIndex, target) {
     broadcast(); return;
   }
   hand.splice(handIndex, 1);
+  state.lastPlay = { seq: Date.now() + Math.random(), role, cardId };
   state.discards[role].push(cardId);
   state.energy[role] -= (def.cost || 0);
   const opp = other(role);
@@ -446,6 +470,19 @@ function broadcast() {
 }
 
 let lastHitSeq = null;
+let lastPlaySeq = null;
+function playShowFx(me) {
+  const lp = state && state.lastPlay;
+  if (!lp || lp.seq === lastPlaySeq) return;
+  lastPlaySeq = lp.seq;
+  if (lp.role === me) return; // only show opponent's card
+  const def = CARDS[lp.cardId];
+  const box = $("play-show");
+  box.innerHTML = '<div class="who">对手出了</div><div class="icon">' + def.icon + '</div>' +
+    '<div class="name">' + def.name + '</div><div class="desc">' + def.desc + '</div>';
+  box.classList.add("show");
+  setTimeout(() => box.classList.remove("show"), 1400);
+}
 function elFor(role, side, index, me) {
   if (side === "hero") return $(role === me ? "hero-me" : "hero-opp");
   const board = $(role === me ? "board-me" : "board-opp");
@@ -646,6 +683,13 @@ function render() {
   });
   prevHandCount = state.hands[me].length;
   playHitFx(me);
+  playShowFx(me);
+  const wo = $("win-overlay");
+  if (state.winner) {
+    $("win-icon").textContent = state.winner === me ? "🏆" : "😅";
+    $("win-text").textContent = state.winner === me ? "你赢了！" : "对手赢了";
+    wo.classList.add("show");
+  } else wo.classList.remove("show");
   const logBox = $("log");
   logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
   logBox.scrollTop = logBox.scrollHeight;
@@ -696,6 +740,8 @@ transport.onMessage = (msg) => {
     hostPlayCard("guest", msg.handIndex, msg.target);
   } else if (msg.type === "attack" && isHost) {
     hostAttack("guest", msg.attacker, msg.target);
+  } else if (msg.type === "rematch" && isHost) {
+    hostStartGame();
   } else if (msg.type === "endturn" && isHost) {
     hostEndTurn("guest");
   }
@@ -761,6 +807,11 @@ $("btn-join").onclick = () => {
   if (code.length === 4) enterRoom(code, false);
 };
 $("btn-start").onclick = () => { if (isHost) hostStartGame(); };
+$("btn-rematch").onclick = () => {
+  if (localMode) startLocal(localMode);
+  else if (isHost) hostStartGame();
+  else send("rematch", {});
+};
 $("btn-end").onclick = () => {
   if (!state || state.turn !== myRole()) return;
   if (localMode === "switch") {
