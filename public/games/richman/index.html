@@ -425,11 +425,11 @@ function buildBoard() {
 }
 function render() {
   if (!state) return;
-  if (!scene3 && window.THREE) init3d();
-  sync3d();
   $("screen-home").classList.add("hidden");
   $("screen-lobby").classList.add("hidden");
   $("screen-game").classList.remove("hidden");
+  if (!scene3 && window.THREE) init3d();
+  sync3d();
   $("players").innerHTML = state.players.map(p =>
     '<div class="pbox' + (state.turn === p.seat && state.winner === null ? " turn" : "") +
     (p.bankrupt ? " dead" : "") + '">' + PAWNS[p.seat] + " " +
@@ -640,9 +640,15 @@ function animate3d() {
   if (state) {
     const cur = pawns3[state.turn].g.position;
     camTarget3.lerp(cur, 0.04);
-    const want = new THREE.Vector3(camTarget3.x, 17, camTarget3.z + 19);
+    const want = new THREE.Vector3(camTarget3.x, 18, camTarget3.z + 18); // 45-degree view
     cam3.position.lerp(want, 0.04);
     cam3.lookAt(camTarget3.x, 0.5, camTarget3.z);
+  }
+  const box = $("board3d");
+  if (box.clientWidth && renderer3.domElement.width !== box.clientWidth * devicePixelRatio) {
+    renderer3.setSize(box.clientWidth, 340);
+    cam3.aspect = box.clientWidth / 340;
+    cam3.updateProjectionMatrix();
   }
   renderer3.render(scene3, cam3);
 }
