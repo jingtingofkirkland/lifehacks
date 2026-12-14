@@ -148,6 +148,13 @@ const START_MONEY = 10000, SALARY = 1500, MAX_HOUSE = 3;
 const houseCost = tile => Math.round(tile.price * 0.5);
 const rentOf = (tile, houses) => Math.round(tile.price * [0.15, 0.6, 1.5, 3][houses]);
 
+const CARDS = {
+  turtle: { name:"乌龟卡", icon:"🐢", desc:"对手下回合只走1步" },
+  trap:   { name:"陷害卡", icon:"🕳️", desc:"对手停一回合" },
+  remote: { name:"遥控骰子", icon:"🎛️", desc:"本回合自选点数" },
+  roadblock: { name:"路障卡", icon:"🚧", desc:"前方3格放路障" },
+  angel:  { name:"天使卡", icon:"👼", desc:"自己的地免费盖一栋" },
+};
 let isHost = false, localMode = false, mySeat = 0, state = null, guestJoined = false;
 
 function logLine(text) {
@@ -159,9 +166,9 @@ function newGame(humanSeats) {
     players: [0,1,2,3].map(i => ({
       seat: i, name: humanSeats.includes(i) ? NAMES[i] : NAMES[i],
       human: humanSeats.includes(i), money: START_MONEY, pos: 0,
-      jail: 0, bankrupt: false,
+      jail: 0, bankrupt: false, cards: ["turtle"], god: null, godTurns: 0, turtle: false,
     })),
-    owners: {}, houses: {}, turn: 0, phase: "roll", dice: 0,
+    owners: {}, houses: {}, roadblocks: {}, turn: 0, phase: "roll", dice: 0,
     pending: null, winner: null, log: [],
   };
   logLine("游戏开始！每人 $" + START_MONEY + "，过起点领 $" + SALARY);
@@ -201,13 +208,26 @@ function hostRoll(seat) {
     setTimeout(nextTurn, 700);
     return;
   }
-  const d = 1 + Math.floor(Math.random() * 6);
+  if (p.god === "wealth") { p.money += 500; logLine("🧧 财神给 " + p.name + " $500"); }
+  if (p.god === "poor") { pay(p, 500, null); logLine("👹 衰神拿走 " + p.name + " $500"); }
+  if (p.god && --p.godTurns <= 0) { logLine(p.name + " 的神仙离开了"); p.god = null; }
+  let d = 1 + Math.floor(Math.random() * 6);
+  if (p.turtle) { d = 1; p.turtle = false; logLine("🐢 " + p.name + " 被乌龟卡拖住，只走1步"); }
+  if (p.remoteDice) { d = p.remoteDice; p.remoteDice = 0; }
   state.dice = d; state.phase = "moving";
   logLine("🎲 " + p.name + " 掷出 " + d);
   broadcast();
   setTimeout(() => {
     const old = p.pos;
     p.pos = (p.pos + d) % N;
+    for (let s = 1; s <= d; s++) {
+      const idx = (old + s) % N;
+      if (state.roadblocks[idx]) {
+        p.pos = idx; delete state.roadblocks[idx];
+        logLine("🚧 " + p.name + " 被路障拦住！");
+        break;
+      }
+    }
     if (p.pos < old) { p.money += SALARY; logLine("🏁 " + p.name + " 过起点领 $" + SALARY); }
     landOn(p);
   }, 650);
@@ -232,10 +252,13 @@ function landOn(p) {
       }
       logLine(p.name + " 回到自己的 " + tile.name);
     } else {
+      if (p.god === "land") { logLine("🙏 土地公保佑，" + p.name + " 免过路费"); }
+      else {
       const rent = rentOf(tile, state.houses[p.pos] || 0);
       const ownerP = state.players[owner];
       logLine("💸 " + p.name + " 付过路费 $" + rent + " 给 " + ownerP.name);
       pay(p, rent, ownerP);
+      }
     }
   } else if (tile.type === "chance") {
     const cards = [
@@ -243,9 +266,22 @@ function landOn(p) {
       ["🚗 修车花 $700", -700], ["🏥 看病花 $1000", -1000],
       ["📈 股票大涨，得 $2000", 2000], ["📉 股票大跌，亏 $1200", -1200],
     ];
-    const c = cards[Math.floor(Math.random() * cards.length)];
-    logLine("❓ " + p.name + " " + c[0]);
-    if (c[1] >= 0) p.money += c[1]; else pay(p, -c[1], null);
+    const roll = Math.random();
+    if (roll < 0.35) {
+      const ids = Object.keys(CARDS);
+      const id = ids[Math.floor(Math.random() * ids.length)];
+      p.cards.push(id);
+      logLine("❓ " + p.name + " 得到 " + CARDS[id].icon + CARDS[id].name);
+    } else if (roll < 0.5) {
+      const gods = [["land","土地公"],["wealth","大财神"],["poor","衰神"]];
+      const g = gods[Math.floor(Math.random() * gods.length)];
+      p.god = g[0]; p.godTurns = 3;
+      logLine("🙏 " + p.name + " 请到" + g[1] + "（3回合）");
+    } else {
+      const c = cards[Math.floor(Math.random() * cards.length)];
+      logLine("❓ " + p.name + " " + c[0]);
+      if (c[1] >= 0) p.money += c[1]; else pay(p, -c[1], null);
+    }
   } else if (tile.type === "jail") {
     p.jail = 1;
     logLine("🚔 " + p.name + " 进监狱，休息一回合");
@@ -276,12 +312,36 @@ function hostDecide(seat, yes) {
   broadcast();
   setTimeout(nextTurn, 600);
 }
+function hostUseCard(seat, cardIdx, diceVal) {
+  if (!state || state.turn !== seat || state.phase !== "roll") return;
+  const p = state.players[seat];
+  const id = p.cards[cardIdx];
+  if (!id) return;
+  const opponents = alivePlayers().filter(x => x.seat !== seat)
+    .sort((a, b) => b.money - a.money);
+  const target = opponents[0];
+  if (id === "turtle" && target) { target.turtle = true; logLine("🐢 " + p.name + " 对 " + target.name + " 用乌龟卡"); }
+  else if (id === "trap" && target) { target.jail = Math.max(target.jail, 1); logLine("🕳️ " + p.name + " 陷害 " + target.name + "，停一回合"); }
+  else if (id === "remote") { p.remoteDice = Math.min(6, Math.max(1, diceVal || 6)); logLine("🎛️ " + p.name + " 用遥控骰子，选 " + p.remoteDice); }
+  else if (id === "roadblock") { state.roadblocks[(p.pos + 3) % N] = true; logLine("🚧 " + p.name + " 在前方放路障"); }
+  else if (id === "angel") {
+    const mine = Object.keys(state.owners).filter(k => state.owners[k] === seat && (state.houses[k] || 0) < MAX_HOUSE);
+    if (!mine.length) { logLine("👼 " + p.name + " 没有可盖的地，天使卡留着"); broadcast(); return; }
+    const idx = mine[0]; state.houses[idx] = (state.houses[idx] || 0) + 1;
+    logLine("👼 天使帮 " + p.name + " 在 " + TILES[idx].name + " 免费盖房");
+  }
+  p.cards.splice(cardIdx, 1);
+  broadcast();
+}
 function maybeAi() {
   if (!localMode && !isHost) return;
   if (!state || state.winner !== null) return;
   const p = state.players[state.turn];
   if (p.human || p.bankrupt) return;
-  if (state.phase === "roll") setTimeout(() => hostRoll(p.seat), 900);
+  if (state.phase === "roll") setTimeout(() => {
+    if (p.cards.length && Math.random() < 0.35) hostUseCard(p.seat, 0, 6);
+    hostRoll(p.seat);
+  }, 900);
   else if (state.phase === "buy" || state.phase === "build") {
     setTimeout(() => {
       if (!state.pending) return;
@@ -298,6 +358,16 @@ function broadcast() {
 function doRoll() {
   if (localMode || isHost) hostRoll(mySeat);
   else transport.send({ type: "roll", seat: mySeat });
+}
+function useCard(i) {
+  const id = state.players[mySeat].cards[i];
+  let diceVal = 6;
+  if (id === "remote") {
+    const v = prompt("遥控骰子：选 1-6 点", "6");
+    diceVal = Math.min(6, Math.max(1, parseInt(v) || 6));
+  }
+  if (localMode || isHost) hostUseCard(mySeat, i, diceVal);
+  else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal });
 }
 function doDecide(yes) {
   if (localMode || isHost) hostDecide(mySeat, yes);
@@ -340,7 +410,9 @@ function render() {
     '<div class="pbox' + (state.turn === p.seat && state.winner === null ? " turn" : "") +
     (p.bankrupt ? " dead" : "") + '">' + PAWNS[p.seat] + " " +
     (p.seat === mySeat ? "我" : p.name) + (p.human ? "" : " 🤖") +
-    '<br>💰 $' + p.money + (p.jail > 0 ? " 🚔" : "") + "</div>").join("");
+    '<br>💰 $' + p.money + (p.jail > 0 ? " 🚔" : "") +
+    (p.god ? " " + {land:"🙏土地公",wealth:"🧧财神",poor:"👹衰神"}[p.god] : "") +
+    (p.cards.length ? "<br>🃏" + p.cards.length : "") + "</div>").join("");
   TILES.forEach((tile, i) => {
     const el = $("tile-" + i);
     const owner = state.owners[i];
@@ -348,6 +420,7 @@ function render() {
     if (tile.type === "land") {
       html = '<div class="bar" style="background:' + GROUPS[tile.group] + '"></div>' +
         "<div>" + tile.name + "</div>" +
+        (state.roadblocks[i] ? '<div class="houses">🚧</div>' : "") +
         (owner === undefined
           ? '<div class="price">$' + tile.price + "</div>"
           : '<div class="houses">' + PAWNS[owner] + "🏠".repeat(state.houses[i] || 0) + "</div>");
@@ -380,6 +453,11 @@ function render() {
     choice.innerHTML =
       '<button class="big" onclick="doDecide(true)">' + (isBuy ? "🏠 买！" : "🔨 盖！") + "</button>" +
       '<button class="big ghost" onclick="doDecide(false)">不要</button>';
+  } else if (myTurn && state.phase === "roll" && state.players[mySeat].cards.length) {
+    $("status").textContent = "你的回合：可用卡片或掷骰子";
+    choice.innerHTML = state.players[mySeat].cards.map((id, i) =>
+      '<button class="big ghost" style="font-size:15px;padding:10px" onclick="useCard(' + i + ')">' +
+      CARDS[id].icon + CARDS[id].name + "</button>").join("");
   } else {
     choice.innerHTML = "";
     $("status").textContent = myTurn ? "你的回合，掷骰子！" :
@@ -431,6 +509,7 @@ transport.onMessage = msg => {
     state = msg.state; render();
   } else if (msg.type === "roll" && isHost) hostRoll(msg.seat);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
+  else if (msg.type === "usecard" && isHost) hostUseCard(msg.seat, msg.cardIdx, msg.diceVal);
 };
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) joinRoom(urlRoom);
