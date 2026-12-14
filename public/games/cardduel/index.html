@@ -711,6 +711,8 @@ $("btn-solo-switch").onclick = () => startLocal("switch");
 $("btn-solo-ai").onclick = () => startLocal("ai");
 const params = new URLSearchParams(location.search);
 if (params.get("room")) enterRoom(params.get("room"), false);
+// test hook (read/write engine state for automated rule tests)
+window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS };
 </script>
 </body>
 </html>
