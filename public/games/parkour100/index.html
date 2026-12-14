@@ -907,7 +907,7 @@ function syncCharacter(e,t){
 var clock=new THREE.Clock();
 var camTarget=new THREE.Vector3(0,1.6,3.2);
 var idleAngle=0,hudTimer=0;
-function camDist(){return camera.aspect<0.85?17.5:12.5;}
+function camDist(){return camera.aspect<0.85?10.5:12.5;}
 /* put the camera straight behind the character (start / respawn), no swooping */
 function snapCamera(){
   camTarget.set(player.pos.x,player.pos.y+1.6,player.pos.z);
