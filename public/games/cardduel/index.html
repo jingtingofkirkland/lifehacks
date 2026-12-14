@@ -53,7 +53,6 @@
                       to { transform:none; opacity:1; } }
   .pcard.drawn { animation:drawIn .45s ease-out; }
   @keyframes popIn { from { transform:scale(.4); opacity:0; } to { transform:scale(1); opacity:1; } }
-  .minion { animation:popIn .3s ease-out; }
   #fx { position:fixed; inset:0; pointer-events:none; z-index:50; }
   .dmg-float { position:fixed; z-index:51; pointer-events:none; font-size:34px; font-weight:900;
     color:#ef4444; text-shadow:0 2px 6px #000; animation:dmgUp .9s ease-out forwards; }
@@ -223,7 +222,7 @@ const CARDS = {
   sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:3, cost:1, kind:"weapon", atk:2, dur:1 },
   axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:3, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
-  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:4, cost:2, kind:"spell", target:"any", dmg:3 },
+  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:4, cost:3, kind:"spell", target:"any", dmg:3 },
   heal:     { name:"治疗术", icon:"💚", desc:"己方目标 回4血", count:3, cost:3, kind:"spell", target:"friendly", heal:4 },
   shield:   { name:"圣盾术", icon:"✨", desc:"护盾+4", count:2, cost:1, kind:"spell", target:"self", shield:4 },
   // 策略/过牌 strategy & draw
@@ -687,7 +686,8 @@ function render() {
   playHitFx(me);
   playShowFx(me);
   if (state.lastPlay && state.lastPlay.role !== me)
-    $("opp-last").textContent = CARDS[state.lastPlay.cardId].icon;
+    $("opp-last").innerHTML = CARDS[state.lastPlay.cardId].icon +
+      '<div style="font-size:10px">' + CARDS[state.lastPlay.cardId].name + "</div>";
   const wo = $("win-overlay");
   if (state.winner) {
     $("win-icon").textContent = state.winner === me ? "🏆" : "😅";
