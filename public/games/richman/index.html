@@ -114,16 +114,23 @@ const other = r => r === "host" ? "guest" : "host";
 /* ---------- board definition: 100-tile street grid ---------- */
 const GROUPS = { red:"#ef4444", orange:"#f97316", yellow:"#eab308", green:"#22c55e",
                  blue:"#3b82f6", purple:"#a855f7", pink:"#ec4899", teal:"#14b8a6" };
-/* 100 tiles: 10x10 street grid. Horizontal streets every row,
-   vertical avenues at columns 0/3/6/9. Intersections = choose direction. */
-const COLS = 10, ROWS = 10;
-const SPECIALS = { 0:["start","起点","🏁"], 9:["jail","监狱","🚔"],
-  90:["hospital","医院","🏥"], 55:["shop","道具屋","🏪"], 45:["tax","缴税","💸"],
-  14:["coupon","点券","🎟️",30], 37:["coupon","点券","🎟️",40],
-  62:["coupon","点券","🎟️",50], 86:["coupon","点券","🎟️",60],
-  23:["star","星星","⭐"], 48:["star","星星","⭐"], 73:["star","星星","⭐"], 97:["star","星星","⭐"],
-  18:["road","马路","🛣️"], 41:["road","马路","🛣️"], 68:["road","马路","🛣️"], 83:["road","马路","🛣️"],
-  5:["chance","机会","❓"], 34:["chance","机会","❓"], 59:["chance","机会","❓"], 79:["chance","机会","❓"] };
+/* Sparse streets (田 shape): outer ring + one vertical + one
+   horizontal avenue through the middle. Tiles only on streets. */
+const GRID = 18, MID = 8;
+const COORDS = [];
+for (let x = 0; x < GRID; x++) COORDS.push([x, 0]);            // top street
+for (let y = 1; y < GRID; y++) COORDS.push([GRID - 1, y]);     // right street
+for (let x = GRID - 2; x >= 0; x--) COORDS.push([x, GRID - 1]); // bottom
+for (let y = GRID - 2; y >= 1; y--) COORDS.push([0, y]);       // left
+for (let y = 1; y < GRID - 1; y++) if (y !== MID) COORDS.push([MID, y]); // vertical avenue
+for (let x = 1; x < GRID - 1; x++) COORDS.push([x, MID]);     // horizontal avenue (incl center)
+const SPECIALS = { 0:["start","起点","🏁"], 17:["jail","监狱","🚔"],
+  34:["hospital","医院","🏥"], 51:["tax","缴税","💸"], 92:["shop","道具屋","🏪"],
+  8:["coupon","点券","🎟️",30], 26:["coupon","点券","🎟️",40],
+  43:["coupon","点券","🎟️",50], 60:["coupon","点券","🎟️",60],
+  13:["star","星星","⭐"], 30:["star","星星","⭐"], 47:["star","星星","⭐"], 75:["star","星星","⭐"],
+  5:["road","马路","🛣️"], 22:["road","马路","🛣️"], 39:["road","马路","🛣️"], 56:["road","马路","🛣️"],
+  10:["chance","机会","❓"], 37:["chance","机会","❓"], 65:["chance","机会","❓"], 85:["chance","机会","❓"] };
 const LAND_NAMES = ["静海","蓟州","宝坻","武清","宁河","北辰","东丽","西青","津南","红桥",
 "河北","河东","南开","河西","和平","滨海","鼓楼","古文化街","天津之眼","五大道",
 "意风区","海河","瓷房子","世纪钟","大悦城","滨江道","劝业场","小白楼","大胡同","食品街",
@@ -135,8 +142,8 @@ const GROUP_KEYS = Object.keys(GROUPS);
 const TILES = [];
 {
   let landIdx = 0;
-  for (let i = 0; i < COLS * ROWS; i++) {
-    const col = i % COLS, row = Math.floor(i / COLS);
+  for (let i = 0; i < COORDS.length; i++) {
+    const col = COORDS[i][0], row = COORDS[i][1];
     const sp = SPECIALS[i];
     if (sp) TILES.push({ type: sp[0], name: sp[1], icon: sp[2], amount: sp[3] || 1000, col, row });
     else {
@@ -147,15 +154,15 @@ const TILES = [];
     }
   }
 }
-const JAIL_IDX = 9, HOSP_IDX = 90;
+const JAIL_IDX = 17, HOSP_IDX = 34;
+const COORD_INDEX = {};
+TILES.forEach((tile, i) => COORD_INDEX[tile.col + "," + tile.row] = i);
 function neighbors(i) {
   const { col, row } = TILES[i], out = [];
-  if (col > 0) out.push(i - 1);
-  if (col < COLS - 1) out.push(i + 1);
-  if (col % 3 === 0 || col === 9) {
-    if (row > 0) out.push(i - COLS);
-    if (row < ROWS - 1) out.push(i + COLS);
-  }
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => {
+    const j = COORD_INDEX[(col + dx) + "," + (row + dy)];
+    if (j !== undefined) out.push(j);
+  });
   return out;
 }
 const N = TILES.length;
@@ -608,7 +615,7 @@ function doDecide(yes) {
 /* ---------- rendering ---------- */
 function tilePos(i) {
   const tile = TILES[i];
-  return { left: tile.col * 10, top: tile.row * 10 };
+  return { left: tile.col * 5.55, top: tile.row * 5.55 };
 }
 function buildBoard() {
   const board = $("board");
@@ -617,7 +624,7 @@ function buildBoard() {
     el.className = "tile"; el.id = "tile-" + i;
     const pos = tilePos(i);
     el.style.left = pos.left + "%"; el.style.top = pos.top + "%";
-    el.style.width = "10%"; el.style.height = "10%";
+    el.style.width = "5.55%"; el.style.height = "5.55%";
     board.appendChild(el);
   });
   PAWNS.forEach((pawn, i) => {
@@ -662,8 +669,8 @@ function render() {
   state.players.forEach(p => {
     const el = $("pawn-" + p.seat);
     const pos = tilePos(p.pos);
-    el.style.left = (pos.left + 5 + (p.seat % 2) * 3 - 1.5) + "%";
-    el.style.top = (pos.top + 5 + Math.floor(p.seat / 2) * 3) + "%";
+    el.style.left = (pos.left + 2.7 + (p.seat % 2) * 2 - 1) + "%";
+    el.style.top = (pos.top + 2.7 + Math.floor(p.seat / 2) * 2) + "%";
     el.style.opacity = p.bankrupt ? 0.25 : 1;
   });
   $("dice").textContent = ["🎲","⚀","⚁","⚂","⚃","⚄","⚅"][state.dice] || "🎲";
@@ -739,8 +746,8 @@ let scene3, cam3, renderer3, pawns3 = [], tileMeshes = [], houseMeshes = {}, vie
 const PAWN_COLORS3 = [0x3b82f6, 0xec4899, 0x22c55e, 0xf97316];
 let camTarget3 = null;
 function tileXZ(i) {
-  const tile = TILES[i], s = 4.4;
-  return { x: (tile.col - 4.5) * s, z: (tile.row - 4.5) * s };
+  const tile = TILES[i], s = 2.7;
+  return { x: (tile.col - 8.5) * s, z: (tile.row - 8.5) * s };
 }
 function textSprite3(text, bg) {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192;
@@ -846,10 +853,10 @@ function init3d() {
       : tile.type === "star" ? 0xfbbf24 : tile.type === "shop" ? 0xfb923c
       : tile.type === "fork" ? 0xa78bfa : 0xef4444;
     let geo;
-    if (tile.type === "road") geo = new THREE.CylinderGeometry(2.3, 2.3, 0.7, 28); // circle
-    else if (tile.type === "coupon") geo = new THREE.CylinderGeometry(2.5, 2.5, 0.7, 6); // hexagon
-    else if (tile.type === "star") geo = new THREE.CylinderGeometry(2.5, 2.5, 0.7, 5); // pentagon base
-    else geo = new THREE.BoxGeometry(4.4, 0.7, 4.4); // square land
+    if (tile.type === "road") geo = new THREE.CylinderGeometry(1.25, 1.25, 0.7, 28); // circle
+    else if (tile.type === "coupon") geo = new THREE.CylinderGeometry(1.35, 1.35, 0.7, 6); // hexagon
+    else if (tile.type === "star") geo = new THREE.CylinderGeometry(1.35, 1.35, 0.7, 5); // pentagon base
+    else geo = new THREE.BoxGeometry(2.55, 0.7, 2.55); // square land
     const m = new THREE.Mesh(geo,
       new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
     m.position.set(x, 0.15, z); scene3.add(m);
