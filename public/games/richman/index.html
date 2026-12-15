@@ -617,7 +617,9 @@ function render() {
           ? '<div class="price">$' + tile.price + "</div>"
           : '<div class="houses">' + PAWNS[owner] + "🏠".repeat(state.houses[i] || 0) + "</div>");
     } else {
-      html = "<div style='font-size:16px'>" + tile.icon + "</div><div>" + tile.name + "</div>";
+      html = tile.type === "coupon"
+        ? "<div style='font-size:16px'>🎟️</div><div>" + tile.amount + "</div>"
+        : "<div style='font-size:16px'>" + tile.icon + "</div><div>" + tile.name + "</div>";
     }
     el.innerHTML = html;
   });
@@ -813,7 +815,8 @@ function init3d() {
       new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
     m.position.set(x, 0.15, z); scene3.add(m);
     tileMeshes.push(m);
-    const label = textSprite3(tile.icon ? tile.icon + tile.name : tile.name,
+    const label = textSprite3(tile.type === "coupon" ? "🎟️" + tile.amount
+      : tile.icon ? tile.icon + tile.name : tile.name,
       tile.type === "land" ? "rgba(120,53,15,0.75)" : "rgba(30,41,59,0.75)");
     label.position.set(x, 1.7, z); scene3.add(label);
     if (tile.type !== "land") buildNeutral3(tile.type, x, z);
