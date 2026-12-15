@@ -178,15 +178,15 @@ const CARDS = {
   turtle: { name:"乌龟卡", icon:"🐢", desc:"对手连续两回合只走1步" },
   trap:   { name:"陷害卡", icon:"🕳️", desc:"对手进监狱1天" },
   stay:   { name:"停留卡", icon:"🛑", desc:"自己原地停一回合" },
-  bomb:   { name:"地雷卡", icon:"💣", desc:"前方埋雷，踩到进医院5天" },
+  bomb:   { name:"地雷卡", icon:"💣", desc:"选个地方埋雷，踩到进医院5天" },
   dog:    { name:"恶狗卡", icon:"🐕", desc:"放狗咬对手，进医院3天" },
   remote: { name:"遥控骰子", icon:"🎛️", desc:"本回合自选点数" },
-  roadblock: { name:"路障卡", icon:"🚧", desc:"前方3格放路障" },
+  roadblock: { name:"路障卡", icon:"🚧", desc:"选个地方放路障拦人" },
   angel:  { name:"天使卡", icon:"👼", desc:"自己的地免费盖一栋" },
   motor:  { name:"机车卡", icon:"🏍️", desc:"掷两个骰子，选一个走" },
 };
-const SHOP_PRICES = { turtle:30, stay:30, remote:40, roadblock:40, trap:60,
-                      bomb:60, dog:80, motor:80, angel:100 };
+const SHOP_PRICES = { remote:20, roadblock:15, bomb:15, turtle:30, stay:30,
+                      trap:60, dog:80, motor:80, angel:100 };
 let isHost = false, localMode = false, mySeat = 0, state = null, guestJoined = false;
 
 function logLine(text) {
@@ -478,10 +478,12 @@ function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
   }
   else if (id === "trap" && target) { target.pos = 10; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
   else if (id === "stay") { p.stay = true; logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
-  else if (id === "bomb") { state.mines[(p.pos + 4) % N] = true; logLine("💣 " + p.name + " 在前方埋了地雷"); }
+  else if (id === "bomb") { const at = (p.pos + Math.min(8, Math.max(1, diceVal || 4))) % N;
+    state.mines[at] = true; logLine("💣 " + p.name + " 在 " + TILES[at].name + " 埋了地雷"); }
   else if (id === "dog" && target) { target.pos = 20; target.jail = Math.max(target.jail, 3); target.hospital = true; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
   else if (id === "remote") { p.remoteDice = Math.min(6, Math.max(1, diceVal || 6)); logLine("🎛️ " + p.name + " 用遥控骰子，选 " + p.remoteDice); }
-  else if (id === "roadblock") { state.roadblocks[(p.pos + 3) % N] = true; logLine("🚧 " + p.name + " 在前方放路障"); }
+  else if (id === "roadblock") { const at = (p.pos + Math.min(8, Math.max(1, diceVal || 3))) % N;
+    state.roadblocks[at] = true; logLine("🚧 " + p.name + " 在 " + TILES[at].name + " 放了路障"); }
   else if (id === "motor") { p.motor = true; logLine("🏍️ " + p.name + " 骑上机车，本回合掷两个骰子选一个"); }
   else if (id === "angel") {
     const mine = Object.keys(state.owners).filter(k => state.owners[k] === seat && (state.houses[k] || 0) < MAX_HOUSE);
@@ -541,6 +543,17 @@ function useCard(i) {
       PAWNS[x.seat] + " " + (x.seat === mySeat ? "我自己" : x.name) +
       "（$" + x.money + "）</button>").join("") +
       '<button class="big ghost" onclick="render()">取消</button>';
+    return;
+  }
+  if (id === "bomb" || id === "roadblock") {
+    selectedCard = i;
+    const me = state.players[mySeat];
+    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：放在前方哪一格？";
+    $("choice").innerHTML = [1,2,3,4,5,6,7,8].map(n => {
+      const tile = TILES[(me.pos + n) % N];
+      return '<button class="big ghost" style="font-size:14px;padding:10px" onclick="pickRemote(' + n + ')">' +
+        "前方" + n + "格 · " + tile.name + "</button>";
+    }).join("") + '<button class="big ghost" onclick="render()">取消</button>';
     return;
   }
   if (id === "remote") {
