@@ -175,7 +175,7 @@ function synergyMult(pos) {
 }
 
 const CARDS = {
-  turtle: { name:"乌龟卡", icon:"🐢", desc:"对手下回合只走1步" },
+  turtle: { name:"乌龟卡", icon:"🐢", desc:"对手连续两回合只走1步" },
   trap:   { name:"陷害卡", icon:"🕳️", desc:"对手进监狱1天" },
   stay:   { name:"停留卡", icon:"🛑", desc:"自己原地停一回合" },
   bomb:   { name:"地雷卡", icon:"💣", desc:"前方埋雷，踩到进医院5天" },
@@ -289,7 +289,7 @@ function hostRoll(seat) {
     return;
   }
   let d = 1 + Math.floor(Math.random() * 6);
-  if (p.turtle) { d = 1; p.turtle = false; logLine("🐢 " + p.name + " 被乌龟卡拖住，只走1步"); }
+  if (p.turtle) { d = 1; p.turtle--; logLine("🐢 " + p.name + " 被乌龟卡拖住，只走1步（还剩 " + p.turtle + " 回合）"); }
   if (p.remoteDice) { d = p.remoteDice; p.remoteDice = 0; }
   state.dice = d; state.phase = "moving";
   logLine("🎲 " + p.name + " 掷出 " + d);
@@ -474,7 +474,7 @@ function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
     ? state.players[targetSeat] : opponents[0];
   if (id === "turtle") {
     const who = diceVal === -1 ? p : target;
-    if (who) { who.turtle = true; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡"); }
+    if (who) { who.turtle = 2; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡（连续两回合走1步）"); }
   }
   else if (id === "trap" && target) { target.pos = 10; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
   else if (id === "stay") { p.stay = true; logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
@@ -543,13 +543,23 @@ function useCard(i) {
       '<button class="big ghost" onclick="render()">取消</button>';
     return;
   }
-  let diceVal = 6;
   if (id === "remote") {
-    const v = prompt("遥控骰子：选 1-6 点", "6");
-    diceVal = Math.min(6, Math.max(1, parseInt(v) || 6));
+    selectedCard = i;
+    $("status").textContent = "🎛️ 遥控骰子：指定走几步？";
+    $("choice").innerHTML = [1,2,3,4,5,6].map(n =>
+      '<button class="big" style="flex:1;padding:14px 0" onclick="pickRemote(' + n + ')">' + n + '</button>'
+    ).join("") + '<button class="big ghost" onclick="render()">取消</button>';
+    return;
   }
+  let diceVal = 6;
   if (localMode || isHost) hostUseCard(mySeat, i, diceVal);
   else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal });
+}
+function pickRemote(n) {
+  const i = selectedCard; selectedCard = null;
+  if (i === null) return;
+  if (localMode || isHost) hostUseCard(mySeat, i, n);
+  else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal: n });
 }
 function pickTarget(seat) {
   const i = selectedCard; selectedCard = null;
