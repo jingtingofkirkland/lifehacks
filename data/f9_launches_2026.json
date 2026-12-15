@@ -1383,5 +1383,17 @@
     "landing": "RTLS",
     "massEstimated": true,
     "massEstimateBasis": "orbit+landing:LEO+RTLS"
+  },
+  {
+    "flight": 715,
+    "time": "December 14, 2026 02:10",
+    "rocket": "B1103‑8",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "USSF-321 (\"TH-4\")",
+    "mass": "14650",
+    "orbit": "Polar LEO",
+    "landing": "ASDS",
+    "massEstimated": true,
+    "massEstimateBasis": "landing:ASDS"
   }
 ]
