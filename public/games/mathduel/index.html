@@ -87,7 +87,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const GOAL = 20;
-let myStep = 0, oppStep = 0, current = null, locked = false, finished = false;
+let myStep = 0, oppStep = 0, current = null, locked = false, finished = false, attempts = 0;
 let mode = "solo", isHost = false, client = null, topic = null, aiTimer = null;
 const myId = Math.random().toString(36).slice(2, 8);
 
@@ -265,7 +265,7 @@ function qGeometry() {
 function nextQuestion() {
   const r = Math.random();
   current = r < 0.3 ? qFracToDec() : r < 0.55 ? qFracAddSub() : r < 0.8 ? qGeometry() : qContest();
-  locked = false;
+  locked = false; attempts = 0;
   $("qtype").textContent = current.type;
   $("qtext").textContent = current.text;
   $("qsvg").innerHTML = current.svg || "";
@@ -292,7 +292,18 @@ function answer(btn, ok) {
   } else {
     btn.classList.add("wrong");
     btn.disabled = true;
-    $("status").textContent = "❌ Not quite — think again!";
+    attempts++;
+    if (attempts >= 2) {
+      locked = true;
+      [...$("opts").children].forEach((b, i) => {
+        if (current.opts[i].ok) b.classList.add("right");
+        b.disabled = true;
+      });
+      $("status").textContent = "❌ Two tries used — moving on.";
+      setTimeout(nextQuestion, 1400);
+    } else {
+      $("status").textContent = "❌ Not quite — one more try!";
+    }
   }
 }
 function renderLadders() {
