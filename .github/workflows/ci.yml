@@ -61,7 +61,9 @@ jobs:
     # Fast lane: label a PR `skip-e2e` to skip the slow Playwright suite
     # when a change must ship urgently (e.g. a Roblox template update).
     # Tests + Production build still run.
-    if: github.event_name != 'pull_request' || !contains(github.event.pull_request.labels.*.name, 'skip-e2e')
+    # e2e runs on PRs only: master pushes already passed PR CI, and re-running
+    # Playwright on merge only produced flaky failure emails (install flakes).
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-e2e')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
