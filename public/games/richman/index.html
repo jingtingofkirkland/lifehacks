@@ -561,7 +561,8 @@ function buildNeutral3(type, x, z) {
     box(0.3, 3.2, 0.3, 0x94a3b8, 0, 2.1, 0);
     box(1.5, 0.9, 0.1, 0x22c55e, 0.8, 3.2, 0);
   }
-  g.position.set(x, 0, z);
+  g.scale.set(0.62, 0.62, 0.62);
+  g.position.set(x, 0.4, z);
   scene3.add(g);
 }
 function init3d() {
@@ -632,6 +633,7 @@ function init3d() {
     pawns3.push({ g, pos: new THREE.Vector3(), hop: 0, from: null, to: null, t: 1 });
   }
   camTarget3 = new THREE.Vector3(0, 1, 0);
+  setupCamDrag();
   animate3d();
 }
 function sync3d() {
@@ -689,13 +691,44 @@ function sync3d() {
         new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
       roof.position.y = 1.25; roof.rotation.y = Math.PI / 4; house.add(roof);
       const len = Math.hypot(x, z) || 1, ox = x / len, oz = z / len;
-      // houses sit beside the tile, on its outer edge
-      house.position.set(x + ox * 2.6 - oz * (h - 1) * 1.25, 0.5,
-                         z + oz * 2.6 + ox * (h - 1) * 1.25);
+      // houses in a row along the inner edge of the tile
+      house.scale.set(0.8, 0.8, 0.8);
+      house.position.set(x - ox * 1.25 - oz * (h - 1) * 1.15, 0.5,
+                         z - oz * 1.25 + ox * (h - 1) * 1.15);
       scene3.add(house);
       houseMeshes[k].push(house);
     }
   });
+}
+const camDrag = { yaw: 0, dist: 18, height: 18, panning: false };
+function setupCamDrag() {
+  const box = $("board3d");
+  let last = null, moved = 0;
+  box.style.touchAction = "none";
+  box.addEventListener("pointerdown", e => { last = { x: e.clientX, y: e.clientY }; moved = 0; });
+  box.addEventListener("pointermove", e => {
+    if (!last) return;
+    const dx = e.clientX - last.x, dy = e.clientY - last.y;
+    last = { x: e.clientX, y: e.clientY };
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (e.shiftKey || e.pointerType === "mouse" && e.buttons === 2) {
+      // pan target to look elsewhere
+      camDrag.panning = true;
+      camTarget3.x -= dx * 0.05; camTarget3.z -= dy * 0.05;
+    } else {
+      camDrag.yaw -= dx * 0.008;
+      camDrag.height = Math.max(8, Math.min(34, camDrag.height + dy * 0.06));
+      camDrag.dist = Math.max(10, Math.min(34, camDrag.dist + dy * 0.04));
+    }
+  });
+  const end = () => { last = null; setTimeout(() => camDrag.panning = false, 2500); };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  box.addEventListener("wheel", e => {
+    e.preventDefault();
+    camDrag.dist = Math.max(10, Math.min(36, camDrag.dist + e.deltaY * 0.02));
+    camDrag.height = Math.max(8, Math.min(36, camDrag.height + e.deltaY * 0.02));
+  }, { passive: false });
 }
 function animate3d() {
   requestAnimationFrame(animate3d);
@@ -711,9 +744,12 @@ function animate3d() {
   });
   if (state) {
     const cur = pawns3[state.turn].g.position;
-    camTarget3.lerp(cur, 0.04);
-    const want = new THREE.Vector3(camTarget3.x, 18, camTarget3.z + 18); // 45-degree view
-    cam3.position.lerp(want, 0.04);
+    if (!camDrag.panning) camTarget3.lerp(cur, 0.04);
+    const want = new THREE.Vector3(
+      camTarget3.x + Math.sin(camDrag.yaw) * camDrag.dist,
+      camDrag.height,
+      camTarget3.z + Math.cos(camDrag.yaw) * camDrag.dist);
+    cam3.position.lerp(want, 0.12);
     cam3.lookAt(camTarget3.x, 0.5, camTarget3.z);
   }
   const box = $("board3d");
