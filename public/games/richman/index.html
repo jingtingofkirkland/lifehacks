@@ -111,38 +111,50 @@ const transport = new MqttTransport();
 const $ = id => document.getElementById(id);
 const other = r => r === "host" ? "guest" : "host";
 
-/* ---------- board definition: 28 tiles loop ---------- */
+/* ---------- board definition: 40 tiles loop (Richman 4/8 proportions) ---------- */
 const GROUPS = { red:"#ef4444", orange:"#f97316", yellow:"#eab308", green:"#22c55e",
                  blue:"#3b82f6", purple:"#a855f7", pink:"#ec4899", teal:"#14b8a6" };
 const TILES = [
   { type:"start", name:"起点", icon:"🏁" },
   { type:"land", name:"静海", group:"red", price:600 },
   { type:"land", name:"蓟州", group:"red", price:600 },
-  { type:"fork", name:"路口", icon:"🔀" },
   { type:"land", name:"宝坻", group:"red", price:800 },
+  { type:"coupon", name:"点券", icon:"🎟️", amount:30 },
   { type:"land", name:"武清", group:"orange", price:1000 },
   { type:"land", name:"宁河", group:"orange", price:1000 },
-  { type:"jail", name:"监狱", icon:"🚔" },
   { type:"land", name:"北辰", group:"orange", price:1200 },
+  { type:"road", name:"马路", icon:"🛣️" },
+  { type:"star", name:"星星", icon:"⭐" },
+  { type:"jail", name:"监狱", icon:"🚔" },
   { type:"land", name:"东丽", group:"yellow", price:1400 },
   { type:"land", name:"西青", group:"yellow", price:1400 },
-  { type:"chance", name:"机会", icon:"❓" },
   { type:"land", name:"津南", group:"yellow", price:1600 },
+  { type:"coupon", name:"点券", icon:"🎟️", amount:40 },
   { type:"land", name:"红桥", group:"green", price:1800 },
-  { type:"hospital", name:"医院", icon:"🏥" },
   { type:"land", name:"河北", group:"green", price:1800 },
   { type:"land", name:"河东", group:"green", price:2000 },
+  { type:"fork", name:"路口", icon:"🔀" },
+  { type:"star", name:"星星", icon:"⭐" },
+  { type:"hospital", name:"医院", icon:"🏥" },
   { type:"land", name:"南开", group:"blue", price:2200 },
-  { type:"chance", name:"机会", icon:"❓" },
   { type:"land", name:"河西", group:"blue", price:2200 },
   { type:"land", name:"和平", group:"blue", price:2400 },
-  { type:"tax", name:"缴税", icon:"💸", amount:1000 },
+  { type:"coupon", name:"点券", icon:"🎟️", amount:50 },
   { type:"land", name:"滨海", group:"purple", price:2600 },
   { type:"land", name:"鼓楼", group:"purple", price:2600 },
   { type:"land", name:"古文化街", group:"purple", price:2800 },
+  { type:"road", name:"马路", icon:"🛣️" },
+  { type:"tax", name:"缴税", icon:"💸", amount:1000 },
+  { type:"shop", name:"道具屋", icon:"🏪" },
   { type:"land", name:"天津之眼", group:"pink", price:3000 },
-  { type:"chance", name:"机会", icon:"❓" },
   { type:"land", name:"五大道", group:"pink", price:3200 },
+  { type:"land", name:"意风区", group:"pink", price:3200 },
+  { type:"coupon", name:"点券", icon:"🎟️", amount:60 },
+  { type:"land", name:"海河", group:"teal", price:3400 },
+  { type:"land", name:"瓷房子", group:"teal", price:3400 },
+  { type:"land", name:"世纪钟", group:"teal", price:3600 },
+  { type:"fork", name:"路口", icon:"🔀" },
+  { type:"star", name:"星星", icon:"⭐" },
 ];
 const N = TILES.length;
 const PAWNS = ["🐶", "🐱", "🤖", "👽"];
@@ -171,7 +183,10 @@ const CARDS = {
   remote: { name:"遥控骰子", icon:"🎛️", desc:"本回合自选点数" },
   roadblock: { name:"路障卡", icon:"🚧", desc:"前方3格放路障" },
   angel:  { name:"天使卡", icon:"👼", desc:"自己的地免费盖一栋" },
+  motor:  { name:"机车卡", icon:"🏍️", desc:"掷两个骰子，选一个走" },
 };
+const SHOP_PRICES = { turtle:30, stay:30, remote:40, roadblock:40, trap:60,
+                      bomb:60, dog:80, motor:80, angel:100 };
 let isHost = false, localMode = false, mySeat = 0, state = null, guestJoined = false;
 
 function logLine(text) {
@@ -183,7 +198,7 @@ function newGame(humanSeats) {
     players: [0,1,2,3].map(i => ({
       seat: i, name: humanSeats.includes(i) ? NAMES[i] : NAMES[i],
       human: humanSeats.includes(i), money: START_MONEY, pos: 0,
-      jail: 0, bankrupt: false, cards: ["turtle"], god: null, godTurns: 0, turtle: false,
+      jail: 0, bankrupt: false, cards: ["turtle"], coupons: 50, god: null, godTurns: 0, turtle: false,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
     pending: null, winner: null, log: [],
@@ -215,6 +230,33 @@ function pay(p, amount, toPlayer) {
     logLine("💥 " + p.name + " 破产了！土地充公");
   }
 }
+function movePlayer(p, d) {
+  state.dice = d; state.phase = "moving";
+  logLine("🎲 " + p.name + " 走 " + d + " 步");
+  broadcast();
+  setTimeout(() => {
+    const old = p.pos;
+    p.pos = (p.pos + d) % N;
+    for (let s = 1; s <= d; s++) {
+      const idx = (old + s) % N;
+      if (state.roadblocks[idx]) {
+        p.pos = idx; delete state.roadblocks[idx];
+        logLine("🚧 " + p.name + " 被路障拦住！");
+        break;
+      }
+      if (state.mines[idx]) {
+        delete state.mines[idx];
+        p.pos = 20; p.jail = 5; p.hospital = true;
+        logLine("💣 " + p.name + " 踩到地雷！进医院5天");
+        broadcast();
+        setTimeout(nextTurn, 900);
+        return;
+      }
+    }
+    if (p.pos < old) { p.money += SALARY; logLine("🏁 " + p.name + " 过起点领 $" + SALARY); }
+    landOn(p);
+  }, 650);
+}
 function hostRoll(seat) {
   if (!state || state.turn !== seat || state.phase !== "roll" || state.winner !== null) return;
   const p = state.players[seat];
@@ -237,6 +279,15 @@ function hostRoll(seat) {
   if (p.god === "wealth") { p.money += 500; logLine("🧧 财神给 " + p.name + " $500"); }
   if (p.god === "poor") { pay(p, 500, null); logLine("👹 衰神拿走 " + p.name + " $500"); }
   if (p.god && --p.godTurns <= 0) { logLine(p.name + " 的神仙离开了"); p.god = null; }
+  if (p.motor && !p.remoteDice && !p.turtle) {
+    p.motor = false;
+    const d1 = 1 + Math.floor(Math.random() * 6);
+    const d2 = 1 + Math.floor(Math.random() * 6);
+    state.phase = "dice"; state.pending = { seat, tile: p.pos, dice: [d1, d2] };
+    logLine("🏍️ " + p.name + " 掷出 " + d1 + " 和 " + d2 + "，选一个走");
+    broadcast(); maybeAi();
+    return;
+  }
   let d = 1 + Math.floor(Math.random() * 6);
   if (p.turtle) { d = 1; p.turtle = false; logLine("🐢 " + p.name + " 被乌龟卡拖住，只走1步"); }
   if (p.remoteDice) { d = p.remoteDice; p.remoteDice = 0; }
@@ -255,7 +306,7 @@ function hostRoll(seat) {
       }
       if (state.mines[idx]) {
         delete state.mines[idx];
-        p.pos = 14; p.jail = 5; p.hospital = true;
+        p.pos = 20; p.jail = 5; p.hospital = true;
         logLine("💣 " + p.name + " 踩到地雷！进医院5天");
         broadcast();
         setTimeout(nextTurn, 900);
@@ -268,6 +319,27 @@ function hostRoll(seat) {
 }
 function landOn(p) {
   const tile = TILES[p.pos];
+  if (tile.type === "coupon") {
+    p.coupons = (p.coupons || 0) + tile.amount;
+    logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）");
+    broadcast(); setTimeout(nextTurn, 800); return;
+  }
+  if (tile.type === "star") {
+    const ids = Object.keys(CARDS);
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    p.cards.push(id);
+    logLine("⭐ " + p.name + " 拿到随机道具卡：" + CARDS[id].icon + CARDS[id].name);
+    broadcast(); setTimeout(nextTurn, 800); return;
+  }
+  if (tile.type === "shop") {
+    state.phase = "shop"; state.pending = { seat: p.seat, tile: p.pos };
+    logLine("🏪 " + p.name + " 到达道具屋（点券 " + (p.coupons || 0) + "）");
+    broadcast(); maybeAi(); return;
+  }
+  if (tile.type === "road") {
+    logLine("🛣️ " + p.name + " 在马路上，什么都没发生");
+    broadcast(); setTimeout(nextTurn, 700); return;
+  }
   if (tile.type === "fork") {
     state.phase = "fork"; state.pending = { seat: p.seat, tile: p.pos };
     logLine("🔀 " + p.name + " 到达路口：走捷径还是大路？");
@@ -335,12 +407,37 @@ function landOn(p) {
   broadcast();
   setTimeout(nextTurn, 800);
 }
+function hostShopBuy(seat, cardId) {
+  if (!state || state.phase !== "shop" || !state.pending || state.pending.seat !== seat) return;
+  const p = state.players[seat];
+  if (cardId) {
+    const price = SHOP_PRICES[cardId];
+    if ((p.coupons || 0) >= price) {
+      p.coupons -= price; p.cards.push(cardId);
+      logLine("🏪 " + p.name + " 用 " + price + " 点券买了 " + CARDS[cardId].icon + CARDS[cardId].name);
+    } else logLine("🎟️ " + p.name + " 点券不够买 " + CARDS[cardId].name);
+  }
+  state.pending = null; state.phase = "moving";
+  broadcast();
+  setTimeout(nextTurn, 600);
+}
+function shopBuy(cardId) {
+  if (localMode || isHost) hostShopBuy(mySeat, cardId);
+  else transport.send({ type: "shopbuy", seat: mySeat, cardId });
+}
 function hostDecide(seat, yes) {
   if (!state || !state.pending || state.pending.seat !== seat) return;
   const p = state.players[seat];
   const idx = state.pending.tile, tile = TILES[idx];
   const phase = state.phase;
+  const pendingDice = state.pending.dice || [1, 1];
   state.pending = null; state.phase = "moving";
+  if (phase === "dice") {
+    const d = state.pending ? 0 : 0;
+    const dice = pendingDice;
+    movePlayer(p, yes ? dice[0] : dice[1]);
+    return;
+  }
   if (phase === "fork") {
     if (yes) {
       p.pos = (p.pos + 6) % N;
@@ -379,12 +476,13 @@ function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
     const who = diceVal === -1 ? p : target;
     if (who) { who.turtle = true; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡"); }
   }
-  else if (id === "trap" && target) { target.pos = 7; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
+  else if (id === "trap" && target) { target.pos = 10; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
   else if (id === "stay") { p.stay = true; logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
   else if (id === "bomb") { state.mines[(p.pos + 4) % N] = true; logLine("💣 " + p.name + " 在前方埋了地雷"); }
-  else if (id === "dog" && target) { target.pos = 14; target.jail = Math.max(target.jail, 3); target.hospital = true; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
+  else if (id === "dog" && target) { target.pos = 20; target.jail = Math.max(target.jail, 3); target.hospital = true; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
   else if (id === "remote") { p.remoteDice = Math.min(6, Math.max(1, diceVal || 6)); logLine("🎛️ " + p.name + " 用遥控骰子，选 " + p.remoteDice); }
   else if (id === "roadblock") { state.roadblocks[(p.pos + 3) % N] = true; logLine("🚧 " + p.name + " 在前方放路障"); }
+  else if (id === "motor") { p.motor = true; logLine("🏍️ " + p.name + " 骑上机车，本回合掷两个骰子选一个"); }
   else if (id === "angel") {
     const mine = Object.keys(state.owners).filter(k => state.owners[k] === seat && (state.houses[k] || 0) < MAX_HOUSE);
     if (!mine.length) { logLine("👼 " + p.name + " 没有可盖的地，天使卡留着"); broadcast(); return; }
@@ -403,6 +501,16 @@ function maybeAi() {
     if (p.cards.length && Math.random() < 0.35) hostUseCard(p.seat, 0, 6);
     hostRoll(p.seat);
   }, 900);
+  else if (state.phase === "dice") {
+    setTimeout(() => hostDecide(p.seat, Math.random() < 0.5), 800);
+  }
+  else if (state.phase === "shop") {
+    setTimeout(() => {
+      const affordable = Object.keys(SHOP_PRICES).filter(id => (p.coupons || 0) >= SHOP_PRICES[id]);
+      hostShopBuy(p.seat, affordable.length && Math.random() < 0.8
+        ? affordable[Math.floor(Math.random() * affordable.length)] : null);
+    }, 900);
+  }
   else if (state.phase === "buy" || state.phase === "build" || state.phase === "fork") {
     setTimeout(() => {
       if (!state.pending) return;
@@ -458,13 +566,13 @@ function doDecide(yes) {
 /* ---------- rendering ---------- */
 function tilePos(i) {
   // 28 tiles: 8 per side incl corners -> perimeter of 8x8 grid
-  const per = 7;
+  const per = 10;
   let x, y;
   if (i < per) { x = i; y = 0; }
   else if (i < per * 2) { x = per; y = i - per; }
   else if (i < per * 3) { x = per - (i - per * 2); y = per; }
   else { x = 0; y = per - (i - per * 3); }
-  return { left: (x / 8) * 100, top: (y / 8) * 100 };
+  return { left: (x / 11) * 100, top: (y / 11) * 100 };
 }
 function buildBoard() {
   const board = $("board");
@@ -473,7 +581,7 @@ function buildBoard() {
     el.className = "tile"; el.id = "tile-" + i;
     const pos = tilePos(i);
     el.style.left = pos.left + "%"; el.style.top = pos.top + "%";
-    el.style.width = "12.5%"; el.style.height = "12.5%";
+    el.style.width = "9.09%"; el.style.height = "9.09%";
     board.appendChild(el);
   });
   PAWNS.forEach((pawn, i) => {
@@ -493,7 +601,7 @@ function render() {
     '<div class="pbox' + (state.turn === p.seat && state.winner === null ? " turn" : "") +
     (p.bankrupt ? " dead" : "") + '">' + PAWNS[p.seat] + " " +
     (p.seat === mySeat ? "我" : p.name) + (p.human ? "" : " 🤖") +
-    '<br>💰 $' + p.money + (p.jail > 0 ? " 🚔" : "") +
+    '<br>💰 $' + p.money + ' 🎟️' + (p.coupons || 0) + (p.jail > 0 ? " 🚔" : "") +
     (p.god ? " " + {land:"🙏土地公",wealth:"🧧财神",poor:"👹衰神"}[p.god] : "") +
     (p.cards.length ? "<br>🃏" + p.cards.length : "") + "</div>").join("");
   TILES.forEach((tile, i) => {
@@ -528,9 +636,31 @@ function render() {
     $("status").textContent = state.winner === mySeat ? "🏆 你赢了！" :
       "🏆 " + state.players[state.winner].name + " 赢了";
     choice.innerHTML = "";
+  } else if (state.phase === "shop" && state.pending && state.pending.seat === mySeat) {
+    const me = state.players[mySeat];
+    $("status").textContent = "🏪 道具屋：你有 " + (me.coupons || 0) + " 点券，选一张卡买";
+    choice.innerHTML = '<div style="display:flex;gap:10px;overflow-x:auto;padding:6px 2px">' +
+      Object.keys(SHOP_PRICES).map(id =>
+        '<button onclick="shopBuy(\'' + id + '\')" ' +
+        ((me.coupons || 0) < SHOP_PRICES[id] ? "disabled " : "") +
+        'style="flex:0 0 104px;height:148px;border-radius:14px;border:3px solid #fbbf24;' +
+        'background:linear-gradient(180deg,#fffbeb,#fde68a);color:#78350f;display:flex;' +
+        'flex-direction:column;align-items:center;padding:8px 6px;opacity:' +
+        ((me.coupons || 0) < SHOP_PRICES[id] ? "0.45" : "1") + '">' +
+        '<div style="font-weight:900;font-size:15px">' + CARDS[id].name + '</div>' +
+        '<div style="font-size:52px;line-height:1.25">' + CARDS[id].icon + '</div>' +
+        '<div style="font-size:13px;font-weight:900">🎟️ ' + SHOP_PRICES[id] + '</div></button>').join("") +
+      '</div><button class="big ghost" onclick="shopBuy(null)">不买了</button>';
   } else if (state.pending && state.pending.seat === mySeat) {
     const tile = TILES[state.pending.tile];
     const isBuy = state.phase === "buy", isFork = state.phase === "fork";
+    if (state.phase === "dice") {
+      const dice = state.pending.dice;
+      $("status").textContent = "🏍️ 机车：选一个骰子走";
+      choice.innerHTML =
+        '<button class="big" onclick="doDecide(true)">🎲 走 ' + dice[0] + ' 步</button>' +
+        '<button class="big ghost" onclick="doDecide(false)">🎲 走 ' + dice[1] + ' 步</button>';
+    } else
     $("status").textContent = isFork ? "🔀 路口：走捷径前进6格，还是走大路？"
       : isBuy ? "买 " + tile.name + " 吗？$" + tile.price
       : "在 " + tile.name + " 盖房吗？$" + houseCost(tile);
@@ -563,13 +693,13 @@ let scene3, cam3, renderer3, pawns3 = [], tileMeshes = [], houseMeshes = {}, vie
 const PAWN_COLORS3 = [0x3b82f6, 0xec4899, 0x22c55e, 0xf97316];
 let camTarget3 = null;
 function tileXZ(i) {
-  const per = 7, s = 5.6; // bigger map
+  const per = 10, s = 4.8; // bigger 40-tile map
   let x, y;
   if (i < per) { x = i; y = 0; }
   else if (i < per * 2) { x = per; y = i - per; }
   else if (i < per * 3) { x = per - (i - per * 2); y = per; }
   else { x = 0; y = per - (i - per * 3); }
-  return { x: (x - 3.5) * s, z: (y - 3.5) * s };
+  return { x: (x - 5) * s, z: (y - 5) * s };
 }
 function textSprite3(text, bg) {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192;
@@ -610,6 +740,15 @@ function buildNeutral3(type, x, z) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 4),
       new THREE.MeshStandardMaterial({ color: 0xb45309 }));
     roof.position.y = 3.15; roof.rotation.y = Math.PI / 4; g.add(roof);
+  } else if (type === "star") {
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.1),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207 }));
+    star.position.y = 2.2; g.add(star);
+    box(0.25, 1.6, 0.25, 0x92400e, 0, 1.1, 0);
+  } else if (type === "shop") {
+    box(2.6, 1.8, 2.2, 0xffedd5, 0, 1.4, 0);
+    box(3.0, 0.35, 2.6, 0xea580c, 0, 2.5, 0);
+    box(1.8, 0.7, 0.15, 0xfbbf24, 0, 1.9, 1.15);
   } else if (type === "fork") {
     box(0.3, 2.6, 0.3, 0x92400e, 0, 1.8, 0);
     box(1.6, 0.45, 0.12, 0xa78bfa, 0.5, 2.7, 0);
@@ -637,10 +776,10 @@ function init3d() {
   const sun = new THREE.DirectionalLight(0xffffff, 1.1);
   sun.position.set(20, 34, 14); scene3.add(sun);
   // island base
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(30, 22, 4, 28),
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(36, 27, 4, 36),
     new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 1 }));
   island.position.y = -2.2; scene3.add(island);
-  const dirt = new THREE.Mesh(new THREE.ConeGeometry(21, 12, 28),
+  const dirt = new THREE.Mesh(new THREE.ConeGeometry(26, 14, 36),
     new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 1 }));
   dirt.rotation.x = Math.PI; dirt.position.y = -9; scene3.add(dirt);
   // center park + fountain + trees
@@ -648,7 +787,7 @@ function init3d() {
     new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
   fountain.position.y = 0.3; scene3.add(fountain);
   for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2, r = 9 + (i % 3) * 3;
+    const a = i / 14 * Math.PI * 2, r = 11 + (i % 3) * 4;
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 8),
       new THREE.MeshStandardMaterial({ color: 0x78350f }));
     trunk.position.set(Math.cos(a) * r, 0.7, Math.sin(a) * r); scene3.add(trunk);
@@ -662,8 +801,15 @@ function init3d() {
     const color = tile.type === "land" ? 0xffffff // unowned land is white; owner color when bought
       : tile.type === "start" ? 0x22c55e : tile.type === "jail" ? 0x64748b
       : tile.type === "hospital" ? 0xf8fafc : tile.type === "chance" ? 0xfacc15
+      : tile.type === "coupon" ? 0xf472b6 : tile.type === "road" ? 0x94a3b8
+      : tile.type === "star" ? 0xfbbf24 : tile.type === "shop" ? 0xfb923c
       : tile.type === "fork" ? 0xa78bfa : 0xef4444;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.7, 5.1),
+    let geo;
+    if (tile.type === "road") geo = new THREE.CylinderGeometry(2.3, 2.3, 0.7, 28); // circle
+    else if (tile.type === "coupon") geo = new THREE.CylinderGeometry(2.5, 2.5, 0.7, 6); // hexagon
+    else if (tile.type === "star") geo = new THREE.CylinderGeometry(2.5, 2.5, 0.7, 5); // pentagon base
+    else geo = new THREE.BoxGeometry(4.4, 0.7, 4.4); // square land
+    const m = new THREE.Mesh(geo,
       new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
     m.position.set(x, 0.15, z); scene3.add(m);
     tileMeshes.push(m);
@@ -865,6 +1011,7 @@ transport.onMessage = msg => {
     state = msg.state; render();
   } else if (msg.type === "roll" && isHost) hostRoll(msg.seat);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
+  else if (msg.type === "shopbuy" && isHost) hostShopBuy(msg.seat, msg.cardId);
   else if (msg.type === "usecard" && isHost) hostUseCard(msg.seat, msg.cardIdx, msg.diceVal, msg.targetSeat);
 };
 const urlRoom = new URLSearchParams(location.search).get("room");
