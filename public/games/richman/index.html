@@ -118,7 +118,7 @@ const TILES = [
   { type:"start", name:"起点", icon:"🏁" },
   { type:"land", name:"静海", group:"red", price:600 },
   { type:"land", name:"蓟州", group:"red", price:600 },
-  { type:"chance", name:"机会", icon:"❓" },
+  { type:"fork", name:"路口", icon:"🔀" },
   { type:"land", name:"宝坻", group:"red", price:800 },
   { type:"land", name:"武清", group:"orange", price:1000 },
   { type:"land", name:"宁河", group:"orange", price:1000 },
@@ -218,6 +218,14 @@ function pay(p, amount, toPlayer) {
 function hostRoll(seat) {
   if (!state || state.turn !== seat || state.phase !== "roll" || state.winner !== null) return;
   const p = state.players[seat];
+  if (p.stay) {
+    p.stay = false;
+    logLine("🛑 " + p.name + " 停留在 " + TILES[p.pos].name);
+    state.phase = "moving";
+    broadcast();
+    setTimeout(() => landOn(p), 500);
+    return;
+  }
   if (p.jail > 0) {
     p.jail--;
     logLine((p.hospital ? "🏥 " : "🚔 ") + p.name + (p.hospital ? " 在医院养伤" : " 在监狱") + "，还剩 " + p.jail + " 天");
@@ -260,6 +268,11 @@ function hostRoll(seat) {
 }
 function landOn(p) {
   const tile = TILES[p.pos];
+  if (tile.type === "fork") {
+    state.phase = "fork"; state.pending = { seat: p.seat, tile: p.pos };
+    logLine("🔀 " + p.name + " 到达路口：走捷径还是大路？");
+    broadcast(); maybeAi(); return;
+  }
   if (tile.type === "land") {
     const owner = state.owners[p.pos];
     if (owner === undefined) {
@@ -328,6 +341,19 @@ function hostDecide(seat, yes) {
   const idx = state.pending.tile, tile = TILES[idx];
   const phase = state.phase;
   state.pending = null; state.phase = "moving";
+  if (phase === "fork") {
+    if (yes) {
+      p.pos = (p.pos + 6) % N;
+      logLine("🔀 " + p.name + " 走捷径，前进6格到 " + TILES[p.pos].name);
+      broadcast();
+      setTimeout(() => landOn(p), 700);
+    } else {
+      logLine("🛣️ " + p.name + " 走大路，留在原地");
+      broadcast();
+      setTimeout(nextTurn, 600);
+    }
+    return;
+  }
   if (phase === "buy" && yes && p.money >= tile.price) {
     p.money -= tile.price; state.owners[idx] = seat; state.houses[idx] = 0;
     logLine("🏠 " + p.name + " 买下 " + tile.name + "（$" + tile.price + "）");
@@ -340,20 +366,21 @@ function hostDecide(seat, yes) {
   broadcast();
   setTimeout(nextTurn, 600);
 }
-function hostUseCard(seat, cardIdx, diceVal) {
+function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
   if (!state || state.turn !== seat || state.phase !== "roll") return;
   const p = state.players[seat];
   const id = p.cards[cardIdx];
   if (!id) return;
   const opponents = alivePlayers().filter(x => x.seat !== seat)
     .sort((a, b) => b.money - a.money);
-  const target = opponents[0];
+  const target = (targetSeat !== undefined && targetSeat !== null)
+    ? state.players[targetSeat] : opponents[0];
   if (id === "turtle") {
     const who = diceVal === -1 ? p : target;
     if (who) { who.turtle = true; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡"); }
   }
   else if (id === "trap" && target) { target.pos = 7; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
-  else if (id === "stay") { p.jail = Math.max(p.jail, 1); logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
+  else if (id === "stay") { p.stay = true; logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
   else if (id === "bomb") { state.mines[(p.pos + 4) % N] = true; logLine("💣 " + p.name + " 在前方埋了地雷"); }
   else if (id === "dog" && target) { target.pos = 14; target.jail = Math.max(target.jail, 3); target.hospital = true; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
   else if (id === "remote") { p.remoteDice = Math.min(6, Math.max(1, diceVal || 6)); logLine("🎛️ " + p.name + " 用遥控骰子，选 " + p.remoteDice); }
@@ -376,7 +403,7 @@ function maybeAi() {
     if (p.cards.length && Math.random() < 0.35) hostUseCard(p.seat, 0, 6);
     hostRoll(p.seat);
   }, 900);
-  else if (state.phase === "buy" || state.phase === "build") {
+  else if (state.phase === "buy" || state.phase === "build" || state.phase === "fork") {
     setTimeout(() => {
       if (!state.pending) return;
       const tile = TILES[state.pending.tile];
@@ -393,16 +420,35 @@ function doRoll() {
   if (localMode || isHost) hostRoll(mySeat);
   else transport.send({ type: "roll", seat: mySeat });
 }
+let selectedCard = null;
 function useCard(i) {
   const id = state.players[mySeat].cards[i];
+  const needsTarget = ["turtle", "trap", "dog"].includes(id);
+  if (needsTarget) {
+    selectedCard = i;
+    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：选一个目标";
+    const targets = state.players.filter(x => !x.bankrupt);
+    $("choice").innerHTML = targets.map(x =>
+      '<button class="big ghost" onclick="pickTarget(' + x.seat + ')">' +
+      PAWNS[x.seat] + " " + (x.seat === mySeat ? "我自己" : x.name) +
+      "（$" + x.money + "）</button>").join("") +
+      '<button class="big ghost" onclick="render()">取消</button>';
+    return;
+  }
   let diceVal = 6;
-  if (id === "turtle") diceVal = confirm("乌龟卡对自己用？（取消=对最富的对手用）") ? -1 : 6;
   if (id === "remote") {
     const v = prompt("遥控骰子：选 1-6 点", "6");
     diceVal = Math.min(6, Math.max(1, parseInt(v) || 6));
   }
   if (localMode || isHost) hostUseCard(mySeat, i, diceVal);
   else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal });
+}
+function pickTarget(seat) {
+  const i = selectedCard; selectedCard = null;
+  if (i === null) return;
+  const diceVal = seat === mySeat ? -1 : 6;
+  if (localMode || isHost) hostUseCard(mySeat, i, diceVal, seat);
+  else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal, targetSeat: seat });
 }
 function doDecide(yes) {
   if (localMode || isHost) hostDecide(mySeat, yes);
@@ -484,18 +530,25 @@ function render() {
     choice.innerHTML = "";
   } else if (state.pending && state.pending.seat === mySeat) {
     const tile = TILES[state.pending.tile];
-    const isBuy = state.phase === "buy";
-    $("status").textContent = isBuy
-      ? "买 " + tile.name + " 吗？$" + tile.price
+    const isBuy = state.phase === "buy", isFork = state.phase === "fork";
+    $("status").textContent = isFork ? "🔀 路口：走捷径前进6格，还是走大路？"
+      : isBuy ? "买 " + tile.name + " 吗？$" + tile.price
       : "在 " + tile.name + " 盖房吗？$" + houseCost(tile);
     choice.innerHTML =
-      '<button class="big" onclick="doDecide(true)">' + (isBuy ? "🏠 买！" : "🔨 盖！") + "</button>" +
-      '<button class="big ghost" onclick="doDecide(false)">不要</button>';
+      '<button class="big" onclick="doDecide(true)">' +
+      (isFork ? "🔀 走捷径！" : isBuy ? "🏠 买！" : "🔨 盖！") + "</button>" +
+      '<button class="big ghost" onclick="doDecide(false)">' +
+      (isFork ? "🛣️ 走大路" : "不要") + "</button>";
   } else if (myTurn && state.phase === "roll" && state.players[mySeat].cards.length) {
     $("status").textContent = "你的回合：可用卡片或掷骰子";
-    choice.innerHTML = state.players[mySeat].cards.map((id, i) =>
-      '<button class="big ghost" style="font-size:15px;padding:10px" onclick="useCard(' + i + ')">' +
-      CARDS[id].icon + CARDS[id].name + "</button>").join("");
+    choice.innerHTML = '<div style="display:flex;gap:10px;overflow-x:auto;padding:6px 2px">' +
+      state.players[mySeat].cards.map((id, i) =>
+        '<button onclick="useCard(' + i + ')" style="flex:0 0 104px;height:148px;border-radius:14px;' +
+        'border:3px solid #fbbf24;background:linear-gradient(180deg,#fffbeb,#fde68a);color:#78350f;' +
+        'display:flex;flex-direction:column;align-items:center;padding:8px 6px;box-shadow:0 6px 14px rgba(0,0,0,.35)">' +
+        '<div style="font-weight:900;font-size:15px">' + CARDS[id].name + '</div>' +
+        '<div style="font-size:52px;line-height:1.25">' + CARDS[id].icon + '</div>' +
+        '<div style="font-size:11px;line-height:1.3">' + CARDS[id].desc + '</div></button>').join("") + '</div>';
   } else {
     choice.innerHTML = "";
     $("status").textContent = myTurn ? "你的回合，掷骰子！" :
@@ -510,7 +563,7 @@ let scene3, cam3, renderer3, pawns3 = [], tileMeshes = [], houseMeshes = {}, vie
 const PAWN_COLORS3 = [0x3b82f6, 0xec4899, 0x22c55e, 0xf97316];
 let camTarget3 = null;
 function tileXZ(i) {
-  const per = 7, s = 4.2;
+  const per = 7, s = 5.6; // bigger map
   let x, y;
   if (i < per) { x = i; y = 0; }
   else if (i < per * 2) { x = per; y = i - per; }
@@ -557,6 +610,10 @@ function buildNeutral3(type, x, z) {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 4),
       new THREE.MeshStandardMaterial({ color: 0xb45309 }));
     roof.position.y = 3.15; roof.rotation.y = Math.PI / 4; g.add(roof);
+  } else if (type === "fork") {
+    box(0.3, 2.6, 0.3, 0x92400e, 0, 1.8, 0);
+    box(1.6, 0.45, 0.12, 0xa78bfa, 0.5, 2.7, 0);
+    box(1.6, 0.45, 0.12, 0xf59e0b, -0.5, 2.1, 0);
   } else if (type === "start") {
     box(0.3, 3.2, 0.3, 0x94a3b8, 0, 2.1, 0);
     box(1.5, 0.9, 0.1, 0x22c55e, 0.8, 3.2, 0);
@@ -580,10 +637,10 @@ function init3d() {
   const sun = new THREE.DirectionalLight(0xffffff, 1.1);
   sun.position.set(20, 34, 14); scene3.add(sun);
   // island base
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(23, 17, 4, 28),
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(30, 22, 4, 28),
     new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 1 }));
   island.position.y = -2.2; scene3.add(island);
-  const dirt = new THREE.Mesh(new THREE.ConeGeometry(16, 10, 28),
+  const dirt = new THREE.Mesh(new THREE.ConeGeometry(21, 12, 28),
     new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 1 }));
   dirt.rotation.x = Math.PI; dirt.position.y = -9; scene3.add(dirt);
   // center park + fountain + trees
@@ -591,7 +648,7 @@ function init3d() {
     new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
   fountain.position.y = 0.3; scene3.add(fountain);
   for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2, r = 7 + (i % 3) * 2.2;
+    const a = i / 14 * Math.PI * 2, r = 9 + (i % 3) * 3;
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 8),
       new THREE.MeshStandardMaterial({ color: 0x78350f }));
     trunk.position.set(Math.cos(a) * r, 0.7, Math.sin(a) * r); scene3.add(trunk);
@@ -604,8 +661,9 @@ function init3d() {
     const { x, z } = tileXZ(i);
     const color = tile.type === "land" ? 0xffffff // unowned land is white; owner color when bought
       : tile.type === "start" ? 0x22c55e : tile.type === "jail" ? 0x64748b
-      : tile.type === "hospital" ? 0xf8fafc : tile.type === "chance" ? 0xfacc15 : 0xef4444;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.7, 3.9),
+      : tile.type === "hospital" ? 0xf8fafc : tile.type === "chance" ? 0xfacc15
+      : tile.type === "fork" ? 0xa78bfa : 0xef4444;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.7, 5.1),
       new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
     m.position.set(x, 0.15, z); scene3.add(m);
     tileMeshes.push(m);
@@ -700,7 +758,7 @@ function sync3d() {
     }
   });
 }
-const camDrag = { yaw: 0, dist: 18, height: 18, panning: false };
+const camDrag = { yaw: 0, dist: 15, height: 15, panning: false }; // partial viewport
 function setupCamDrag() {
   const box = $("board3d");
   let last = null, moved = 0;
@@ -711,17 +769,12 @@ function setupCamDrag() {
     const dx = e.clientX - last.x, dy = e.clientY - last.y;
     last = { x: e.clientX, y: e.clientY };
     moved += Math.abs(dx) + Math.abs(dy);
-    if (e.shiftKey || e.pointerType === "mouse" && e.buttons === 2) {
-      // pan target to look elsewhere
-      camDrag.panning = true;
-      camTarget3.x -= dx * 0.05; camTarget3.z -= dy * 0.05;
-    } else {
-      camDrag.yaw -= dx * 0.008;
-      camDrag.height = Math.max(8, Math.min(34, camDrag.height + dy * 0.06));
-      camDrag.dist = Math.max(10, Math.min(34, camDrag.dist + dy * 0.04));
-    }
+    // drag = pan the map; camera angle stays fixed
+    camDrag.panning = true;
+    camTarget3.x -= dx * 0.045;
+    camTarget3.z -= dy * 0.045;
   });
-  const end = () => { last = null; setTimeout(() => camDrag.panning = false, 2500); };
+  const end = () => { last = null; setTimeout(() => camDrag.panning = false, 4000); };
   box.addEventListener("pointerup", end);
   box.addEventListener("pointercancel", end);
   box.addEventListener("wheel", e => {
@@ -743,8 +796,9 @@ function animate3d() {
     if (pawn.t >= 1) { pawn.path.shift(); pawn.from = null; pawn.t = 0; }
   });
   if (state) {
-    const cur = pawns3[state.turn].g.position;
-    if (!camDrag.panning) camTarget3.lerp(cur, 0.04);
+    const walking = pawns3.find(pw => pw.path && pw.path.length);
+    const cur = (walking || pawns3[state.turn]).g.position;
+    if (!camDrag.panning) camTarget3.lerp(cur, walking ? 0.09 : 0.04);
     const want = new THREE.Vector3(
       camTarget3.x + Math.sin(camDrag.yaw) * camDrag.dist,
       camDrag.height,
@@ -811,7 +865,7 @@ transport.onMessage = msg => {
     state = msg.state; render();
   } else if (msg.type === "roll" && isHost) hostRoll(msg.seat);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
-  else if (msg.type === "usecard" && isHost) hostUseCard(msg.seat, msg.cardIdx, msg.diceVal);
+  else if (msg.type === "usecard" && isHost) hostUseCard(msg.seat, msg.cardIdx, msg.diceVal, msg.targetSeat);
 };
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) joinRoom(urlRoom);
