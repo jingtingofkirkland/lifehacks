@@ -505,13 +505,13 @@ function tileXZ(i) {
   return { x: (x - 3.5) * s, z: (y - 3.5) * s };
 }
 function textSprite3(text, bg) {
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 96;
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192;
   const g = cv.getContext("2d");
   g.fillStyle = bg || "rgba(0,0,0,0.55)";
-  g.beginPath(); g.roundRect(8, 14, 240, 68, 20); g.fill();
-  g.fillStyle = "#fff"; g.font = "bold 40px sans-serif";
+  g.beginPath(); g.roundRect(16, 28, 480, 136, 40); g.fill();
+  g.fillStyle = "#fff"; g.font = "bold 80px sans-serif";
   g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 128, 50);
+  g.fillText(text, 256, 100);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({
     map: new THREE.CanvasTexture(cv), transparent: true }));
   sp.scale.set(3.4, 1.28, 1);
@@ -525,6 +525,7 @@ function init3d() {
   cam3 = new THREE.PerspectiveCamera(55, box.clientWidth / 340, 0.1, 300);
   cam3.position.set(0, 26, 30);
   renderer3 = new THREE.WebGLRenderer({ antialias: true });
+  renderer3.setPixelRatio(Math.min(devicePixelRatio || 1, 3));
   renderer3.setSize(box.clientWidth, 340);
   box.appendChild(renderer3.domElement);
   scene3.add(new THREE.HemisphereLight(0xcfeaff, 0xffe0b3, 0.95));
@@ -588,14 +589,26 @@ function init3d() {
 function sync3d() {
   if (!scene3 || !state) return;
   state.players.forEach((p, i) => {
-    const { x, z } = tileXZ(p.pos);
     const off = (i % 2) * 1.3 - 0.65, off2 = Math.floor(i / 2) * 1.3 - 0.65;
-    const dest = new THREE.Vector3(x + off, 0.5, z + off2);
     const pawn = pawns3[i];
-    if (pawn.to && pawn.to.distanceTo(dest) > 0.1) {
-      pawn.from = pawn.g.position.clone(); pawn.to = dest; pawn.t = 0;
-    } else if (!pawn.to) {
-      pawn.to = dest; pawn.g.position.copy(dest);
+    pawn.path = pawn.path || [];
+    if (pawn.lastPos === undefined) {
+      const { x, z } = tileXZ(p.pos);
+      pawn.g.position.set(x + off, 0.5, z + off2);
+      pawn.lastPos = p.pos;
+    } else if (pawn.lastPos !== p.pos) {
+      const steps = (p.pos - pawn.lastPos + TILES.length) % TILES.length;
+      if (steps >= 1 && steps <= 12) {
+        // walk one tile at a time
+        for (let s = 1; s <= steps; s++) {
+          const { x, z } = tileXZ((pawn.lastPos + s) % TILES.length);
+          pawn.path.push(new THREE.Vector3(x + off, 0.5, z + off2));
+        }
+      } else {
+        const { x, z } = tileXZ(p.pos);
+        pawn.path = [new THREE.Vector3(x + off, 0.5, z + off2)];
+      }
+      pawn.lastPos = p.pos;
     }
     pawn.g.visible = !p.bankrupt;
   });
@@ -631,11 +644,12 @@ function animate3d() {
   if (!view3d) return;
   const dt = 0.016;
   pawns3.forEach(pawn => {
-    if (pawn.t < 1 && pawn.from && pawn.to) {
-      pawn.t = Math.min(1, pawn.t + dt * 1.6);
-      pawn.g.position.lerpVectors(pawn.from, pawn.to, pawn.t);
-      pawn.g.position.y = 0.5 + Math.sin(pawn.t * Math.PI) * 1.6;
-    }
+    if (!pawn.path || !pawn.path.length) return;
+    if (!pawn.from) { pawn.from = pawn.g.position.clone(); pawn.t = 0; }
+    pawn.t = Math.min(1, pawn.t + dt * 2.6); // ~0.38s per tile
+    pawn.g.position.lerpVectors(pawn.from, pawn.path[0], pawn.t);
+    pawn.g.position.y = 0.5 + Math.sin(pawn.t * Math.PI) * 0.55; // small step hop
+    if (pawn.t >= 1) { pawn.path.shift(); pawn.from = null; pawn.t = 0; }
   });
   if (state) {
     const cur = pawns3[state.turn].g.position;
