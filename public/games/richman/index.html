@@ -150,6 +150,17 @@ const NAMES = ["你", "朋友", "AI小蓝", "AI小粉"];
 const START_MONEY = 10000, SALARY = 1500, MAX_HOUSE = 3;
 const houseCost = tile => Math.round(tile.price * 0.5);
 const rentOf = (tile, houses) => Math.round(tile.price * [0.15, 0.6, 1.5, 3][houses]);
+// synergy: owning more of the same group + more houses in the group raises rent
+function synergyMult(pos) {
+  const tile = TILES[pos], owner = state.owners[pos];
+  let owned = 0, houses = 0;
+  TILES.forEach((tt, i) => {
+    if (tt.type === "land" && tt.group === tile.group && state.owners[i] === owner) {
+      owned++; houses += state.houses[i] || 0;
+    }
+  });
+  return 1 + 0.5 * (owned - 1) + 0.1 * houses;
+}
 
 const CARDS = {
   turtle: { name:"乌龟卡", icon:"🐢", desc:"对手下回合只走1步" },
@@ -269,9 +280,11 @@ function landOn(p) {
     } else {
       if (p.god === "land") { logLine("🙏 土地公保佑，" + p.name + " 免过路费"); }
       else {
-      const rent = rentOf(tile, state.houses[p.pos] || 0);
+      const mult = synergyMult(p.pos);
+      const rent = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult);
       const ownerP = state.players[owner];
-      logLine("💸 " + p.name + " 付过路费 $" + rent + " 给 " + ownerP.name);
+      logLine("💸 " + p.name + " 付过路费 $" + rent + " 给 " + ownerP.name +
+        (mult > 1 ? "（联动系数 ×" + mult.toFixed(1) + "）" : ""));
       pay(p, rent, ownerP);
       }
     }
@@ -518,6 +531,39 @@ function textSprite3(text, bg) {
   sp.scale.set(3.4, 1.28, 1);
   return sp;
 }
+function buildNeutral3(type, x, z) {
+  const g = new THREE.Group();
+  const box = (w, h, d, color, px, py, pz) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    m.position.set(px, py, pz); g.add(m); return m;
+  };
+  if (type === "hospital") {
+    box(2.6, 2.2, 2.2, 0xffffff, 0, 1.6, 0);
+    box(0.5, 1.4, 0.2, 0xef4444, 0, 1.9, 1.15);
+    box(1.4, 0.5, 0.2, 0xef4444, 0, 1.9, 1.15);
+    box(2.9, 0.3, 2.5, 0x38bdf8, 0, 2.85, 0);
+  } else if (type === "jail") {
+    box(2.6, 2.0, 2.2, 0x64748b, 0, 1.5, 0);
+    for (let i = -2; i <= 2; i++) box(0.14, 1.6, 0.14, 0x1e293b, i * 0.45, 1.4, 1.15);
+    box(2.9, 0.3, 2.5, 0x334155, 0, 2.65, 0);
+  } else if (type === "chance") {
+    box(0.35, 2.4, 0.35, 0xf59e0b, -1.1, 1.7, 0);
+    box(0.35, 2.4, 0.35, 0xf59e0b, 1.1, 1.7, 0);
+    box(2.7, 0.45, 0.45, 0xf59e0b, 0, 3.0, 0);
+  } else if (type === "tax") {
+    box(2.8, 0.35, 2.4, 0xe7e5e4, 0, 0.65, 0);
+    [-1, -0.33, 0.33, 1].forEach(px => box(0.32, 1.9, 0.32, 0xfafaf9, px, 1.75, 0.7));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 4),
+      new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+    roof.position.y = 3.15; roof.rotation.y = Math.PI / 4; g.add(roof);
+  } else if (type === "start") {
+    box(0.3, 3.2, 0.3, 0x94a3b8, 0, 2.1, 0);
+    box(1.5, 0.9, 0.1, 0x22c55e, 0.8, 3.2, 0);
+  }
+  g.position.set(x, 0, z);
+  scene3.add(g);
+}
 function init3d() {
   const box = $("board3d");
   scene3 = new THREE.Scene();
@@ -565,6 +611,7 @@ function init3d() {
     const label = textSprite3(tile.icon ? tile.icon + tile.name : tile.name,
       tile.type === "land" ? "rgba(120,53,15,0.75)" : "rgba(30,41,59,0.75)");
     label.position.set(x, 1.7, z); scene3.add(label);
+    if (tile.type !== "land") buildNeutral3(tile.type, x, z);
   });
   // pawns: blocky characters
   const pawnColors = PAWN_COLORS3;
