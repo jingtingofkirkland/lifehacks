@@ -171,6 +171,72 @@ function qContest() {
     () => { const n = rnd(20, 90);
       return { text: "What is the smallest multiple of 7 greater than " + n + "?",
                ans: (Math.floor(n / 7) + 1) * 7, hint: n + " ÷ 7, check the remainder" }; },
+    () => { // T-shape area
+      const a = rnd(8, 16), b = rnd(3, 6), c = rnd(3, 6), d = rnd(4, 9);
+      const s = 150 / Math.max(a, b + d), W = a * s, bh = b * s, cw = c * s, dh = d * s;
+      const ox = 45, oy = 12, cx = ox + (W - cw) / 2;
+      const svg = svgWrap(
+        '<path d="M' + ox + ' ' + oy + ' H' + (ox + W) + ' V' + (oy + bh) + ' H' + (cx + cw) +
+        ' V' + (oy + bh + dh) + ' H' + cx + ' V' + (oy + bh) + ' H' + ox + ' Z" fill="#fda4af" stroke="#be123c" stroke-width="3"/>' +
+        dim(ox + W / 2, oy - 2, a) + dim(ox - 16, oy + bh / 2, b) +
+        dim(cx + cw / 2, oy + bh + dh + 22, c) + dim(cx + cw + 16, oy + bh + dh / 2, d),
+        W + 90, bh + dh + 50);
+      return { svg, text: "Find the area of this T-shape.",
+               ans: a * b + c * d, hint: "Top bar plus stem" };
+    },
+    () => { // staircase area
+      const a = rnd(3, 6), n = rnd(3, 5);
+      const s = 140 / (a * n), W = a * n * s, H = a * n * s, ox = 45, oy = 12;
+      let path = 'M' + ox + ' ' + (oy + H);
+      for (let i = 0; i < n; i++) {
+        path += ' V' + (oy + H - (i + 1) * a * s) + ' H' + (ox + (i + 1) * a * s);
+      }
+      path += ' V' + (oy + H) + ' Z';
+      const svg = svgWrap(
+        '<path d="' + path + '" fill="#fde68a" stroke="#b45309" stroke-width="3"/>' +
+        dim(ox + W / 2, oy + H + 22, a * n) + dim(ox + a * s / 2, oy + H - a * s / 2 + 5, a),
+        W + 90, H + 50);
+      return { svg, text: "Each step is a square. Find the shaded area.",
+               ans: a * a * n * (n + 1) / 2, hint: "Count squares: 1+2+...+" + n };
+    },
+    () => { // triangle area
+      const a = rnd(6, 20), b = rnd(4, 16);
+      const s = 150 / Math.max(a, b), W = a * s, H = b * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<path d="M' + ox + ' ' + (oy + H) + ' H' + (ox + W) + ' L' + (ox + W * 0.35) + ' ' + oy +
+        ' Z" fill="#a5b4fc" stroke="#4338ca" stroke-width="3"/>' +
+        '<path d="M' + (ox + W * 0.35) + ' ' + oy + ' V' + (oy + H) + '" stroke="#4338ca" stroke-dasharray="5,4"/>' +
+        dim(ox + W / 2, oy + H + 22, a) + dim(ox + W * 0.35 + 16, oy + H / 2, b),
+        W + 90, H + 50);
+      return { svg, text: "Find the area of the triangle.",
+               ans: a * b / 2, hint: "Base × height ÷ 2" };
+    },
+    () => { // trapezoid area
+      const a = rnd(5, 10), b = rnd(11, 20), h = rnd(4, 12);
+      const s = 150 / b, W = b * s, tw = a * s, H = h * s, ox = 45, oy = 12;
+      const inset = (W - tw) / 2;
+      const svg = svgWrap(
+        '<path d="M' + (ox + inset) + ' ' + oy + ' H' + (ox + inset + tw) + ' L' + (ox + W) +
+        ' ' + (oy + H) + ' H' + ox + ' Z" fill="#6ee7b7" stroke="#047857" stroke-width="3"/>' +
+        dim(ox + W / 2, oy - 2, a) + dim(ox + W / 2, oy + H + 22, b) +
+        dim(ox + W + 16, oy + H / 2, h),
+        W + 90, H + 55);
+      return { svg, text: "Find the area of the trapezoid.",
+               ans: (a + b) * h / 2, hint: "(Top + bottom) × height ÷ 2" };
+    },
+    () => { // rectangle minus triangle corner
+      const a = rnd(8, 16), b = rnd(6, 12), c = rnd(3, 7), d = rnd(3, 7);
+      const s = 150 / Math.max(a, b), W = a * s, H = b * s, ox = 45, oy = 12;
+      const svg = svgWrap(
+        '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#7dd3fc" stroke="#0369a1" stroke-width="3"/>' +
+        '<path d="M' + (ox + W - c * s) + ' ' + oy + ' H' + (ox + W) + ' V' + (oy + d * s) +
+        ' Z" fill="#fff" stroke="#0369a1" stroke-width="3"/>' +
+        dim(ox + W / 2, oy + H + 22, a) + dim(ox - 16, oy + H / 2, b) +
+        dim(ox + W - c * s / 2, oy - 2, c) + dim(ox + W + 16, oy + d * s / 2, d),
+        W + 90, H + 55);
+      return { svg, text: "Find the shaded area.",
+               ans: a * b - c * d / 2, hint: "Rectangle minus the white triangle" };
+    },
   ];
   const q = kinds[rnd(0, kinds.length - 1)]();
   return { type: "Contest Problem (MOEMS style)", text: q.text, hint: q.hint,
@@ -187,7 +253,7 @@ function dim(x, y, text) {
 function qGeometry() {
   const kinds = [
     () => { // L-shape composite area
-      const a = rnd(4, 10), b = rnd(3, 8), c = rnd(2, a - 1), d = rnd(2, b - 1);
+      const a = rnd(5, 16), b = rnd(4, 12), c = rnd(2, a - 1), d = rnd(2, b - 1);
       const s = 150 / Math.max(a, b), W = a * s, H = b * s, cw = c * s, ch = d * s, ox = 45, oy = 12;
       const svg = svgWrap(
         '<path d="M' + ox + ' ' + oy + ' H' + (ox + W - cw) + ' V' + (oy + ch) + ' H' + (ox + W) +
@@ -199,7 +265,7 @@ function qGeometry() {
                ans: a * b - c * d, hint: "Big area minus small area: " + a + "×" + b + " − " + c + "×" + d };
     },
     () => { // shaded: square minus inner square
-      const a = rnd(6, 14), b = rnd(2, a - 2);
+      const a = rnd(7, 20), b = rnd(2, a - 3);
       const s = 150 / a, W = a * s, iw = b * s, ox = 45, oy = 12;
       const svg = svgWrap(
         '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + W + '" fill="#7dd3fc" stroke="#0369a1" stroke-width="3"/>' +
@@ -210,7 +276,7 @@ function qGeometry() {
                ans: a * a - b * b, hint: a + "×" + a + " − " + b + "×" + b };
     },
     () => { // two overlapping rectangles shaded overlap
-      const a = rnd(5, 10), b = rnd(3, 7), c = rnd(2, 4), d = rnd(2, 4);
+      const a = rnd(6, 14), b = rnd(4, 10), c = rnd(2, 6), d = rnd(2, 6);
       const s = 130 / (a + 2), w1 = a * s, w2 = (a + 2) * s, h = b * s, ow = c * s, oh = d * s;
       const ox = 45, oy = 26, x2 = ox + w1 - ow, y2 = oy + h - oh;
       const svg = svgWrap(
@@ -224,7 +290,7 @@ function qGeometry() {
                ans: a * b + (a + 2) * b - c * d, hint: "Add both areas, subtract the overlap (counted twice)" };
     },
     () => { // perimeter of L shape = big rectangle perimeter
-      const a = rnd(5, 12), b = rnd(4, 10);
+      const a = rnd(6, 18), b = rnd(5, 14);
       const s = 150 / Math.max(a, b), W = a * s, H = b * s, cw = W * 0.4, ch = H * 0.45, ox = 45, oy = 12;
       const svg = svgWrap(
         '<path d="M' + ox + ' ' + oy + ' H' + (ox + W - cw) + ' V' + (oy + ch) + ' H' + (ox + W) +
@@ -235,19 +301,19 @@ function qGeometry() {
                ans: 2 * (a + b), hint: "Slide the cut edges out — perimeter stays the same" };
     },
     () => { // frame / border area
-      const a = rnd(8, 16), b = rnd(6, 12), w = 1;
-      const s = 150 / (a + 2), W = (a + 2) * s, H = (b + 2) * s, iw = a * s, ih = b * s, ox = 45, oy = 12;
+      const a = rnd(8, 20), b = rnd(6, 16), w = rnd(1, 2);
+      const s = 150 / (a + 2 * w), W = (a + 2 * w) * s, H = (b + 2 * w) * s, iw = a * s, ih = b * s, ox = 45, oy = 12;
       const svg = svgWrap(
         '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#fbbf24" stroke="#92400e" stroke-width="3"/>' +
-        '<rect x="' + (ox + s) + '" y="' + (oy + s) + '" width="' + iw + '" height="' + ih + '" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>' +
+        '<rect x="' + (ox + w * s) + '" y="' + (oy + w * s) + '" width="' + iw + '" height="' + ih + '" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>' +
         dim(ox + W / 2, oy + H / 2 + 5, a + "×" + b) +
         dim(ox + W + 18, oy + s / 2 + 5, w),
         W + 95, H + 30);
       return { svg, text: "The frame is " + w + " wide. Find the frame area (yellow).",
-               ans: (a + 2) * (b + 2) - a * b, hint: "Outer rectangle area minus picture area" };
+               ans: (a + 2 * w) * (b + 2 * w) - a * b, hint: "Outer rectangle area minus picture area" };
     },
     () => { // path cross shaded
-      const a = rnd(8, 14), b = rnd(6, 10), w = rnd(1, 2);
+      const a = rnd(9, 20), b = rnd(7, 16), w = rnd(1, 3);
       const s = 150 / Math.max(a, b), W = a * s, H = b * s, pw = w * s, ox = 45, oy = 12;
       const svg = svgWrap(
         '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#4ade80" stroke="#15803d" stroke-width="3"/>' +
@@ -265,9 +331,19 @@ function qGeometry() {
            opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
 }
 
+const recentKeys = [];
 function nextQuestion() {
-  const r = Math.random();
-  current = r < 0.3 ? qFracToDec() : r < 0.55 ? qFracAddSub() : r < 0.8 ? qGeometry() : qContest();
+  for (let tries = 0; tries < 12; tries++) {
+    const r = Math.random();
+    current = r < 0.3 ? qFracToDec() : r < 0.55 ? qFracAddSub() : r < 0.8 ? qGeometry() : qContest();
+    const key = current.type + "|" + current.text + "|" + (current.svg || "").length + "|" +
+      JSON.stringify(current.opts);
+    if (!recentKeys.includes(key)) {
+      recentKeys.push(key);
+      if (recentKeys.length > 14) recentKeys.shift();
+      break;
+    }
+  }
   locked = false; attempts = 0;
   $("qtype").textContent = current.type;
   $("qtext").textContent = current.text;
