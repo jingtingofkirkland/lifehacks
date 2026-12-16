@@ -60,6 +60,10 @@
   @keyframes dmgUp { from { transform:translate(-50%,0) scale(.7); opacity:1; }
                      to { transform:translate(-50%,-56px) scale(1.25); opacity:0; } }
   .shake { animation:shake .4s; }
+  .proj { position:fixed; z-index:65; font-size:44px; pointer-events:none;
+          transform:translate(-50%,-50%); filter:drop-shadow(0 0 12px rgba(249,115,22,.9)); }
+  .burst { position:fixed; z-index:66; font-size:64px; pointer-events:none;
+           transform:translate(-50%,-50%); }
   #play-show { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%) scale(.6);
     z-index:60; width:150px; padding:16px 10px; border-radius:18px; text-align:center;
     background:linear-gradient(170deg,#fffbeb,#fde68a); color:#78350f;
@@ -230,6 +234,7 @@ const CARDS = {
   engineer: { name:"工程师", icon:"🔧", desc:"战吼：摸1张牌", count:2, cost:2, kind:"minion", atk:1, hp:2, battlecry:"draw" },
   sheep:    { name:"绵羊", icon:"🐑", desc:"随从 1/1", count:0, cost:1, kind:"minion", atk:1, hp:1 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
+  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:2, cost:1, kind:"weapon", atk:2, dur:1 },
   axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
   fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:2, cost:3, kind:"spell", target:"any", dmg:3 },
@@ -307,7 +312,7 @@ function hostStartGame() {
             heroAttacked: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
-            turn: "host", winner: null, log: [], lastHit: null, lastPlay: null };
+            turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null };
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
   logLine("host", "游戏开始，各发 4 张，房主先手");
@@ -361,6 +366,12 @@ function hostPlayCard(role, handIndex, target) {
   }
   hand.splice(handIndex, 1);
   state.lastPlay = { seq: Date.now() + Math.random(), role, cardId };
+  if (def.kind === "spell" || def.kind === "aoe") {
+    const tgt = target || (def.kind === "aoe" ? { side: "board", role: other(role) }
+      : { side: "hero", role: def.target === "friendly" ? role : other(role) });
+    state.lastFx = { seq: Date.now() + Math.random(), role, cardId,
+                     toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index };
+  }
   state.discards[role].push(cardId);
   state.energy[role] -= (def.cost || 0);
   const opp = other(role);
@@ -500,6 +511,53 @@ function broadcast() {
 
 let lastHitSeq = null;
 let lastPlaySeq = null;
+let lastFxSeq = null;
+const FX_STYLE = {
+  fireball: { proj: "🔥", burst: "💥" },
+  frostbolt: { proj: "❄️", burst: "🧊" },
+  polymorph: { proj: "✨", burst: "🐑" },
+  arcane: { proj: "💜", burst: "💥" },
+  flame: { proj: "🌋", burst: "🔥" },
+};
+function playSpellFx(me) {
+  const fx = state && state.lastFx;
+  if (!fx || fx.seq === lastFxSeq) return;
+  lastFxSeq = fx.seq;
+  const style = FX_STYLE[fx.cardId];
+  if (!style) return;
+  const fromEl = elFor(fx.role, "hero", null, me);
+  let toEl = fx.toSide === "board"
+    ? $(fx.toRole === me ? "board-me" : "board-opp")
+    : elFor(fx.toRole, fx.toSide, fx.toIndex, me);
+  if (!fromEl || !toEl) return;
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+  const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
+  const x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+  const proj = document.createElement("div");
+  proj.className = "proj"; proj.textContent = style.proj;
+  proj.style.left = x1 + "px"; proj.style.top = y1 + "px";
+  document.body.appendChild(proj);
+  const arc = Math.min(120, Math.abs(y2 - y1) * 0.35);
+  const anim = proj.animate([
+    { transform: "translate(-50%,-50%) scale(.7) rotate(0deg)", left: x1 + "px", top: y1 + "px" },
+    { transform: "translate(-50%,-50%) scale(1.25) rotate(160deg)",
+      left: ((x1 + x2) / 2) + "px", top: (Math.min(y1, y2) - arc) + "px", offset: 0.55 },
+    { transform: "translate(-50%,-50%) scale(1.5) rotate(320deg)", left: x2 + "px", top: y2 + "px" },
+  ], { duration: 550, easing: "ease-in" });
+  anim.onfinish = () => {
+    proj.remove();
+    const burst = document.createElement("div");
+    burst.className = "burst"; burst.textContent = style.burst;
+    burst.style.left = x2 + "px"; burst.style.top = y2 + "px";
+    document.body.appendChild(burst);
+    burst.animate([
+      { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+      { transform: "translate(-50%,-50%) scale(1.9)", opacity: 0 },
+    ], { duration: 480, easing: "ease-out" }).onfinish = () => burst.remove();
+    if (toEl.classList) { toEl.classList.add("shake");
+      setTimeout(() => toEl.classList.remove("shake"), 450); }
+  };
+}
 function playShowFx(me) {
   const lp = state && state.lastPlay;
   if (!lp || lp.seq === lastPlaySeq) return;
@@ -715,6 +773,7 @@ function render() {
   prevHandCount = state.hands[me].length;
   playHitFx(me);
   playShowFx(me);
+  playSpellFx(me);
   if (state.lastPlay && state.lastPlay.role !== me)
     $("opp-last").innerHTML = iconHtml(state.lastPlay.cardId) +
       '<div style="font-size:10px">' + CARDS[state.lastPlay.cardId].name + "</div>";
