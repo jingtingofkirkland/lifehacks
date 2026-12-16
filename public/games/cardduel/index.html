@@ -46,7 +46,7 @@
   .deck { background:repeating-linear-gradient(45deg,#7c2d12,#7c2d12 8px,#9a3412 8px,#9a3412 16px);
           border:2px solid #fdba74; font-weight:700; }
   #screen-game { position:relative; }
-  .deck-side { position:fixed; right:6px; top:50%; transform:translateY(-50%); z-index:5; text-align:center;
+  .deck-side { position:fixed; right:6px; top:34%; transform:translateY(-50%); z-index:5; text-align:center;
     background:linear-gradient(170deg,#1e3a8a,#172554); color:#dbeafe; border:2px solid #93c5fd;
     border-radius:12px; padding:8px 6px; font-size:12px; font-weight:800;
     box-shadow:0 4px 10px rgba(0,0,0,.4); }
@@ -99,6 +99,10 @@
   .pcard.playable { outline:3px solid #4ade80; }
   .pcard.unaffordable { filter:grayscale(.9); opacity:.55; }
   .pcard:active { transform:translateY(-8px); }
+  #btn-end { position:fixed; right:6px; top:58%; transform:translateY(-50%);
+             z-index:6; width:52px; padding:16px 4px; margin:0;
+             writing-mode:vertical-rl; letter-spacing:4px; font-size:17px;
+             border-radius:14px; box-shadow:0 6px 16px rgba(0,0,0,.4); }
   .log { background:rgba(0,0,0,.3); border-radius:14px; padding:10px 14px;
          font-size:13px; color:#d1fae5; height:96px; overflow-y:auto; }
   .hidden { display:none; }
