@@ -296,7 +296,7 @@ function hostStartGame() {
             hp: { host: 20, guest: 20 },
             shield: { host: 0, guest: 0 },
             weapons: { host: null, guest: null },
-            board: { host: [], guest: [] },
+            board: { host: [null, null, null], guest: [null, null, null] },
             heroAttacked: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
@@ -309,7 +309,7 @@ function hostStartGame() {
 }
 function beginTurn(role) {
   state.heroAttacked[role] = false;
-  state.board[role].forEach(m => m.canAttack = true);
+  state.board[role].forEach(m => { if (m) m.canAttack = true; });
   state.energyMax[role] = Math.min(6, state.energyMax[role] + 1);
   state.energy[role] = state.energyMax[role];
   drawCards(role, 1);
@@ -330,7 +330,7 @@ function damageMinion(role, idx, dmg) {
   m.hp -= dmg;
   if (m.hp <= 0) {
     logLine(role, CARDS[m.cardId].name + " 阵亡");
-    state.board[role].splice(idx, 1);
+    state.board[role][idx] = null; // fixed slot stays empty
   }
 }
 // target: {side:'hero'|'minion', role, index?}
@@ -348,7 +348,7 @@ function hostPlayCard(role, handIndex, target) {
     logLine(role, "能量不够，出不了 " + def.name);
     broadcast(); return;
   }
-  if (def.kind === "minion" && state.board[role].length >= 3) {
+  if (def.kind === "minion" && state.board[role].every(m => m)) {
     logLine(role, "随从位已满，不能召唤");
     broadcast(); return;
   }
@@ -358,7 +358,8 @@ function hostPlayCard(role, handIndex, target) {
   state.energy[role] -= (def.cost || 0);
   const opp = other(role);
   if (def.kind === "minion") {
-    state.board[role].push({ cardId, atk: def.atk, hp: def.hp, canAttack: false, taunt: !!def.taunt, ranged: !!def.ranged });
+    state.board[role][state.board[role].findIndex(m => !m)] =
+      { cardId, atk: def.atk, hp: def.hp, canAttack: false, taunt: !!def.taunt, ranged: !!def.ranged };
     logLine(role, "召唤 " + def.icon + def.name + " " + def.atk + "/" + def.hp);
   } else if (def.kind === "weapon") {
     state.weapons[role] = { cardId, atk: def.atk, dur: def.dur };
@@ -379,7 +380,7 @@ function hostPlayCard(role, handIndex, target) {
       logLine(role, def.icon + def.name + " 获得 " + def.shield + " 点护盾");
     }
   } else if (def.kind === "aoe") {
-    const hits = state.board[opp].length;
+    const hits = state.board[opp].filter(m => m).length;
     for (let i = state.board[opp].length - 1; i >= 0; i--) {
       damageMinion(opp, i, def.dmg);
     }
@@ -411,7 +412,7 @@ function hostAttack(role, attacker, target) {
   const opp = other(role);
   if (!target || target.role !== opp) return;
   // Taunt: attacks must go into a taunt minion first (spells bypass)
-  const tauntIdx = state.board[opp].findIndex(m => m.taunt);
+  const tauntIdx = state.board[opp].findIndex(m => m && m.taunt);
   if (tauntIdx >= 0 && !(target.side === "minion" && target.index === tauntIdx)) {
     logLine(role, "🛡️ 有嘲讽随从，必须先打它");
     broadcast(); return;
@@ -525,10 +526,10 @@ function validTargetsFor(def, me) {
   if (def.target === "any" || def.target === "opp_hero") {
     list.push({ side: "hero", role: opp });
     if (def.target === "any")
-      state.board[opp].forEach((m, i) => list.push({ side: "minion", role: opp, index: i }));
+      state.board[opp].forEach((m, i) => { if (m) list.push({ side: "minion", role: opp, index: i }); });
   } else if (def.target === "friendly") {
     list.push({ side: "hero", role: me });
-    state.board[me].forEach((m, i) => list.push({ side: "minion", role: me, index: i }));
+    state.board[me].forEach((m, i) => { if (m) list.push({ side: "minion", role: me, index: i }); });
   }
   return list;
 }
@@ -542,7 +543,7 @@ function isTargetable(target) {
   }
   // hero/minion attack: opponent side, taunt first
   if (target.role !== other(me)) return false;
-  const tauntIdx = state.board[other(me)].findIndex(m => m.taunt);
+  const tauntIdx = state.board[other(me)].findIndex(m => m && m.taunt);
   if (tauntIdx >= 0)
     return target.side === "minion" && target.index === tauntIdx;
   return true;
@@ -772,12 +773,12 @@ function maybeAiTurn() {
     const acts = [];
     state.hands.guest.forEach((cardId, i) => {
       const def = CARDS[cardId];
-      if (def.kind === "minion" && state.board.guest.length >= 3) return;
+      if (def.kind === "minion" && state.board.guest.every(m => m)) return;
       if ((def.cost || 0) > state.energy.guest) return;
       let target = null;
       if (def.target === "any") {
         const opts = [{ side: "hero", role: "host" }];
-        state.board.host.forEach((m, j) => opts.push({ side: "minion", role: "host", index: j }));
+        state.board.host.forEach((m, j) => { if (m) opts.push({ side: "minion", role: "host", index: j }); });
         target = opts[Math.floor(Math.random() * opts.length)];
       } else if (def.target === "friendly") {
         target = { side: "hero", role: "guest" };
@@ -788,14 +789,14 @@ function maybeAiTurn() {
     });
     if (!state.heroAttacked.guest) {
       const opts = [{ side: "hero", role: "host" }];
-      state.board.host.forEach((m, j) => opts.push({ side: "minion", role: "host", index: j }));
+      state.board.host.forEach((m, j) => { if (m) opts.push({ side: "minion", role: "host", index: j }); });
       const target = opts[Math.floor(Math.random() * opts.length)];
       acts.push(() => hostAttack("guest", { side: "hero" }, target));
     }
     state.board.guest.forEach((m, i) => {
-      if (!m.canAttack) return;
+      if (!m || !m.canAttack) return;
       const opts = [{ side: "hero", role: "host" }];
-      state.board.host.forEach((tm, j) => opts.push({ side: "minion", role: "host", index: j }));
+      state.board.host.forEach((tm, j) => { if (tm) opts.push({ side: "minion", role: "host", index: j }); });
       const target = opts[Math.floor(Math.random() * opts.length)];
       acts.push(() => hostAttack("guest", { side: "minion", index: i }, target));
     });
