@@ -26,7 +26,7 @@
   #board-wrap { position:relative; }
   #hud { position:absolute; top:6px; left:6px; right:6px; z-index:20;
          pointer-events:none; }
-  .players { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .players { display:flex; justify-content:center; }
   .pbox { border-radius:10px; padding:4px 8px; font-weight:800; font-size:12px;
           background:rgba(0,0,0,.45); border:2px solid transparent; color:#fff;
           white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -143,26 +143,37 @@ const SPECIALS = { 0:["start","起点","🏁"], 17:["jail","监狱","🚔"],
   13:["star","星星","⭐"], 30:["star","星星","⭐"], 47:["star","星星","⭐"], 75:["star","星星","⭐"],
   5:["road","马路","🛣️"], 22:["road","马路","🛣️"], 39:["road","马路","🛣️"], 56:["road","马路","🛣️"],
   10:["chance","机会","❓"], 37:["chance","机会","❓"], 65:["chance","机会","❓"], 85:["chance","机会","❓"] };
-const LAND_NAMES = ["静海","蓟州","宝坻","武清","宁河","北辰","东丽","西青","津南","红桥",
-"河北","河东","南开","河西","和平","滨海","鼓楼","古文化街","天津之眼","五大道",
-"意风区","海河","瓷房子","世纪钟","大悦城","滨江道","劝业场","小白楼","大胡同","食品街",
-"水上公园","动物园","天塔","奥体中心","梅江","华苑","王顶堤","凌奥","体北","友谊路",
-"南京路","鞍山道","营口道","成都道","马场道","睦南道","大理道","常德道","重庆道","河北路",
-"山西路","山东路","河南路","陕西路","甘肃路","宁夏路","青海路","西藏路","新疆路","蒙古路",
-"辽宁路","吉林路","黑龙江路","江苏路","浙江路","安徽路","福建路","江西路","湖北路","湖南路"];
+/* One street = one name + one prosperity tier. Houses on a street
+   are just door numbers; owning more of the same street raises rent. */
+const STREETS = [
+  { key:"binjiang", name:"滨江道", tier:"繁华", price:2400, group:"red" },
+  { key:"nanjing",  name:"南京路", tier:"繁华", price:2100, group:"orange" },
+  { key:"heping",   name:"和平路", tier:"热闹", price:1600, group:"yellow" },
+  { key:"youyi",    name:"友谊路", tier:"热闹", price:1500, group:"green" },
+  { key:"hongqiao", name:"红桥路", tier:"普通", price:1100, group:"blue" },
+  { key:"xiqing",   name:"西青路", tier:"安静", price:900,  group:"purple" },
+];
+function streetOf(col, row) {
+  if (row === MID) return STREETS[0];          // horizontal avenue 滨江道
+  if (col === MID) return STREETS[1];          // vertical avenue 南京路
+  if (row === 0) return STREETS[2];            // top 和平路
+  if (col === GRID - 1) return STREETS[3];     // right 友谊路
+  if (col === 0) return STREETS[4];            // left 红桥路
+  return STREETS[5];                           // bottom 西青路
+}
 const GROUP_KEYS = Object.keys(GROUPS);
 const TILES = [];
 {
-  let landIdx = 0;
+  const doorNo = {};
   for (let i = 0; i < COORDS.length; i++) {
     const col = COORDS[i][0], row = COORDS[i][1];
     const sp = SPECIALS[i];
     if (sp) TILES.push({ type: sp[0], name: sp[1], icon: sp[2], amount: sp[3] || 1000, col, row });
     else {
-      const group = GROUP_KEYS[Math.floor(landIdx / 3) % GROUP_KEYS.length];
-      TILES.push({ type: "land", name: LAND_NAMES[landIdx % LAND_NAMES.length],
-        group, price: 600 + Math.floor(landIdx / 3) * 150, col, row });
-      landIdx++;
+      const st = streetOf(col, row);
+      doorNo[st.key] = (doorNo[st.key] || 0) + 1;
+      TILES.push({ type: "land", name: st.name + doorNo[st.key] + "号",
+        street: st.name, tier: st.tier, group: st.group, price: st.price, col, row });
     }
   }
 }
@@ -192,7 +203,7 @@ function synergyMult(pos) {
       owned++; houses += state.houses[i] || 0;
     }
   });
-  return 1 + 0.5 * (owned - 1) + 0.1 * houses;
+  return 1 + 0.5 * (Math.min(owned, 4) - 1) + 0.1 * Math.min(houses, 6);
 }
 
 const CARDS = {
@@ -664,20 +675,20 @@ function render() {
   $("screen-game").classList.remove("hidden");
   if (!scene3 && window.THREE) init3d();
   sync3d();
-  $("players").innerHTML = state.players.map(p =>
-    '<div class="pbox' + (state.turn === p.seat && state.winner === null ? " turn" : "") +
-    (p.bankrupt ? " dead" : "") + '">' + PAWNS[p.seat] + " " +
-    (p.seat === mySeat ? "我" : p.name) +
-    ' 💰$' + p.money + ' 🎟️' + (p.coupons || 0) + (p.jail > 0 ? " 🚔" : "") +
-    (p.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[p.god] : "") +
-    (p.cards.length ? " 🃏" + p.cards.length : "") + "</div>").join("");
+  const cur = state.players[state.turn];
+  $("players").innerHTML =
+    '<div class="pbox turn">' + PAWNS[cur.seat] + " " +
+    (cur.seat === mySeat ? "我" : cur.name) + "的回合" +
+    ' 💰$' + cur.money + ' 🎟️' + (cur.coupons || 0) + (cur.jail > 0 ? " 🚔" : "") +
+    (cur.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[cur.god] : "") +
+    (cur.cards.length ? " 🃏" + cur.cards.length : "") + "</div>";
   TILES.forEach((tile, i) => {
     const el = $("tile-" + i);
     const owner = state.owners[i];
     let html = "";
     if (tile.type === "land") {
       html = '<div class="bar" style="background:' + GROUPS[tile.group] + '"></div>' +
-        "<div>" + tile.name + "</div>" +
+        "<div>" + tile.name.replace(tile.street, "") + "</div>" +
         (state.roadblocks[i] ? '<div class="houses">🚧</div>' : "") +
         (state.mines[i] ? '<div class="houses">💣</div>' : "") +
         (owner === undefined
@@ -739,7 +750,7 @@ function render() {
         '<button class="big ghost" onclick="doDecide(false)">🎲 走 ' + dice[1] + ' 步</button>';
     } else
     $("status").textContent = isFork ? "🔀 路口：走捷径前进6格，还是走大路？"
-      : isBuy ? "买 " + tile.name + " 吗？$" + tile.price
+      : isBuy ? "买 " + tile.name + "（" + tile.tier + "）吗？$" + tile.price
       : "在 " + tile.name + " 盖房吗？$" + houseCost(tile);
     choice.innerHTML =
       '<button class="big" onclick="doDecide(true)">' +
