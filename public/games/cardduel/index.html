@@ -137,8 +137,7 @@
     <button class="big ghost" id="btn-join">🚪 输入房间号加入</button>
     <div class="small">房主创建，另一台手机扫码加入 📷</div>
     <div style="height:14px"></div>
-    <button class="big ghost" id="btn-solo-switch">🧪 单人调试（我控制两边）</button>
-    <button class="big ghost" id="btn-solo-ai">🤖 单人 vs 随机AI</button>
+    <button class="big ghost" id="btn-solo-ai">🤖 单人 vs AI</button>
   </div>
 
   <div id="screen-lobby" class="card hidden">
@@ -854,49 +853,101 @@ function maybeAiTurn() {
   if (localMode !== "ai" || !state || state.turn !== "guest" || state.winner) return;
   const step = () => {
     if (!state || state.turn !== "guest" || state.winner) return;
-    const acts = [];
-    state.hands.guest.forEach((cardId, i) => {
-      const def = CARDS[cardId];
-      if (def.kind === "minion" && state.board.guest.every(m => m)) return;
-      if ((def.cost || 0) > state.energy.guest) return;
-      let target = null;
-      if (def.target === "any") {
-        const opts = [{ side: "hero", role: "host" }];
-        state.board.host.forEach((m, j) => { if (m) opts.push({ side: "minion", role: "host", index: j }); });
-        target = opts[Math.floor(Math.random() * opts.length)];
-      } else if (def.target === "opp_minion") {
-        const opts = [];
-        state.board.host.forEach((m, j) => { if (m) opts.push({ side: "minion", role: "host", index: j }); });
-        if (!opts.length) return;
-        target = opts[Math.floor(Math.random() * opts.length)];
-      } else if (def.target === "friendly") {
-        target = { side: "hero", role: "guest" };
-      } else if (def.target === "opp_hero") {
-        target = { side: "hero", role: "host" };
-      }
-      acts.push(() => hostPlayCard("guest", i, target));
-    });
-    if (!state.heroAttacked.guest) {
-      const opts = [{ side: "hero", role: "host" }];
-      state.board.host.forEach((m, j) => { if (m) opts.push({ side: "minion", role: "host", index: j }); });
-      const target = opts[Math.floor(Math.random() * opts.length)];
-      acts.push(() => hostAttack("guest", { side: "hero" }, target));
-    }
-    state.board.guest.forEach((m, i) => {
-      if (!m || !m.canAttack) return;
-      const opts = [{ side: "hero", role: "host" }];
-      state.board.host.forEach((tm, j) => { if (tm) opts.push({ side: "minion", role: "host", index: j }); });
-      const target = opts[Math.floor(Math.random() * opts.length)];
-      acts.push(() => hostAttack("guest", { side: "minion", index: i }, target));
-    });
-    if (acts.length && Math.random() < 0.85) {
-      acts[Math.floor(Math.random() * acts.length)]();
-      setTimeout(step, 900);
-    } else {
-      setTimeout(() => hostEndTurn("guest"), 700);
-    }
+    const act = aiDecide();
+    if (act) { act(); setTimeout(step, 850); }
+    else setTimeout(() => hostEndTurn("guest"), 650);
   };
-  setTimeout(step, 900);
+  setTimeout(step, 850);
+}
+/* Heuristic AI: lethal check, efficient removal, curve-out minions,
+   favorable trades, otherwise go face. */
+function aiDecide() {
+  const hand = state.hands.guest, energy = state.energy.guest;
+  const myBoard = state.board.guest, foes = state.board.host;
+  const foeList = foes.map((m, i) => m && { m, i }).filter(Boolean);
+  const taunts = foeList.filter(x => x.m.taunt);
+  const find = id => hand.indexOf(id);
+  const afford = id => { const i = find(id);
+    return i >= 0 && (CARDS[id].cost || 0) <= energy ? i : -1; };
+  const boardAtk = myBoard.reduce((s, m) => s + (m && m.canAttack ? m.atk : 0), 0);
+  const weaponAtk = state.weapons.guest && !state.heroAttacked.guest
+    ? state.weapons.guest.atk : 0;
+  let burn = 0;
+  if (afford("fireball") >= 0) burn += 3;
+  if (afford("frostbolt") >= 0) burn += 2;
+  const lethal = boardAtk + weaponAtk + burn >= state.hp.host && !taunts.length;
+  // 1) burn for lethal, or fireball face when foe is low
+  if (lethal || state.hp.host <= 6) {
+    let i = afford("fireball");
+    if (i >= 0) return () => hostPlayCard("guest", i, { side: "hero", role: "host" });
+    i = afford("frostbolt");
+    if (i >= 0 && (lethal || state.hp.host <= 4))
+      return () => hostPlayCard("guest", i, { side: "hero", role: "host" });
+  }
+  // 2) AOE when it clears real value
+  const aoeValue = dmg => foeList.filter(x => x.m.hp <= dmg).length;
+  let i = afford("flame");
+  if (i >= 0 && (aoeValue(2) >= 2 || foeList.reduce((s, x) => s + x.m.atk, 0) >= 7))
+    return () => hostPlayCard("guest", i);
+  i = afford("arcane");
+  if (i >= 0 && aoeValue(1) >= 2) return () => hostPlayCard("guest", i);
+  // 3) polymorph the biggest threat
+  i = afford("polymorph");
+  if (i >= 0) {
+    const big = foeList.filter(x => x.m.atk >= 4 || x.m.hp >= 5)
+      .sort((a, b) => b.m.atk + b.m.hp - a.m.atk - a.m.hp)[0];
+    if (big) return () => hostPlayCard("guest", i,
+      { side: "minion", role: "host", index: big.i });
+  }
+  // 4) efficient removal: kill a 3+ atk minion without much overkill
+  for (const [id, dmg] of [["frostbolt", 2], ["fireball", 3]]) {
+    i = afford(id);
+    if (i < 0) continue;
+    const tgt = foeList.filter(x => x.m.hp <= dmg && x.m.atk >= 3)
+      .sort((a, b) => b.m.atk - a.m.atk)[0];
+    if (tgt) return () => hostPlayCard("guest", i,
+      { side: "minion", role: "host", index: tgt.i });
+  }
+  // 5) play minions on curve (highest cost first), weapon, draw
+  const playable = hand.map((id, idx) => ({ id, idx, def: CARDS[id] }))
+    .filter(x => x.def.cost <= energy &&
+      (x.def.kind !== "minion" || myBoard.some(m => !m)));
+  const minions = playable.filter(x => x.def.kind === "minion")
+    .sort((a, b) => b.def.cost - a.def.cost);
+  if (minions.length)
+    return () => hostPlayCard("guest", minions[0].idx);
+  const weapon = playable.filter(x => x.def.kind === "weapon")
+    .sort((a, b) => b.def.atk - a.def.atk)[0];
+  if (weapon && !state.weapons.guest)
+    return () => hostPlayCard("guest", weapon.idx);
+  i = afford("wisdom");
+  if (i >= 0 && hand.length <= 5) return () => hostPlayCard("guest", i);
+  // 6) attacks: favorable trade or taunt, else face
+  const attackers = [];
+  myBoard.forEach((m, idx) => { if (m && m.canAttack)
+    attackers.push({ from: { side: "minion", index: idx }, atk: m.atk, hp: m.hp }); });
+  if (weaponAtk) attackers.push({ from: { side: "hero" }, atk: weaponAtk, hp: 99 });
+  for (const a of attackers) {
+    if (taunts.length) {
+      const tgt = taunts.sort((x, y) => x.m.hp - y.m.hp)[0];
+      return () => hostAttack("guest", a.from,
+        { role: "host", side: "minion", index: tgt.i });
+    }
+    if (!lethal) {
+      const trade = foeList.filter(x => x.m.hp <= a.atk &&
+        (x.m.atk < a.hp || x.m.atk >= 4))
+        .sort((x, y) => y.m.atk - x.m.atk)[0];
+      if (trade && a.from.side === "minion")
+        return () => hostAttack("guest", a.from,
+          { role: "host", side: "minion", index: trade.i });
+    }
+    return () => hostAttack("guest", a.from, { role: "host", side: "hero" });
+  }
+  // 7) leftover burn to face if nothing else
+  i = afford("frostbolt");
+  if (i >= 0 && energy >= 4)
+    return () => hostPlayCard("guest", i, { side: "hero", role: "host" });
+  return null;
 }
 
 /* ---------- buttons ---------- */
@@ -924,7 +975,6 @@ $("btn-end").onclick = () => {
   } else if (isHost) hostEndTurn("host");
   else send("endturn", {});
 };
-$("btn-solo-switch").onclick = () => startLocal("switch");
 $("btn-solo-ai").onclick = () => startLocal("ai");
 setInterval(() => {
   if (localMode || !state) return;
@@ -934,7 +984,7 @@ setInterval(() => {
 const params = new URLSearchParams(location.search);
 if (params.get("room")) enterRoom(params.get("room"), false);
 // test hook (read/write engine state for automated rule tests)
-window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS };
+window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS, aiDecide };
 </script>
 </body>
 </html>
