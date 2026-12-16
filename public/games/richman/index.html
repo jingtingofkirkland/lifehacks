@@ -249,6 +249,17 @@ function stepMove(p, stepsLeft, prev) {
   if (stepsLeft <= 0) { landOn(p); return; }
   let options = neighbors(p.pos).filter(n => n !== prev);
   if (!options.length) options = neighbors(p.pos);
+  if (prev === -1) {
+    // first step of a turn: keep heading, no direction prompt
+    const here = TILES[p.pos];
+    const headed = options.find(n => {
+      const b = TILES[n];
+      return (b.col - here.col) === (p.heading ? p.heading[0] : 1) &&
+             (b.row - here.row) === (p.heading ? p.heading[1] : 0);
+    });
+    doStep(p, headed !== undefined ? headed : options[0], stepsLeft);
+    return;
+  }
   if (options.length > 1 && p.human) {
     state.phase = "dir";
     state.pending = { seat: p.seat, tile: p.pos, options, stepsLeft, prev };
@@ -261,6 +272,7 @@ function stepMove(p, stepsLeft, prev) {
 }
 function doStep(p, next, stepsLeft) {
   const prev = p.pos;
+  p.heading = [TILES[next].col - TILES[prev].col, TILES[next].row - TILES[prev].row];
   p.pos = next;
   state.phase = "moving";
   if (next === 0) { p.money += SALARY; logLine("🏁 " + p.name + " 过起点领 $" + SALARY); }
