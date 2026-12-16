@@ -23,9 +23,13 @@
   .roomcode { font-size:44px; font-weight:900; letter-spacing:6px; }
   #qr { display:flex; justify-content:center; margin:10px 0; }
   #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
-  .players { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
-  .pbox { border-radius:14px; padding:9px 11px; font-weight:800; font-size:15px;
-          background:rgba(0,0,0,.28); border:3px solid transparent; }
+  #board-wrap { position:relative; }
+  #hud { position:absolute; top:6px; left:6px; right:6px; z-index:20;
+         pointer-events:none; }
+  .players { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .pbox { border-radius:10px; padding:4px 8px; font-weight:800; font-size:12px;
+          background:rgba(0,0,0,.45); border:2px solid transparent; color:#fff;
+          white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pbox.turn { border-color:#facc15; }
   .pbox.dead { opacity:.45; text-decoration:line-through; }
   .board { position:relative; width:100%; aspect-ratio:1; background:#fef3c7;
@@ -42,9 +46,10 @@
             display:flex; flex-direction:column; align-items:center; justify-content:center;
             color:#92400e; text-align:center; }
   .dice { font-size:64px; line-height:1.1; }
-  .status { text-align:center; font-size:17px; font-weight:900; margin:12px 0 4px; min-height:24px; }
+  .status { text-align:center; font-size:15px; font-weight:900; margin-top:5px;
+            min-height:20px; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.8); }
   .log { background:rgba(0,0,0,.3); border-radius:14px; padding:10px 14px;
-         font-size:13px; color:#fde68a; height:104px; overflow-y:auto; margin-top:12px; }
+         font-size:13px; color:#fde68a; height:64px; overflow-y:auto; margin-top:12px; }
   .hidden { display:none; }
   .choice { display:flex; gap:10px; }
   .choice .big { flex:1; }
@@ -78,13 +83,17 @@
   </div>
 
   <div id="screen-game" class="hidden">
-    <div class="players" id="players"></div>
-    <div id="board3d" style="width:100%;height:340px;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)"></div>
-    <button class="big ghost" id="btn-view" style="padding:9px;font-size:15px">🗺️ 切换平面地图</button>
-    <div class="board" id="board">
-      <div class="center"><div class="dice" id="dice">🎲</div><div id="center-msg" style="font-weight:900"></div></div>
+    <div id="board-wrap">
+      <div id="board3d" style="width:100%;height:52vh;min-height:340px;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)"></div>
+      <div class="board" id="board">
+        <div class="center"><div class="dice" id="dice">🎲</div><div id="center-msg" style="font-weight:900"></div></div>
+      </div>
+      <div id="hud">
+        <div class="players" id="players"></div>
+        <div class="status" id="status"></div>
+      </div>
     </div>
-    <div class="status" id="status"></div>
+    <button class="big ghost" id="btn-view" style="padding:9px;font-size:15px">🗺️ 切换平面地图</button>
     <div class="choice" id="choice"></div>
     <button class="big" id="btn-roll" disabled>🎲 掷骰子</button>
     <div class="log" id="log"></div>
@@ -658,10 +667,10 @@ function render() {
   $("players").innerHTML = state.players.map(p =>
     '<div class="pbox' + (state.turn === p.seat && state.winner === null ? " turn" : "") +
     (p.bankrupt ? " dead" : "") + '">' + PAWNS[p.seat] + " " +
-    (p.seat === mySeat ? "我" : p.name) + (p.human ? "" : " 🤖") +
-    '<br>💰 $' + p.money + ' 🎟️' + (p.coupons || 0) + (p.jail > 0 ? " 🚔" : "") +
-    (p.god ? " " + {land:"🙏土地公",wealth:"🧧财神",poor:"👹衰神"}[p.god] : "") +
-    (p.cards.length ? "<br>🃏" + p.cards.length : "") + "</div>").join("");
+    (p.seat === mySeat ? "我" : p.name) +
+    ' 💰$' + p.money + ' 🎟️' + (p.coupons || 0) + (p.jail > 0 ? " 🚔" : "") +
+    (p.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[p.god] : "") +
+    (p.cards.length ? " 🃏" + p.cards.length : "") + "</div>").join("");
   TILES.forEach((tile, i) => {
     const el = $("tile-" + i);
     const owner = state.owners[i];
@@ -1013,7 +1022,7 @@ function animate3d() {
   const box = $("board3d");
   if (box.clientWidth && renderer3.domElement.width !== box.clientWidth * devicePixelRatio) {
     renderer3.setSize(box.clientWidth, 340);
-    cam3.aspect = box.clientWidth / 340;
+    cam3.aspect = box.clientWidth / box.clientHeight;
     cam3.updateProjectionMatrix();
   }
   renderer3.render(scene3, cam3);
