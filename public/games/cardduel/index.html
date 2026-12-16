@@ -152,7 +152,7 @@
     <div class="hero" id="hero-opp">
       <div class="avatar">🧙</div>
       <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
-      <div class="meta">对手 · 手牌 <span class="hand-num">0</span> 张 <span class="weapon-tag"></span></div></div>
+      <div class="meta">🃏<span class="hand-num">0</span> <span class="weapon-tag"></span></div></div>
       <div class="turn-tag"></div>
     </div>
     <div class="board" id="board-opp"></div>
@@ -163,7 +163,7 @@
     <div class="hero" id="hero-me">
       <div class="avatar">🦸</div>
       <div class="info"><div class="hp">❤️ <span class="hp-num">20</span></div>
-      <div class="meta">我 · 手牌 <span class="hand-num">0</span> 张 <span class="weapon-tag"></span></div></div>
+      <div class="meta">🃏<span class="hand-num">0</span> <span class="weapon-tag"></span></div></div>
       <div class="turn-tag"></div>
     </div>
     <div class="status" id="turn-status"></div>
@@ -218,7 +218,7 @@ const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
   soldier:  { name:"小兵", icon:"🥷", desc:"随从 1/2", count:2, cost:1, kind:"minion", atk:1, hp:2 },
   scout:  { name:"斥候", icon:"🏃", desc:"随从 2/1", count:2, cost:1, kind:"minion", atk:2, hp:1 },
-  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2 远程", count:2, cost:2, kind:"minion", atk:2, hp:2, ranged:true },
+  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2", count:2, cost:2, kind:"minion", atk:2, hp:2 },
   shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:2, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
   knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:3, cost:3, kind:"minion", atk:4, hp:4 },
   giant:    { name:"巨人", icon:"👹", desc:"随从 4/6", count:2, cost:4, kind:"minion", atk:4, hp:6 },
@@ -359,7 +359,7 @@ function hostPlayCard(role, handIndex, target) {
   const opp = other(role);
   if (def.kind === "minion") {
     state.board[role][state.board[role].findIndex(m => !m)] =
-      { cardId, atk: def.atk, hp: def.hp, canAttack: false, taunt: !!def.taunt, ranged: !!def.ranged };
+      { cardId, atk: def.atk, hp: def.hp, canAttack: false, taunt: !!def.taunt };
     logLine(role, "召唤 " + def.icon + def.name + " " + def.atk + "/" + def.hp);
   } else if (def.kind === "weapon") {
     state.weapons[role] = { cardId, atk: def.atk, dur: def.dur };
@@ -452,9 +452,8 @@ function hostAttack(role, attacker, target) {
     logLine(role, CARDS[m.cardId].icon + CARDS[m.cardId].name + " 攻击，造成 " + m.atk + " 点");
     if (target.side === "minion") {
       const tm = state.board[opp][target.index];
-      const retaliation = (tm && !m.ranged) ? tm.atk : 0;
+      const retaliation = tm ? tm.atk : 0;
       applyTargetDamage(role, target, m.atk);
-      if (m.ranged) logLine(role, "🏹 远程攻击，不吃反击");
       damageMinion(role, attacker.index, retaliation);
     } else {
       applyTargetDamage(role, target, m.atk);
@@ -594,7 +593,7 @@ function renderBoard(el, role) {
       (def.kind === "minion" ? "随从" : def.kind === "weapon" ? "武器" : "法术") + '</div>' +
       '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
       (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '') +
-      (m.ranged ? '<div style="font-size:11px;font-weight:800;color:#0369a1">🏹远程</div>' : '');
+      '';
     div.onclick = () => {
       if (state.turn !== me || state.winner) return;
       if (isTargetable({ side: "minion", role, index: i })) {
@@ -618,13 +617,13 @@ function render() {
     el.querySelector(".hand-num").textContent = state.hands[role].length;
     const w = state.weapons[role];
     el.querySelector(".weapon-tag").textContent =
-      "⚔️攻" + heroAtk(role) + (w ? " " + CARDS[w.cardId].icon + "耐久" + w.dur : "");
+      "⚔️" + heroAtk(role) + (w ? " " + CARDS[w.cardId].icon + w.dur : "");
     el.classList.toggle("turn", state.turn === role);
     el.classList.toggle("targetable", isTargetable({ side: "hero", role }));
     el.classList.toggle("selected",
       !!(selected && selected.kind === "hero" && role === me));
     el.querySelector(".turn-tag").textContent =
-      state.turn === role ? "▶️ 回合中" : "";
+      state.turn === role ? "▶️" : "";
     el.onclick = () => {
       if (state.turn !== me || state.winner) return;
       if (isTargetable({ side: "hero", role })) {
@@ -639,11 +638,11 @@ function render() {
   fillHero($("hero-opp"), opp);
   renderBoard($("board-me"), me);
   renderBoard($("board-opp"), opp);
-  $("deck-num").textContent = state.decks[me].length + " 张";
+  $("deck-num").textContent = state.decks[me].length;
   $("hero-me").querySelector(".weapon-tag").textContent +=
-    " · 💎能量 " + state.energy[me] + "/" + state.energyMax[me];
+    " 💎" + state.energy[me] + "/" + state.energyMax[me];
   $("hero-opp").querySelector(".weapon-tag").textContent +=
-    " · 💎" + state.energy[opp] + "/" + state.energyMax[opp];
+    " 💎" + state.energy[opp] + "/" + state.energyMax[opp];
   $("turn-status").textContent = state.winner
     ? (state.winner === me ? "🏆 你赢了！" : "😅 对手赢了")
     : selected
@@ -667,7 +666,7 @@ function render() {
       (def.cost || 0) + '</div>' +
       '<div class="icon">' + def.icon + '</div>' +
       '<div class="name">' + def.name + '</div>' +
-      '<div class="desc">' + (def.kind === "minion" ? (def.taunt ? "🛡️嘲讽" : def.ranged ? "🏹远程" : "") : def.desc) + '</div>' +
+      '<div class="desc">' + (def.kind === "minion" ? (def.taunt ? "🛡️嘲讽" : "") : def.desc) + '</div>' +
       (def.kind === "minion"
         ? '<div class="badge atk">⚔️' + def.atk + '</div><div class="badge hp">❤️' + def.hp + '</div>'
         : def.kind === "weapon"
