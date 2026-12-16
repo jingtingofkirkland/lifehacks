@@ -669,5 +669,16 @@
       "country": "United States",
       "info": "Rocket Lab"
     }
+  },
+  {
+    "flight": 62,
+    "time": "16 December 03:21",
+    "rocket": "Kinetica 1",
+    "mission": "",
+    "site": "Haiyang Oriental Spaceport",
+    "org": {
+      "country": "China",
+      "info": "CAS Space"
+    }
   }
 ]
