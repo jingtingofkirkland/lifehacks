@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Card Duel · 双人卡牌（框架版）</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -113,6 +114,8 @@
   .selected { outline:3px solid #facc15 !important; }
   .weapon-tag { font-size:13px; color:#fde68a; font-weight:700; }
   .small { font-size:13px; color:#86efac; text-align:center; }
+
+  * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
 </style>
 </head>
 <body>
