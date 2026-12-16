@@ -260,7 +260,7 @@ function stepMove(p, stepsLeft, prev) {
     doStep(p, headed !== undefined ? headed : options[0], stepsLeft);
     return;
   }
-  if (options.length > 1 && p.human) {
+  if (options.length > 1 && neighbors(p.pos).length >= 3 && p.human) {
     state.phase = "dir";
     state.pending = { seat: p.seat, tile: p.pos, options, stepsLeft, prev };
     logLine("🔀 " + p.name + " 到路口，选方向（还剩 " + stepsLeft + " 步）");
@@ -293,7 +293,7 @@ function doStep(p, next, stepsLeft) {
       return;
     }
     stepMove(p, stepsLeft - 1, prev);
-  }, 420);
+  }, p.human ? 420 : 230);
 }
 function hostChooseDir(seat, node) {
   if (!state || state.phase !== "dir" || !state.pending || state.pending.seat !== seat) return;
