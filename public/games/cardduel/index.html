@@ -450,8 +450,10 @@ function hostAttack(role, attacker, target) {
   const opp = other(role);
   if (!target || target.role !== opp) return;
   // Taunt: attacks must go into a taunt minion first (spells bypass)
-  const tauntIdx = state.board[opp].findIndex(m => m && m.taunt);
-  if (tauntIdx >= 0 && !(target.side === "minion" && target.index === tauntIdx)) {
+  const hasTaunt = state.board[opp].some(m => m && m.taunt);
+  const targetIsTaunt = target.side === "minion" &&
+    state.board[opp][target.index] && state.board[opp][target.index].taunt;
+  if (hasTaunt && !targetIsTaunt) {
     logLine(role, "🛡️ 有嘲讽随从，必须先打它");
     broadcast(); return;
   }
@@ -629,9 +631,11 @@ function isTargetable(target) {
   }
   // hero/minion attack: opponent side, taunt first
   if (target.role !== other(me)) return false;
-  const tauntIdx = state.board[other(me)].findIndex(m => m && m.taunt);
-  if (tauntIdx >= 0)
-    return target.side === "minion" && target.index === tauntIdx;
+  const hasTaunt = state.board[other(me)].some(m => m && m.taunt);
+  if (hasTaunt)
+    return target.side === "minion" &&
+      !!(state.board[other(me)][target.index] &&
+         state.board[other(me)][target.index].taunt);
   return true;
 }
 function doAction(action) {
