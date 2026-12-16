@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>横版大冒险 · Side Adventure</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
@@ -30,6 +31,8 @@
           background:rgba(255,255,255,.25); color:#fff; font-size:30px; font-weight:900; }
   .tbtn:active { background:rgba(255,255,255,.5); }
   #jumpBtn { width:88px; height:88px; background:rgba(245,158,11,.75); font-size:20px; }
+
+  * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
 </style>
 </head>
 <body>
@@ -99,14 +102,15 @@ function plat(x, y, w, type) { platforms.push({ x, y, w, h: 26, type: type || "g
 plat(420, -150, 180); plat(700, -260, 150); plat(1150, -160, 200); plat(1500, -300, 160);
 plat(2100, -170, 220); plat(2500, -320, 150); plat(3000, -180, 200); plat(3400, -320, 180);
 plat(4000, -170, 220); plat(4400, -310, 160); plat(5000, -180, 240); plat(5450, -320, 180);
-const qblocks = [520, 1250, 2250, 3150, 4150, 5150].map(x => ({ x, y: -190, hit: false }));
+const qblocks = [250, 1750, 2750, 3650, 4650, 5650].map((x, i) => ({
+  x, y: -150, hit: false,
+  reward: ["mushroom", "coins", "star", "mushroom", "coins", "mushroom"][i] }));
+let items = []; // popped out of qblocks
 const coins = [];
 [300,360,420,480, 760,820, 1200,1260,1320, 1650,1710, 2200,2260,2320, 2650,2710,
  3100,3160,3220, 3550,3610, 4100,4160,4220, 4550,4610, 5100,5160,5220, 5550,5610]
   .forEach((x, i) => coins.push({ x, y: i % 3 === 0 ? -300 : -90, taken: false }));
-const mushrooms = [{ x: 1450, y: -60, taken: false }, { x: 3350, y: -60, taken: false },
-                   { x: 5300, y: -60, taken: false }];
-const stars = [{ x: 2550, y: -380, taken: false }];
+const mushrooms = [], stars = []; // only from qblocks now
 const FLAG_X = 5850;
 let enemies = [];
 function resetEnemies() {
@@ -118,7 +122,7 @@ resetEnemies();
 /* ---------- player ---------- */
 const player = { x: 80, y: -80, vx: 0, vy: 0, w: 34, h: 44, grounded: false,
                  face: 1, big: false, star: 0, coins: 0, lives: 3, dead: 0 };
-const remote = { x: 140, y: -80, face: 1, big: false, seen: 0 };
+const remote = { x: 140, y: -80, tx: 140, ty: -80, vx: 0, vy: 0, face: 1, big: false, seen: 0 };
 let camX = 0, playing = false, finished = false, mode = "solo";
 const keys = {};
 addEventListener("keydown", e => { keys[e.key] = true; if (e.key === " ") e.preventDefault(); });
@@ -143,7 +147,7 @@ function startGame() {
   coins.forEach(c => c.taken = false);
   mushrooms.forEach(m => m.taken = false);
   stars.forEach(s => s.taken = false);
-  qblocks.forEach(q => q.hit = false);
+  qblocks.forEach(q => q.hit = false); items = [];
   player.coins = 0; player.lives = 3; finished = false; playing = true;
   $("screen-home").classList.add("hidden");
   $("screen-lobby").classList.add("hidden");
@@ -193,7 +197,12 @@ function step() {
       } else if (player.vy < 0 && player.y < p.y + p.h && player.y > p.y) {
         player.y = p.y + p.h; player.vy = 1;
         const q = qblocks.find(q => q.x === p.x && q.y === p.y);
-        if (q && !q.hit) { q.hit = true; player.coins += 5; updateHud(); }
+        if (q && !q.hit) {
+          q.hit = true;
+          if (q.reward === "coins") { player.coins += 5; updateHud(); }
+          else items.push({ type: q.reward, x: q.x + 6, y: q.y - 40,
+                            vx: 1.6, vy: q.reward === "star" ? -7 : 0 });
+        }
       }
     }
   });
@@ -215,6 +224,17 @@ function step() {
       s.taken = true; player.star = 600;
     }
   });
+  items.forEach(it => {
+    it.x += it.vx;
+    it.vy += 0.5; it.y += it.vy;
+    if (it.y > -44) { it.y = -44; it.vy = it.type === "star" ? -8 : 0; }
+    if (Math.abs(player.x - it.x) < 44 && Math.abs(player.y - it.y) < 60) {
+      it.taken = true;
+      if (it.type === "mushroom") player.big = true;
+      else player.star = 600;
+    }
+  });
+  items = items.filter(it => !it.taken && it.y < 300);
   // enemies
   enemies.forEach(e => {
     if (!e.alive) return;
@@ -285,6 +305,7 @@ function draw() {
   coins.forEach(c => { if (!c.taken) ctx.fillText("🪙", sx(c.x), sy(c.y)); });
   mushrooms.forEach(m => { if (!m.taken) ctx.fillText("🍄", sx(m.x), sy(m.y)); });
   stars.forEach(s => { if (!s.taken) ctx.fillText("⭐", sx(s.x), sy(s.y)); });
+  items.forEach(it => ctx.fillText(it.type === "mushroom" ? "🍄" : "⭐", sx(it.x), sy(it.y) + 30));
   enemies.forEach(e => { if (e.alive) ctx.fillText("👾", sx(e.x) + 17, sy(e.y) + 34); });
   // flag
   ctx.fillStyle = "#64748b"; ctx.fillRect(sx(FLAG_X), sy(-330), 7, 330);
@@ -292,8 +313,12 @@ function draw() {
   ctx.beginPath(); ctx.moveTo(sx(FLAG_X) + 7, sy(-330));
   ctx.lineTo(sx(FLAG_X) + 74, sy(-306)); ctx.lineTo(sx(FLAG_X) + 7, sy(-282)); ctx.fill();
   ctx.font = "34px sans-serif"; ctx.fillText("🏰", sx(FLAG_X) + 90, sy(-6));
-  if (mode === "room" && Date.now() - remote.seen < 4000)
+  if (mode === "room" && Date.now() - remote.seen < 4000) {
+    // smooth interpolation toward latest reported position
+    remote.x += (remote.tx - remote.x) * 0.22;
+    remote.y += (remote.ty - remote.y) * 0.22;
     drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", false);
+  }
   drawChar(sx(player.x) + 17, sy(player.y) + 44, player.face, player.big, "#dc2626", player.star > 0);
 }
 function loop() { step(); draw(); requestAnimationFrame(loop); }
@@ -309,7 +334,7 @@ function sendMsg(obj) {
 setInterval(() => {
   if (mode === "room" && playing)
     sendMsg({ type: "pos", x: player.x, y: player.y, face: player.face, big: player.big });
-}, 90);
+}, 50);
 function connectRoom(room) {
   topic = "lifehacks-mario/" + room;
   client = mqtt.connect("wss://broker.emqx.io:8084/mqtt");
@@ -325,7 +350,8 @@ function connectRoom(room) {
       } else if (m.type === "hello-ack") $("lobby-status").textContent = "已连接，等房主开始…";
       else if (m.type === "start" || m.type === "restart") startGame();
       else if (m.type === "pos") {
-        remote.x = m.x; remote.y = m.y; remote.face = m.face; remote.big = m.big;
+        if (Date.now() - remote.seen > 1500) { remote.x = m.x; remote.y = m.y; }
+        remote.tx = m.x; remote.ty = m.y; remote.face = m.face; remote.big = m.big;
         remote.seen = Date.now();
       }
     } catch (e) {}
