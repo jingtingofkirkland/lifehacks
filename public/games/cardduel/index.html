@@ -235,18 +235,20 @@ const CARDS = {
   giant:    { name:"水元素", icon:"💧", desc:"随从 3/6", count:2, cost:4, kind:"minion", atk:3, hp:6 },
   cleric:   { name:"守卫", icon:"💂", desc:"随从 3/4 嘲讽", count:2, cost:3, kind:"minion", atk:3, hp:4, taunt:true },
   engineer: { name:"工程师", icon:"🔧", desc:"战吼：摸1张牌", count:2, cost:2, kind:"minion", atk:1, hp:2, battlecry:"draw" },
+  yeti:     { name:"雪人", icon:"⛄", desc:"随从 4/5", count:2, cost:4, kind:"minion", atk:4, hp:5 },
+  ogre:     { name:"食人魔", icon:"👹", desc:"随从 6/7", count:1, cost:6, kind:"minion", atk:6, hp:7 },
   sheep:    { name:"绵羊", icon:"🐑", desc:"随从 1/1", count:0, cost:1, kind:"minion", atk:1, hp:1 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
-  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:2, cost:1, kind:"weapon", atk:2, dur:1 },
+  sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:0, cost:1, kind:"weapon", atk:2, dur:1 },
   axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
   fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:2, cost:3, kind:"spell", target:"any", dmg:3 },
   frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 2点", count:2, cost:2, kind:"spell", target:"any", dmg:2 },
-  polymorph:{ name:"变形术", icon:"🐑", desc:"随从变1/1绵羊", count:1, cost:3, kind:"spell", target:"opp_minion", poly:true },
+  polymorph:{ name:"变形术", icon:"🐑", desc:"随从变1/1绵羊", count:1, cost:4, kind:"spell", target:"opp_minion", poly:true },
   // 策略/过牌 strategy & draw
   wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:2, cost:2, kind:"draw", draw:2 },
   // AOE 群攻 (classic blue/white style)
-  arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:2, cost:2, kind:"aoe", dmg:1 },
+  arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:1, cost:2, kind:"aoe", dmg:1 },
   flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-2血", count:1, cost:4, kind:"aoe", dmg:2 },
 };
 
@@ -325,7 +327,7 @@ function hostStartGame() {
 function beginTurn(role) {
   state.heroAttacked[role] = false;
   state.board[role].forEach(m => { if (m) m.canAttack = true; });
-  state.energyMax[role] = Math.min(6, state.energyMax[role] + 1);
+  state.energyMax[role] = Math.min(8, state.energyMax[role] + 1);
   state.energy[role] = state.energyMax[role];
   drawCards(role, 1);
   logLine(role, "回合开始，摸 1 张，能量 " + state.energy[role] + "/" + state.energyMax[role]);
@@ -942,8 +944,9 @@ function aiDecide() {
         { role: "host", side: "minion", index: tgt.i });
     }
     if (!lethal) {
+      const foeAtk = foeList.reduce((s, x) => s + x.m.atk, 0);
       const trade = foeList.filter(x => x.m.hp <= a.atk &&
-        (x.m.atk < a.hp || x.m.atk >= 4))
+        (x.m.atk < a.hp || x.m.atk >= 4 || foeAtk >= 6))
         .sort((x, y) => y.m.atk - x.m.atk)[0];
       if (trade && a.from.side === "minion")
         return () => hostAttack("guest", a.from,
