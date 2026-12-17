@@ -1395,5 +1395,17 @@
     "landing": "ASDS",
     "massEstimated": true,
     "massEstimateBasis": "landing:ASDS"
+  },
+  {
+    "flight": 716,
+    "time": "December 17, 2026 06:19",
+    "rocket": "B1093‑19",
+    "site": "Vandenberg, SLC‑4E",
+    "mission": "USSF-491 (\"R-8\")",
+    "mass": "16224",
+    "orbit": "LEO",
+    "landing": "ASDS",
+    "massEstimated": true,
+    "massEstimateBasis": "orbit+landing:LEO+ASDS"
   }
 ]
