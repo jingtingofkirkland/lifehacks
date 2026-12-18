@@ -445,8 +445,7 @@ function landOn(p) {
       if (c[1] >= 0) p.money += c[1]; else pay(p, -c[1], null);
     }
   } else if (tile.type === "jail") {
-    p.jail = 1;
-    logLine("🚔 " + p.name + " 进监狱，休息一回合");
+    logLine("🚔 " + p.name + " 路过监狱（被陷害才进去）");
   } else if (tile.type === "tax") {
     logLine("💸 " + p.name + " 缴税 $" + tile.amount);
     pay(p, tile.amount, null);
@@ -841,6 +840,32 @@ function shade(hex, f) {
         b = Math.min(255, (n & 255) * f);
   return "rgb(" + (r|0) + "," + (gg|0) + "," + (b|0) + ")";
 }
+function drawBuilding(g, x, y, w, h, wall, roof, label) {
+  const hw = w / 2, hh = w / 4;
+  // left + right faces
+  g.beginPath(); g.moveTo(x - hw, y); g.lineTo(x, y + hh); g.lineTo(x, y + hh - h); g.lineTo(x - hw, y - h);
+  g.closePath(); g.fillStyle = shade(wall, 0.78); g.fill();
+  g.beginPath(); g.moveTo(x + hw, y); g.lineTo(x, y + hh); g.lineTo(x, y + hh - h); g.lineTo(x + hw, y - h);
+  g.closePath(); g.fillStyle = shade(wall, 0.6); g.fill();
+  // roof diamond
+  diamond(g, x, y - h, w + 8, hh * 2 + 4); g.fillStyle = roof; g.fill();
+  g.strokeStyle = "rgba(0,0,0,0.15)"; g.stroke();
+  // windows
+  g.fillStyle = "#fef9c3";
+  const rows = Math.max(1, Math.floor(h / 16));
+  for (let r = 0; r < rows; r++) {
+    g.fillRect(x - hw + 6, y - h + 8 + r * 15, 6, 7);
+    g.fillRect(x + hw - 13, y - h + 8 + r * 15, 6, 7);
+  }
+  if (label) {
+    g.font = "bold 11px sans-serif";
+    const lw = g.measureText(label).width + 12;
+    g.beginPath(); g.roundRect(x - lw / 2, y - h - 24, lw, 17, 6);
+    g.fillStyle = "rgba(30,41,59,0.88)"; g.fill();
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(label, x, y - h - 15);
+  }
+}
 function drawIso() {
   requestAnimationFrame(drawIso);
   if (!view3d || !isoCtx) return;
@@ -929,14 +954,29 @@ function drawIso() {
       g.moveTo(x - TW/2 + 4, y - 1); g.lineTo(x, y - TH/2 + 2); g.lineTo(x + TW/2 - 4, y - 1);
       g.lineWidth = 4; g.strokeStyle = GROUPS[tile.group]; g.stroke(); g.lineWidth = 1;
       const houses = state ? (state.houses[cell.idx] || 0) : 0;
-      for (let h = 0; h < houses; h++) {
-        const hx = x + (h - 1) * 15, hy = y - 4;
-        g.fillStyle = "#fff7ed"; g.fillRect(hx - 6, hy - 11, 12, 11);
-        g.beginPath(); g.moveTo(hx - 8, hy - 11); g.lineTo(hx, hy - 19); g.lineTo(hx + 8, hy - 11);
-        g.closePath(); g.fillStyle = "#dc2626"; g.fill();
-      }
+      for (let h = 0; h < houses; h++)
+        drawBuilding(g, x + (h - 1) * 17, y - 3, 22, 15 + h * 4, "#fff7ed", "#dc2626", null);
       if (state && state.roadblocks[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🚧", x, y + 4); }
       if (state && state.mines[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("💣", x, y + 4); }
+    } else if (tile.type === "shop") {
+      drawBuilding(g, x, y - 2, 46, 34, "#ffedd5", "#ea580c", "🏪 道具屋");
+      g.fillStyle = "#f97316"; g.fillRect(x - 17, y - 16, 34, 6); // awning
+    } else if (tile.type === "jail") {
+      drawBuilding(g, x, y - 2, 42, 30, "#cbd5e1", "#475569", "🚔 监狱");
+      g.strokeStyle = "#334155"; g.lineWidth = 2;
+      for (let b = -2; b <= 2; b++) { g.beginPath(); g.moveTo(x + b * 7, y - 24); g.lineTo(x + b * 7, y - 6); g.stroke(); }
+      g.lineWidth = 1;
+    } else if (tile.type === "hospital") {
+      drawBuilding(g, x, y - 2, 42, 32, "#ffffff", "#38bdf8", "🏥 医院");
+      g.fillStyle = "#ef4444"; g.fillRect(x - 2.5, y - 30, 5, 15); g.fillRect(x - 7.5, y - 25, 15, 5);
+    } else if (tile.type === "tax") {
+      drawBuilding(g, x, y - 2, 42, 28, "#fef3c7", "#b45309", "🏦 缴税");
+    } else if (tile.type === "start") {
+      g.fillStyle = "#78350f"; g.fillRect(x - 2, y - 42, 4, 42);
+      g.beginPath(); g.moveTo(x + 2, y - 42); g.lineTo(x + 24, y - 35); g.lineTo(x + 2, y - 28);
+      g.closePath(); g.fillStyle = "#22c55e"; g.fill();
+      g.font = "bold 11px sans-serif"; g.fillStyle = "#14532d"; g.textAlign = "center";
+      g.fillText("起点", x, y + 12);
     } else {
       g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(tile.type === "coupon" ? "🎟️" : tile.icon, x, y - 3);
