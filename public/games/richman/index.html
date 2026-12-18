@@ -840,6 +840,22 @@ function shade(hex, f) {
         b = Math.min(255, (n & 255) * f);
   return "rgb(" + (r|0) + "," + (gg|0) + "," + (b|0) + ")";
 }
+function octagon(g, x, y, w, h) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI / 8 + i * Math.PI / 4;
+    const px = x + Math.cos(a) * w / 2, py = y + Math.sin(a) * h / 2;
+    i ? g.lineTo(px, py) : g.moveTo(px, py);
+  }
+  g.closePath();
+}
+function plotXY(tile) { // land plot beside the road, toward the block
+  let dc = 0, dr = 0;
+  if (tile.row === 0) dr = 1.2; else if (tile.row === GRID - 1) dr = -1.2;
+  else if (tile.col === 0) dc = 1.2; else if (tile.col === GRID - 1) dc = -1.2;
+  else if (tile.row === MID) dr = 1.2; else if (tile.col === MID) dc = 1.2;
+  return isoXY(tile.col + dc, tile.row + dr);
+}
 function drawBuilding(g, x, y, w, h, wall, roof, label) {
   const hw = w / 2, hh = w / 4;
   // left + right faces
@@ -907,7 +923,27 @@ function drawIso() {
   g.fillStyle = "#b45309"; g.fill();
   g.beginPath();
   g.moveTo(c00.x, c00.y); g.lineTo(c10.x, c10.y); g.lineTo(c11.x, c11.y); g.lineTo(c01.x, c01.y);
-  g.closePath(); g.fillStyle = "#86efac"; g.fill();
+  g.closePath(); g.fillStyle = "#e7e5e4"; g.fill();
+  // purple roads with yellow edges and stars
+  const roadLines = [
+    [isoXY(0,0), isoXY(GRID-1,0)], [isoXY(GRID-1,0), isoXY(GRID-1,GRID-1)],
+    [isoXY(GRID-1,GRID-1), isoXY(0,GRID-1)], [isoXY(0,GRID-1), isoXY(0,0)],
+    [isoXY(MID,0), isoXY(MID,GRID-1)], [isoXY(0,MID), isoXY(GRID-1,MID)]];
+  roadLines.forEach(([a,b]) => {
+    g.lineCap = "round";
+    g.strokeStyle = "#facc15"; g.lineWidth = 46;
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    g.strokeStyle = "#7c3aed"; g.lineWidth = 40;
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    g.strokeStyle = "#8b5cf6"; g.lineWidth = 31;
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    const len = Math.hypot(b.x-a.x, b.y-a.y), n = Math.floor(len / 62);
+    g.fillStyle = "rgba(253,224,71,0.85)"; g.font = "13px sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    for (let i = 1; i < n; i++)
+      g.fillText("★", a.x + (b.x-a.x)*i/n, a.y + (b.y-a.y)*i/n);
+  });
+  g.lineWidth = 1;
   // draw cells back-to-front
   const cells = [];
   for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++)
@@ -918,15 +954,21 @@ function drawIso() {
   cells.forEach(cell => {
     const { x, y } = isoXY(cell.col, cell.row);
     if (cell.idx === undefined) {
-      // city block: grass + deterministic trees
-      diamond(g, x, y, TW - 3, TH - 2);
-      g.fillStyle = (cell.col + cell.row) % 2 ? "#4ade80" : "#5eead4"; g.fill();
+      // city block: pastel plaza + deterministic trees (skip near roads)
+      const nearRoad = [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.col) ||
+        [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.row);
+      if (!nearRoad) {
+      diamond(g, x, y, TW - 6, TH - 4);
+      g.fillStyle = ["rgba(187,247,208,0.55)","rgba(254,243,199,0.55)","rgba(251,207,232,0.55)","rgba(186,230,253,0.55)"][(cell.col*3+cell.row)%4]; g.fill();
       const seed = (cell.col * 31 + cell.row * 17) % 5;
-      if (seed < 3) {
+      const nearStreet = [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.col) ||
+        [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.row);
+      if (seed < 3 && !nearStreet) {
         const tx = x + (seed - 1) * 12, ty = y - 2;
         g.fillStyle = "#92400e"; g.fillRect(tx - 2, ty - 8, 4, 9);
         g.beginPath(); g.arc(tx, ty - 15, 9, 0, 7);
         g.fillStyle = ["#16a34a", "#f472b6", "#f59e0b"][seed]; g.fill();
+      }
       }
       return;
     }
@@ -934,28 +976,31 @@ function drawIso() {
     let top = "#ffffff";
     if (tile.type === "land") {
       const owner = state && state.owners[cell.idx];
-      top = owner === null || owner === undefined ? "#fffbeb" : PAWN_COLORS3[owner];
-    } else top = specialColor[tile.type] || "#e2e8f0";
-    // sides
-    g.beginPath();
-    g.moveTo(x - TW/2 + 1, y); g.lineTo(x, y + TH/2 - 1); g.lineTo(x, y + TH/2 + 7);
-    g.lineTo(x - TW/2 + 1, y + 8); g.closePath();
-    g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.72); g.fill();
-    g.beginPath();
-    g.moveTo(x + TW/2 - 1, y); g.lineTo(x, y + TH/2 - 1); g.lineTo(x, y + TH/2 + 7);
-    g.lineTo(x + TW/2 - 1, y + 8); g.closePath();
-    g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.55); g.fill();
-    diamond(g, x, y, TW - 2, TH - 1);
-    g.fillStyle = top; g.fill();
-    g.strokeStyle = "rgba(0,0,0,0.12)"; g.stroke();
+      top = owner === null || owner === undefined ? "#fef9c3" : PAWN_COLORS3[owner];
+      const pp = plotXY(tile);
+      octagon(g, pp.x, pp.y + 4, 46, 25);
+      g.fillStyle = shade(top, 0.6); g.fill();
+      octagon(g, pp.x, pp.y, 46, 25);
+      g.fillStyle = top; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = GROUPS[tile.group]; g.stroke(); g.lineWidth = 1;
+    } else if (!["shop","jail","hospital","tax","start"].includes(tile.type)) {
+      top = specialColor[tile.type] || "#e2e8f0";
+      octagon(g, x, y + 4, 46, 28);
+      g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.6); g.fill();
+      octagon(g, x, y, 46, 28);
+      g.fillStyle = top; g.fill();
+      g.lineWidth = 2; g.strokeStyle = "#facc15"; g.stroke(); g.lineWidth = 1;
+    }
     if (tile.type === "land") {
-      // street color stripe on the back edge
-      g.beginPath();
-      g.moveTo(x - TW/2 + 4, y - 1); g.lineTo(x, y - TH/2 + 2); g.lineTo(x + TW/2 - 4, y - 1);
-      g.lineWidth = 4; g.strokeStyle = GROUPS[tile.group]; g.stroke(); g.lineWidth = 1;
+      const pp = plotXY(tile);
       const houses = state ? (state.houses[cell.idx] || 0) : 0;
+      if (!houses) {
+        g.font = "13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText("🌱", pp.x, pp.y - 2);
+      }
       for (let h = 0; h < houses; h++)
-        drawBuilding(g, x + (h - 1) * 17, y - 3, 22, 15 + h * 4, "#fff7ed", "#dc2626", null);
+        drawBuilding(g, pp.x + (h - (houses-1)/2) * 18, pp.y - 2, 26, 20 + h * 7,
+          ["#fff7ed","#fef3c7","#fce7f3"][h], ["#16a34a","#ea580c","#dc2626"][h], null);
       if (state && state.roadblocks[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🚧", x, y + 4); }
       if (state && state.mines[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("💣", x, y + 4); }
     } else if (tile.type === "shop") {
