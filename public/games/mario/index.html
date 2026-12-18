@@ -240,6 +240,11 @@ function step() {
     if (!e.alive) return;
     e.x += e.vx;
     if (e.x < e.min || e.x > e.max) e.vx *= -1;
+    // gravity: no ground under feet -> fall into the pit
+    const onGround = platforms.some(pl => e.x + 30 > pl.x && e.x + 4 < pl.x + pl.w &&
+      Math.abs((e.y + 40) - pl.y) < 6);
+    if (!onGround) { e.vy = (e.vy || 0) + 0.6; e.y += e.vy; if (e.y > 300) e.alive = false; }
+    else e.vy = 0;
     if (Math.abs(player.x - e.x) < 36 && Math.abs(player.y - e.y) < 48) {
       if (player.vy > 1 && player.y + player.h - e.y < 30 || player.star > 0) {
         e.alive = false; player.vy = -9; player.coins += 2; updateHud();
