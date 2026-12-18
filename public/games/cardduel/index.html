@@ -8,7 +8,7 @@
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
          background:linear-gradient(160deg,#14532d,#166534 55%,#052e16); color:#fff; min-height:100vh; }
   .wrap { max-width:560px; margin:0 auto; padding:20px 14px 36px; }
@@ -233,7 +233,7 @@ const CARDS = {
   archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2", count:2, cost:2, kind:"minion", atk:2, hp:2 },
   shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:2, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
   knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:2, cost:3, kind:"minion", atk:4, hp:4 },
-  giant:    { name:"水元素", icon:"💧", desc:"随从 3/6", count:2, cost:4, kind:"minion", atk:3, hp:6 },
+  giant:    { name:"水元素", icon:"💧", desc:"随从 3/6 冻结攻击者", count:2, cost:4, kind:"minion", atk:3, hp:6 },
   cleric:   { name:"守卫", icon:"💂", desc:"随从 3/4 嘲讽", count:2, cost:3, kind:"minion", atk:3, hp:4, taunt:true },
   engineer: { name:"工程师", icon:"🔧", desc:"战吼：摸1张牌", count:2, cost:2, kind:"minion", atk:1, hp:2, battlecry:"draw" },
   yeti:     { name:"雪人", icon:"⛄", desc:"随从 4/5", count:2, cost:4, kind:"minion", atk:4, hp:5 },
@@ -244,7 +244,7 @@ const CARDS = {
   axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:3, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
   fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:2, cost:3, kind:"spell", target:"any", dmg:3 },
-  frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 2点", count:2, cost:2, kind:"spell", target:"any", dmg:2 },
+  frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 2点+冻结", count:2, cost:2, kind:"spell", target:"any", dmg:2, freeze:true },
   polymorph:{ name:"变形术", icon:"🐑", desc:"随从变1/1绵羊", count:1, cost:4, kind:"spell", target:"opp_minion", poly:true },
   // 策略/过牌 strategy & draw
   wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:2, cost:2, kind:"draw", draw:2 },
@@ -262,6 +262,7 @@ let localMode = null; // null=online, 'switch'=control both, 'ai'=random AI
 let viewRole = "host";
 let state = null;
 let selected = null;
+let lastStateHash = "";
 let prevHandCount = 0; // {kind:'card'|'hero'|'minion', handIndex?, boardIndex?}
 
 const $ = (id) => document.getElementById(id);
@@ -315,7 +316,7 @@ function hostStartGame() {
             shield: { host: 0, guest: 0 },
             weapons: { host: null, guest: null },
             board: { host: [null, null, null], guest: [null, null, null] },
-            heroAttacked: { host: false, guest: false },
+            heroAttacked: { host: false, guest: false }, heroFrozen: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
             turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null };
@@ -326,12 +327,17 @@ function hostStartGame() {
   broadcast();
 }
 function beginTurn(role) {
-  state.heroAttacked[role] = false;
-  state.board[role].forEach(m => { if (m) m.canAttack = true; });
+  state.heroAttacked[role] = !!(state.heroFrozen && state.heroFrozen[role]);
+  if (state.heroFrozen) state.heroFrozen[role] = false;
+  state.board[role].forEach(m => { if (m) m.canAttack = !m.frozen; });
   state.energyMax[role] = Math.min(8, state.energyMax[role] + 1);
   state.energy[role] = state.energyMax[role];
   drawCards(role, 1);
   logLine(role, "回合开始，摸 1 张，能量 " + state.energy[role] + "/" + state.energyMax[role]);
+}
+function freezeTarget(tgt) {
+  if (tgt.side === "hero") { state.heroFrozen = state.heroFrozen || {host:false,guest:false}; state.heroFrozen[tgt.role] = true; }
+  else { const m = state.board[tgt.role][tgt.index]; if (m) m.frozen = true; }
 }
 function damageHero(role, dmg) {
   const absorbed = Math.min(state.shield[role], dmg);
@@ -409,7 +415,8 @@ function hostPlayCard(role, handIndex, target) {
     } else if (def.dmg) {
       const tgt = target || { side: "hero", role: opp };
       applyTargetDamage(role, tgt, def.dmg);
-      logLine(role, def.icon + def.name + " 造成 " + def.dmg + " 点伤害");
+      if (def.freeze) freezeTarget(tgt);
+      logLine(role, def.icon + def.name + " 造成 " + def.dmg + " 点伤害" + (def.freeze ? "并冻结❄️" : ""));
     } else if (def.heal) {
       const tgt = target || { side: "hero", role };
       if (tgt.side === "hero") state.hp[tgt.role] = Math.min(20, state.hp[tgt.role] + def.heal);
@@ -470,7 +477,9 @@ function hostAttack(role, attacker, target) {
     if (target.side === "minion") {
       const m = state.board[opp][target.index];
       const retaliation = m ? m.atk : 0;
+      const wasWater = m && m.cardId === "giant";
       applyTargetDamage(role, target, dmg);
+      if (wasWater) freezeTarget({ side: "hero", role });
       if (retaliation) {
         damageHero(role, retaliation);
         logLine(role, "被随从反击，英雄掉 " + retaliation + " 血");
@@ -496,16 +505,21 @@ function hostAttack(role, attacker, target) {
     if (target.side === "minion") {
       const tm = state.board[opp][target.index];
       const retaliation = tm ? tm.atk : 0;
+      const tmWater = tm && tm.cardId === "giant";
       applyTargetDamage(role, target, m.atk);
+      if (m.cardId === "giant") freezeTarget(target);
       damageMinion(role, attacker.index, retaliation);
+      if (tmWater && state.board[role][attacker.index]) state.board[role][attacker.index].frozen = true;
     } else {
       applyTargetDamage(role, target, m.atk);
+      if (m.cardId === "giant") freezeTarget(target);
     }
   }
   broadcast();
 }
 function hostEndTurn(role) {
   if (!state || state.turn !== role || state.winner) return;
+  state.board[role].forEach(m => { if (m) m.frozen = false; });
   logLine(role, "结束回合");
   state.turn = other(role);
   beginTurn(state.turn);
@@ -687,6 +701,7 @@ function renderBoard(el, role) {
       (def.kind === "minion" ? "随从" : def.kind === "weapon" ? "武器" : "法术") + '</div>' +
       '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
       (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '') +
+      (m.frozen ? '<div style="font-size:11px;font-weight:800;color:#0284c7">❄️冻结</div>' : '') +
       '';
     div.onclick = () => {
       if (state.turn !== me || state.winner) return;
@@ -836,6 +851,9 @@ transport.onMessage = (msg) => {
       }
     }
   } else if (msg.type === "state" && !isHost) {
+    const h = JSON.stringify(msg.state);
+    if (h === lastStateHash) return; // heartbeat resend: don't rebuild DOM / clear selection
+    lastStateHash = h;
     state = msg.state;
     selected = null;
     render();
