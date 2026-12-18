@@ -102,7 +102,7 @@ function plat(x, y, w, type) { platforms.push({ x, y, w, h: 26, type: type || "g
 plat(420, -150, 180); plat(700, -260, 150); plat(1150, -160, 200); plat(1500, -300, 160);
 plat(2100, -170, 220); plat(2500, -320, 150); plat(3000, -180, 200); plat(3400, -320, 180);
 plat(4000, -170, 220); plat(4400, -310, 160); plat(5000, -180, 240); plat(5450, -320, 180);
-const qblocks = [250, 1750, 2750, 3650, 4650, 5650].map((x, i) => ({
+const qblocks = [250, 1750, 2300, 3650, 4200, 5650].map((x, i) => ({
   x, y: -150, hit: false,
   reward: ["mushroom", "coins", "star", "mushroom", "coins", "mushroom"][i] }));
 let items = []; // popped out of qblocks
