@@ -1004,8 +1004,12 @@ function drawIso() {
       if (state && state.roadblocks[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🚧", x, y + 4); }
       if (state && state.mines[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("💣", x, y + 4); }
     } else if (tile.type === "shop") {
-      drawBuilding(g, x, y - 2, 46, 34, "#ffedd5", "#ea580c", "🏪 道具屋");
-      g.fillStyle = "#f97316"; g.fillRect(x - 17, y - 16, 34, 6); // awning
+      const pp = plotXY(tile); // building beside the road, not on it
+      octagon(g, pp.x, pp.y + 4, 54, 30); g.fillStyle = "#c2410c"; g.fill();
+      octagon(g, pp.x, pp.y, 54, 30); g.fillStyle = "#ffedd5"; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#ea580c"; g.stroke(); g.lineWidth = 1;
+      drawBuilding(g, pp.x, pp.y - 2, 46, 34, "#ffedd5", "#ea580c", "🏪 道具屋");
+      g.fillStyle = "#f97316"; g.fillRect(pp.x - 17, pp.y - 16, 34, 6); // awning
     } else if (tile.type === "jail" || tile.type === "hospital") {
       const o = outsideXY(tile);
       // ground pad under the outside building + path strip on the ground
@@ -1040,13 +1044,21 @@ function drawIso() {
       g.font = "14px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(tile.icon, x, y - 2);
     } else if (tile.type === "tax") {
-      drawBuilding(g, x, y - 2, 42, 28, "#fef3c7", "#b45309", "🏦 缴税");
+      const pp = plotXY(tile);
+      octagon(g, pp.x, pp.y + 4, 50, 28); g.fillStyle = "#92400e"; g.fill();
+      octagon(g, pp.x, pp.y, 50, 28); g.fillStyle = "#fef3c7"; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#b45309"; g.stroke(); g.lineWidth = 1;
+      drawBuilding(g, pp.x, pp.y - 2, 42, 28, "#fef3c7", "#b45309", "🏦 缴税");
     } else if (tile.type === "start") {
-      g.fillStyle = "#78350f"; g.fillRect(x - 2, y - 42, 4, 42);
-      g.beginPath(); g.moveTo(x + 2, y - 42); g.lineTo(x + 24, y - 35); g.lineTo(x + 2, y - 28);
+      const pp = plotXY(tile);
+      octagon(g, pp.x, pp.y + 4, 48, 27); g.fillStyle = "#15803d"; g.fill();
+      octagon(g, pp.x, pp.y, 48, 27); g.fillStyle = "#dcfce7"; g.fill();
+      g.lineWidth = 2.5; g.strokeStyle = "#22c55e"; g.stroke(); g.lineWidth = 1;
+      g.fillStyle = "#78350f"; g.fillRect(pp.x - 2, pp.y - 42, 4, 42);
+      g.beginPath(); g.moveTo(pp.x + 2, pp.y - 42); g.lineTo(pp.x + 24, pp.y - 35); g.lineTo(pp.x + 2, pp.y - 28);
       g.closePath(); g.fillStyle = "#22c55e"; g.fill();
       g.font = "bold 11px sans-serif"; g.fillStyle = "#14532d"; g.textAlign = "center";
-      g.fillText("起点", x, y + 12);
+      g.fillText("起点", pp.x, pp.y + 12);
     } else {
       g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(tile.type === "coupon" ? "🎟️" : tile.icon, x, y - 3);
