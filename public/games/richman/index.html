@@ -963,8 +963,26 @@ function drawIso() {
       g.fillStyle = "#f97316"; g.fillRect(x - 17, y - 16, 34, 6); // awning
     } else if (tile.type === "jail" || tile.type === "hospital") {
       const o = outsideXY(tile);
-      g.strokeStyle = "#d6d3d1"; g.lineWidth = 10; g.lineCap = "round";
-      g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke(); g.lineWidth = 1;
+      // ground pad under the outside building + path strip on the ground
+      const pw = TW * 2.3, ph = TH * 2.3;
+      g.beginPath();
+      g.moveTo(o.x - pw/2, o.y); g.lineTo(o.x, o.y + ph/2); g.lineTo(o.x, o.y + ph/2 + 12);
+      g.lineTo(o.x - pw/2, o.y + 12); g.closePath();
+      g.fillStyle = "#65a30d"; g.fill();
+      g.beginPath();
+      g.moveTo(o.x + pw/2, o.y); g.lineTo(o.x, o.y + ph/2); g.lineTo(o.x, o.y + ph/2 + 12);
+      g.lineTo(o.x + pw/2, o.y + 12); g.closePath();
+      g.fillStyle = "#4d7c0f"; g.fill();
+      diamond(g, o.x, o.y, pw, ph);
+      g.fillStyle = "#a3e635"; g.fill();
+      g.strokeStyle = "rgba(0,0,0,0.12)"; g.stroke();
+      const pdx = o.x - x, pdy = o.y - y, plen = Math.hypot(pdx, pdy) || 1;
+      const nx = -pdy / plen * 7, ny = pdx / plen * 3.5;
+      g.beginPath();
+      g.moveTo(x + nx, y + ny); g.lineTo(o.x + nx, o.y + ny);
+      g.lineTo(o.x - nx, o.y - ny); g.lineTo(x - nx, y - ny); g.closePath();
+      g.fillStyle = "#e7e5e4"; g.fill();
+      g.strokeStyle = "rgba(0,0,0,0.10)"; g.stroke();
       if (tile.type === "jail") {
         drawBuilding(g, o.x, o.y - 2, 52, 38, "#cbd5e1", "#475569", "🚔 监狱");
         g.strokeStyle = "#334155"; g.lineWidth = 2;
