@@ -271,19 +271,6 @@ function stepMove(p, stepsLeft, prev) {
   if (stepsLeft <= 0) { landOn(p); return; }
   let options = neighbors(p.pos).filter(n => n !== prev);
   if (!options.length) options = neighbors(p.pos);
-  if (prev === -1 && neighbors(p.pos).length >= 3 && p.human && options.length > 1) {
-    // turn starts on an intersection: let the player choose (no U-turn)
-    const here = TILES[p.pos];
-    const back = p.heading ? options.filter(n => {
-      const b = TILES[n];
-      return !((b.col - here.col) === -p.heading[0] && (b.row - here.row) === -p.heading[1]);
-    }) : options;
-    state.phase = "dir";
-    state.pending = { seat: p.seat, tile: p.pos, options: back.length ? back : options, stepsLeft, prev: -2 };
-    logLine("🔀 " + p.name + " 在路口，选方向（还剩 " + stepsLeft + " 步）");
-    broadcast();
-    return;
-  }
   if (prev === -1) {
     // first step of a turn: keep heading, no direction prompt
     const here = TILES[p.pos];
@@ -295,13 +282,7 @@ function stepMove(p, stepsLeft, prev) {
     doStep(p, headed !== undefined ? headed : options[0], stepsLeft);
     return;
   }
-  if (options.length > 1 && neighbors(p.pos).length >= 3 && p.human) {
-    state.phase = "dir";
-    state.pending = { seat: p.seat, tile: p.pos, options, stepsLeft, prev };
-    logLine("🔀 " + p.name + " 到路口，选方向（还剩 " + stepsLeft + " 步）");
-    broadcast();
-    return;
-  }
+  // intersections: random direction, no prompt (user 2026-12-18)
   const next = options[Math.floor(Math.random() * options.length)];
   doStep(p, next, stepsLeft);
 }
