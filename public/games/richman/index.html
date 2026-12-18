@@ -6,7 +6,6 @@
 <title>大富翁 · Richman</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -146,12 +145,12 @@ const SPECIALS = { 0:["start","起点","🏁"], 17:["jail","监狱","🚔"],
 /* One street = one name + one prosperity tier. Houses on a street
    are just door numbers; owning more of the same street raises rent. */
 const STREETS = [
-  { key:"binjiang", name:"滨江道", tier:"繁华", price:2400, group:"red" },
-  { key:"nanjing",  name:"南京路", tier:"繁华", price:2100, group:"orange" },
-  { key:"heping",   name:"和平路", tier:"热闹", price:1600, group:"yellow" },
-  { key:"youyi",    name:"友谊路", tier:"热闹", price:1500, group:"green" },
-  { key:"hongqiao", name:"红桥路", tier:"普通", price:1100, group:"blue" },
-  { key:"xiqing",   name:"西青路", tier:"安静", price:900,  group:"purple" },
+  { key:"binjiang", name:"滨江道", tier:"繁华", price:1200, group:"red" },
+  { key:"nanjing",  name:"南京路", tier:"繁华", price:1000, group:"orange" },
+  { key:"heping",   name:"和平路", tier:"热闹", price:800, group:"yellow" },
+  { key:"youyi",    name:"友谊路", tier:"热闹", price:750, group:"green" },
+  { key:"hongqiao", name:"红桥路", tier:"普通", price:550, group:"blue" },
+  { key:"xiqing",   name:"西青路", tier:"安静", price:450,  group:"purple" },
 ];
 function streetOf(col, row) {
   if (row === MID) return STREETS[0];          // horizontal avenue 滨江道
@@ -193,7 +192,7 @@ const PAWNS = ["🐶", "🐱", "🤖", "👽"];
 const NAMES = ["你", "朋友", "AI小蓝", "AI小粉"];
 const START_MONEY = 10000, SALARY = 1500, MAX_HOUSE = 3;
 const houseCost = tile => Math.round(tile.price * 0.5);
-const rentOf = (tile, houses) => Math.round(tile.price * [0.15, 0.6, 1.5, 3][houses]);
+const rentOf = (tile, houses) => Math.round(tile.price * [0.2, 0.7, 1.8, 3.5][houses]);
 // synergy: owning more of the same group + more houses in the group raises rent
 function synergyMult(pos) {
   const tile = TILES[pos], owner = state.owners[pos];
@@ -673,7 +672,7 @@ function render() {
   $("screen-home").classList.add("hidden");
   $("screen-lobby").classList.add("hidden");
   $("screen-game").classList.remove("hidden");
-  if (!scene3 && window.THREE) init3d();
+  if (!isoCanvas) init3d();
   sync3d();
   const cur = state.players[state.turn];
   $("players").innerHTML =
@@ -688,7 +687,6 @@ function render() {
     let html = "";
     if (tile.type === "land") {
       html = '<div class="bar" style="background:' + GROUPS[tile.group] + '"></div>' +
-        "<div>" + tile.name.replace(tile.street, "") + "</div>" +
         (state.roadblocks[i] ? '<div class="houses">🚧</div>' : "") +
         (state.mines[i] ? '<div class="houses">💣</div>' : "") +
         (owner === undefined
@@ -754,7 +752,7 @@ function render() {
       : "在 " + tile.name + " 盖房吗？$" + houseCost(tile);
     choice.innerHTML =
       '<button class="big" onclick="doDecide(true)">' +
-      (isFork ? "🔀 走捷径！" : isBuy ? "🏠 买！" : "🔨 盖！") + "</button>" +
+      (isFork ? "🔀 走捷径！" : isBuy ? "🏠 买！($" + tile.price + ")" : "🔨 盖！($" + houseCost(tile) + ")") + "</button>" +
       '<button class="big ghost" onclick="doDecide(false)">' +
       (isFork ? "🛣️ 走大路" : "不要") + "</button>";
   } else if (myTurn && state.phase === "roll" && state.players[mySeat].cards.length) {
@@ -776,267 +774,213 @@ function render() {
   $("log").scrollTop = $("log").scrollHeight;
 }
 
-/* ---------- 3D board view ---------- */
-let scene3, cam3, renderer3, pawns3 = [], tileMeshes = [], houseMeshes = {}, view3d = true;
-const PAWN_COLORS3 = [0x3b82f6, 0xec4899, 0x22c55e, 0xf97316];
-let camTarget3 = null;
-function tileXZ(i) {
-  const tile = TILES[i], s = 2.7;
-  return { x: (tile.col - 8.5) * s, z: (tile.row - 8.5) * s };
-}
-function textSprite3(text, bg) {
-  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192;
-  const g = cv.getContext("2d");
-  g.fillStyle = bg || "rgba(0,0,0,0.55)";
-  g.beginPath(); g.roundRect(16, 28, 480, 136, 40); g.fill();
-  g.fillStyle = "#fff"; g.font = "bold 80px sans-serif";
-  g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 256, 100);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(cv), transparent: true }));
-  sp.scale.set(3.4, 1.28, 1);
-  return sp;
-}
-function buildNeutral3(type, x, z) {
-  const g = new THREE.Group();
-  const box = (w, h, d, color, px, py, pz) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
-    m.position.set(px, py, pz); g.add(m); return m;
-  };
-  if (type === "hospital") {
-    box(2.6, 2.2, 2.2, 0xffffff, 0, 1.6, 0);
-    box(0.5, 1.4, 0.2, 0xef4444, 0, 1.9, 1.15);
-    box(1.4, 0.5, 0.2, 0xef4444, 0, 1.9, 1.15);
-    box(2.9, 0.3, 2.5, 0x38bdf8, 0, 2.85, 0);
-  } else if (type === "jail") {
-    box(2.6, 2.0, 2.2, 0x64748b, 0, 1.5, 0);
-    for (let i = -2; i <= 2; i++) box(0.14, 1.6, 0.14, 0x1e293b, i * 0.45, 1.4, 1.15);
-    box(2.9, 0.3, 2.5, 0x334155, 0, 2.65, 0);
-  } else if (type === "chance") {
-    box(0.35, 2.4, 0.35, 0xf59e0b, -1.1, 1.7, 0);
-    box(0.35, 2.4, 0.35, 0xf59e0b, 1.1, 1.7, 0);
-    box(2.7, 0.45, 0.45, 0xf59e0b, 0, 3.0, 0);
-  } else if (type === "tax") {
-    box(2.8, 0.35, 2.4, 0xe7e5e4, 0, 0.65, 0);
-    [-1, -0.33, 0.33, 1].forEach(px => box(0.32, 1.9, 0.32, 0xfafaf9, px, 1.75, 0.7));
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.9, 4),
-      new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-    roof.position.y = 3.15; roof.rotation.y = Math.PI / 4; g.add(roof);
-  } else if (type === "star") {
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.1),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207 }));
-    star.position.y = 2.2; g.add(star);
-    box(0.25, 1.6, 0.25, 0x92400e, 0, 1.1, 0);
-  } else if (type === "shop") {
-    box(2.6, 1.8, 2.2, 0xffedd5, 0, 1.4, 0);
-    box(3.0, 0.35, 2.6, 0xea580c, 0, 2.5, 0);
-    box(1.8, 0.7, 0.15, 0xfbbf24, 0, 1.9, 1.15);
-  } else if (type === "fork") {
-    box(0.3, 2.6, 0.3, 0x92400e, 0, 1.8, 0);
-    box(1.6, 0.45, 0.12, 0xa78bfa, 0.5, 2.7, 0);
-    box(1.6, 0.45, 0.12, 0xf59e0b, -0.5, 2.1, 0);
-  } else if (type === "start") {
-    box(0.3, 3.2, 0.3, 0x94a3b8, 0, 2.1, 0);
-    box(1.5, 0.9, 0.1, 0x22c55e, 0.8, 3.2, 0);
-  }
-  g.scale.set(0.62, 0.62, 0.62);
-  g.position.set(x, 0.4, z);
-  scene3.add(g);
-}
+/* ---------- isometric pseudo-3D board (2D canvas, no WebGL) ----------
+   Fixed 45-degree view, pan + follow only, no rotation. */
+let view3d = true, isoCanvas = null, isoCtx = null;
+const PAWN_COLORS3 = ["#3b82f6", "#ec4899", "#22c55e", "#f97316"];
+const isoCam = { x: 0, y: 0, zoom: 1, panning: false, panUntil: 0 };
+const isoPawns = [0,1,2,3].map(() => ({ x: null, y: null, tx: 0, ty: 0, lastPos: undefined }));
+const TW = 62, TH = 31; // tile diamond size at zoom 1
+function isoXY(col, row) { return { x: (col - row) * TW / 2, y: (col + row) * TH / 2 }; }
 function init3d() {
   const box = $("board3d");
-  scene3 = new THREE.Scene();
-  scene3.background = new THREE.Color(0x87ceeb);
-  scene3.fog = new THREE.Fog(0x87ceeb, 60, 140);
-  cam3 = new THREE.PerspectiveCamera(55, box.clientWidth / 340, 0.1, 300);
-  cam3.position.set(0, 26, 30);
-  renderer3 = new THREE.WebGLRenderer({ antialias: true });
-  renderer3.setPixelRatio(Math.min(devicePixelRatio || 1, 3));
-  renderer3.setSize(box.clientWidth, 340);
-  box.appendChild(renderer3.domElement);
-  scene3.add(new THREE.HemisphereLight(0xcfeaff, 0xffe0b3, 0.95));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-  sun.position.set(20, 34, 14); scene3.add(sun);
-  // island base
-  const island = new THREE.Mesh(new THREE.BoxGeometry(52, 2, 52),
-    new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 1 }));
-  island.position.y = -1.2; scene3.add(island);
-  const dirt = new THREE.Mesh(new THREE.BoxGeometry(52, 1, 52),
-    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 1 }));
-  dirt.position.y = -2.6; scene3.add(dirt);
-  // center park + fountain + trees
-  const fountain = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1, 20),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-  fountain.position.y = 0.3; scene3.add(fountain);
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2, r = 11 + (i % 3) * 4;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x78350f }));
-    trunk.position.set(Math.cos(a) * r, 0.7, Math.sin(a) * r); scene3.add(trunk);
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10),
-      new THREE.MeshStandardMaterial({ color: [0x22c55e, 0xff8fab, 0xffb02e][i % 3] }));
-    leaf.position.set(Math.cos(a) * r, 2.1, Math.sin(a) * r); scene3.add(leaf);
-  }
-  // tiles
-  TILES.forEach((tile, i) => {
-    const { x, z } = tileXZ(i);
-    const color = tile.type === "land" ? 0xffffff // unowned land is white; owner color when bought
-      : tile.type === "start" ? 0x22c55e : tile.type === "jail" ? 0x64748b
-      : tile.type === "hospital" ? 0xf8fafc : tile.type === "chance" ? 0xfacc15
-      : tile.type === "coupon" ? 0xf472b6 : tile.type === "road" ? 0x94a3b8
-      : tile.type === "star" ? 0xfbbf24 : tile.type === "shop" ? 0xfb923c
-      : tile.type === "fork" ? 0xa78bfa : 0xef4444;
-    let geo;
-    if (tile.type === "road") geo = new THREE.CylinderGeometry(1.25, 1.25, 0.7, 28); // circle
-    else if (tile.type === "coupon") geo = new THREE.CylinderGeometry(1.35, 1.35, 0.7, 6); // hexagon
-    else if (tile.type === "star") geo = new THREE.CylinderGeometry(1.35, 1.35, 0.7, 5); // pentagon base
-    else geo = new THREE.BoxGeometry(2.55, 0.7, 2.55); // square land
-    const m = new THREE.Mesh(geo,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.7 }));
-    m.position.set(x, 0.15, z); scene3.add(m);
-    tileMeshes.push(m);
-    const label = textSprite3(tile.type === "coupon" ? "🎟️" + tile.amount
-      : tile.icon ? tile.icon + tile.name : tile.name,
-      tile.type === "land" ? "rgba(120,53,15,0.75)" : "rgba(30,41,59,0.75)");
-    label.position.set(x, 1.7, z); scene3.add(label);
-    if (tile.type !== "land") buildNeutral3(tile.type, x, z);
+  isoCanvas = document.createElement("canvas");
+  isoCanvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none";
+  box.appendChild(isoCanvas);
+  isoCtx = isoCanvas.getContext("2d");
+  let last = null, pinch = 0;
+  const pts = new Map();
+  isoCanvas.addEventListener("pointerdown", e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    last = { x: e.clientX, y: e.clientY };
   });
-  // pawns: blocky characters
-  const pawnColors = PAWN_COLORS3;
-  for (let i = 0; i < 4; i++) {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 0.7),
-      new THREE.MeshStandardMaterial({ color: pawnColors[i] }));
-    body.position.y = 1.1; g.add(body);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85),
-      new THREE.MeshStandardMaterial({ color: 0xffd9b3 }));
-    head.position.y = 2.15; g.add(head);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.95),
-      new THREE.MeshStandardMaterial({ color: pawnColors[i] }));
-    cap.position.y = 2.7; g.add(cap);
-    const tag = textSprite3(PAWNS[i], "rgba(0,0,0,0.45)");
-    tag.scale.set(1.6, 0.6, 1); tag.position.y = 3.5; g.add(tag);
-    scene3.add(g);
-    pawns3.push({ g, pos: new THREE.Vector3(), hop: 0, from: null, to: null, t: 1 });
-  }
-  camTarget3 = new THREE.Vector3(0, 1, 0);
-  setupCamDrag();
-  animate3d();
+  isoCanvas.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) isoCam.zoom = Math.max(0.45, Math.min(2.2, isoCam.zoom * d / pinch));
+      pinch = d; last = null;
+    } else if (last) {
+      isoCam.x -= (e.clientX - last.x) / isoCam.zoom;
+      isoCam.y -= (e.clientY - last.y) / isoCam.zoom;
+      isoCam.panning = true; isoCam.panUntil = Date.now() + 4000;
+      last = { x: e.clientX, y: e.clientY };
+    }
+  });
+  const end = e => { pts.delete(e.pointerId); if (!pts.size) { last = null; pinch = 0; } };
+  isoCanvas.addEventListener("pointerup", end);
+  isoCanvas.addEventListener("pointercancel", end);
+  isoCanvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    isoCam.zoom = Math.max(0.45, Math.min(2.2, isoCam.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+  }, { passive: false });
+  const c = isoXY(8.5, 8.5); isoCam.x = c.x; isoCam.y = c.y;
+  requestAnimationFrame(drawIso);
 }
 function sync3d() {
-  if (!scene3 || !state) return;
+  if (!isoCanvas || !state) return;
   state.players.forEach((p, i) => {
-    const off = (i % 2) * 1.3 - 0.65, off2 = Math.floor(i / 2) * 1.3 - 0.65;
-    const pawn = pawns3[i];
-    pawn.path = pawn.path || [];
-    if (pawn.lastPos === undefined) {
-      const { x, z } = tileXZ(p.pos);
-      pawn.g.position.set(x + off, 0.5, z + off2);
-      pawn.lastPos = p.pos;
-    } else if (pawn.lastPos !== p.pos) {
-      {
-        // server broadcasts each step; walk to the new tile
-        const { x, z } = tileXZ(p.pos);
-        pawn.path = [new THREE.Vector3(x + off, 0.5, z + off2)];
+    const t = TILES[p.pos], c = isoXY(t.col, t.row);
+    const off = { x: (i % 2) * 16 - 8, y: Math.floor(i / 2) * 8 - 4 };
+    const pw = isoPawns[i];
+    pw.tx = c.x + off.x; pw.ty = c.y + off.y;
+    if (pw.x === null) { pw.x = pw.tx; pw.y = pw.ty; }
+    pw.lastPos = p.pos;
+  });
+}
+function diamond(g, x, y, w, h) {
+  g.beginPath();
+  g.moveTo(x, y - h / 2); g.lineTo(x + w / 2, y); g.lineTo(x, y + h / 2); g.lineTo(x - w / 2, y);
+  g.closePath();
+}
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, ((n >> 16) & 255) * f), gg = Math.min(255, ((n >> 8) & 255) * f),
+        b = Math.min(255, (n & 255) * f);
+  return "rgb(" + (r|0) + "," + (gg|0) + "," + (b|0) + ")";
+}
+function drawIso() {
+  requestAnimationFrame(drawIso);
+  if (!view3d || !isoCtx) return;
+  const box = $("board3d"), dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  if (isoCanvas.width !== W * dpr) { isoCanvas.width = W * dpr; isoCanvas.height = H * dpr; }
+  const g = isoCtx;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#7dd3fc"); sky.addColorStop(1, "#e0f2fe");
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  // pawn easing + camera follow
+  let walking = null;
+  isoPawns.forEach((pw, i) => {
+    if (pw.x === null) return;
+    const dx = pw.tx - pw.x, dy = pw.ty - pw.y;
+    if (Math.abs(dx) + Math.abs(dy) > 1) {
+      pw.x += dx * 0.14; pw.y += dy * 0.14; pw.hop = Math.abs(Math.sin(Date.now() / 90)) * 7;
+      if (!walking) walking = pw;
+    } else pw.hop = 0;
+  });
+  if (state && Date.now() > isoCam.panUntil) {
+    const cur = walking || isoPawns[state.turn];
+    if (cur && cur.x !== null) {
+      isoCam.x += (cur.x - isoCam.x) * 0.06;
+      isoCam.y += (cur.y - isoCam.y) * 0.06;
+    }
+  }
+  g.translate(W / 2, H / 2);
+  g.scale(isoCam.zoom, isoCam.zoom);
+  g.translate(-isoCam.x, -isoCam.y);
+  // island base
+  const c00 = isoXY(-1.2, -1.2), c10 = isoXY(GRID + 0.2, -1.2),
+        c11 = isoXY(GRID + 0.2, GRID + 0.2), c01 = isoXY(-1.2, GRID + 0.2);
+  g.beginPath();
+  g.moveTo(c00.x, c00.y); g.lineTo(c10.x, c10.y); g.lineTo(c11.x, c11.y + 26);
+  g.lineTo(c01.x, c01.y + 26); g.closePath();
+  g.fillStyle = "#b45309"; g.fill();
+  g.beginPath();
+  g.moveTo(c00.x, c00.y); g.lineTo(c10.x, c10.y); g.lineTo(c11.x, c11.y); g.lineTo(c01.x, c01.y);
+  g.closePath(); g.fillStyle = "#86efac"; g.fill();
+  // draw cells back-to-front
+  const cells = [];
+  for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++)
+    cells.push({ col: c, row: r, idx: COORD_INDEX[c + "," + r] });
+  cells.sort((a, b) => (a.col + a.row) - (b.col + b.row));
+  const specialColor = { start:"#22c55e", jail:"#94a3b8", hospital:"#f8fafc", tax:"#fca5a5",
+    shop:"#fdba74", chance:"#fde047", coupon:"#f9a8d4", star:"#fcd34d", road:"#cbd5e1", fork:"#c4b5fd" };
+  cells.forEach(cell => {
+    const { x, y } = isoXY(cell.col, cell.row);
+    if (cell.idx === undefined) {
+      // city block: grass + deterministic trees
+      diamond(g, x, y, TW - 3, TH - 2);
+      g.fillStyle = (cell.col + cell.row) % 2 ? "#4ade80" : "#5eead4"; g.fill();
+      const seed = (cell.col * 31 + cell.row * 17) % 5;
+      if (seed < 3) {
+        const tx = x + (seed - 1) * 12, ty = y - 2;
+        g.fillStyle = "#92400e"; g.fillRect(tx - 2, ty - 8, 4, 9);
+        g.beginPath(); g.arc(tx, ty - 15, 9, 0, 7);
+        g.fillStyle = ["#16a34a", "#f472b6", "#f59e0b"][seed]; g.fill();
       }
-      pawn.lastPos = p.pos;
+      return;
     }
-    pawn.g.visible = !p.bankrupt;
-  });
-  // tile color = owner color, white if unowned
-  TILES.forEach((tile, i) => {
-    if (tile.type !== "land" || !tileMeshes[i]) return;
-    const owner = state.owners[i];
-    tileMeshes[i].material.color.setHex(
-      owner === null || owner === undefined ? 0xffffff : PAWN_COLORS3[owner]);
-  });
-  // houses
-  Object.keys(houseMeshes).forEach(k => {
-    const want = state.houses[k] || 0;
-    if (houseMeshes[k].length !== want) {
-      houseMeshes[k].forEach(m => scene3.remove(m));
-      delete houseMeshes[k];
+    const tile = TILES[cell.idx];
+    let top = "#ffffff";
+    if (tile.type === "land") {
+      const owner = state && state.owners[cell.idx];
+      top = owner === null || owner === undefined ? "#fffbeb" : PAWN_COLORS3[owner];
+    } else top = specialColor[tile.type] || "#e2e8f0";
+    // sides
+    g.beginPath();
+    g.moveTo(x - TW/2 + 1, y); g.lineTo(x, y + TH/2 - 1); g.lineTo(x, y + TH/2 + 7);
+    g.lineTo(x - TW/2 + 1, y + 8); g.closePath();
+    g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.72); g.fill();
+    g.beginPath();
+    g.moveTo(x + TW/2 - 1, y); g.lineTo(x, y + TH/2 - 1); g.lineTo(x, y + TH/2 + 7);
+    g.lineTo(x + TW/2 - 1, y + 8); g.closePath();
+    g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.55); g.fill();
+    diamond(g, x, y, TW - 2, TH - 1);
+    g.fillStyle = top; g.fill();
+    g.strokeStyle = "rgba(0,0,0,0.12)"; g.stroke();
+    if (tile.type === "land") {
+      // street color stripe on the back edge
+      g.beginPath();
+      g.moveTo(x - TW/2 + 4, y - 1); g.lineTo(x, y - TH/2 + 2); g.lineTo(x + TW/2 - 4, y - 1);
+      g.lineWidth = 4; g.strokeStyle = GROUPS[tile.group]; g.stroke(); g.lineWidth = 1;
+      const houses = state ? (state.houses[cell.idx] || 0) : 0;
+      for (let h = 0; h < houses; h++) {
+        const hx = x + (h - 1) * 15, hy = y - 4;
+        g.fillStyle = "#fff7ed"; g.fillRect(hx - 6, hy - 11, 12, 11);
+        g.beginPath(); g.moveTo(hx - 8, hy - 11); g.lineTo(hx, hy - 19); g.lineTo(hx + 8, hy - 11);
+        g.closePath(); g.fillStyle = "#dc2626"; g.fill();
+      }
+      if (state && state.roadblocks[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🚧", x, y + 4); }
+      if (state && state.mines[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("💣", x, y + 4); }
+    } else {
+      g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(tile.type === "coupon" ? "🎟️" : tile.icon, x, y - 3);
+      g.font = "bold 10px sans-serif"; g.fillStyle = "#1e293b";
+      g.fillText(tile.type === "coupon" ? tile.amount : tile.name, x, y + 11);
     }
   });
-  Object.keys(state.houses).forEach(k => {
-    const want = state.houses[k] || 0;
-    if (!want || houseMeshes[k]) return;
-    const { x, z } = tileXZ(+k);
-    houseMeshes[k] = [];
-    for (let h = 0; h < want; h++) {
-      const house = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 1),
-        new THREE.MeshStandardMaterial({ color: 0xfff7ed }));
-      base.position.y = 0.45; house.add(base);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.7, 4),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-      roof.position.y = 1.25; roof.rotation.y = Math.PI / 4; house.add(roof);
-      const len = Math.hypot(x, z) || 1, ox = x / len, oz = z / len;
-      // houses in a row along the inner edge of the tile
-      house.scale.set(0.8, 0.8, 0.8);
-      house.position.set(x - ox * 1.25 - oz * (h - 1) * 1.15, 0.5,
-                         z - oz * 1.25 + ox * (h - 1) * 1.15);
-      scene3.add(house);
-      houseMeshes[k].push(house);
-    }
+  // one street sign per street
+  STREETS.forEach(st => {
+    const idxs = TILES.map((tl, i) => tl.type === "land" && tl.street === st.name ? i : -1)
+      .filter(i => i >= 0);
+    if (!idxs.length) return;
+    const t = TILES[idxs[Math.floor(idxs.length / 2)]];
+    const { x, y } = isoXY(t.col, t.row);
+    const label = st.name + " $" + st.price;
+    g.font = "bold 13px sans-serif";
+    const w = g.measureText(label).width + 16;
+    g.fillStyle = "#78350f"; g.fillRect(x - 1.5, y - 34, 3, 30);
+    g.beginPath(); g.roundRect(x - w / 2, y - 56, w, 23, 7);
+    g.fillStyle = "rgba(120,53,15,0.92)"; g.fill();
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(label, x, y - 44);
   });
-}
-const camDrag = { yaw: 0, dist: 15, height: 15, panning: false }; // partial viewport
-function setupCamDrag() {
-  const box = $("board3d");
-  let last = null, moved = 0;
-  box.style.touchAction = "none";
-  box.addEventListener("pointerdown", e => { last = { x: e.clientX, y: e.clientY }; moved = 0; });
-  box.addEventListener("pointermove", e => {
-    if (!last) return;
-    const dx = e.clientX - last.x, dy = e.clientY - last.y;
-    last = { x: e.clientX, y: e.clientY };
-    moved += Math.abs(dx) + Math.abs(dy);
-    // drag = pan the map; camera angle stays fixed
-    camDrag.panning = true;
-    camTarget3.x -= dx * 0.045;
-    camTarget3.z -= dy * 0.045;
-  });
-  const end = () => { last = null; setTimeout(() => camDrag.panning = false, 4000); };
-  box.addEventListener("pointerup", end);
-  box.addEventListener("pointercancel", end);
-  box.addEventListener("wheel", e => {
-    e.preventDefault();
-    camDrag.dist = Math.max(10, Math.min(36, camDrag.dist + e.deltaY * 0.02));
-    camDrag.height = Math.max(8, Math.min(36, camDrag.height + e.deltaY * 0.02));
-  }, { passive: false });
-}
-function animate3d() {
-  requestAnimationFrame(animate3d);
-  if (!view3d) return;
-  const dt = 0.016;
-  pawns3.forEach(pawn => {
-    if (!pawn.path || !pawn.path.length) return;
-    if (!pawn.from) { pawn.from = pawn.g.position.clone(); pawn.t = 0; }
-    pawn.t = Math.min(1, pawn.t + dt * 2.6); // ~0.38s per tile
-    pawn.g.position.lerpVectors(pawn.from, pawn.path[0], pawn.t);
-    pawn.g.position.y = 0.5 + Math.sin(pawn.t * Math.PI) * 0.55; // small step hop
-    if (pawn.t >= 1) { pawn.path.shift(); pawn.from = null; pawn.t = 0; }
-  });
+  // pawns (blocky people)
   if (state) {
-    const walking = pawns3.find(pw => pw.path && pw.path.length);
-    const cur = (walking || pawns3[state.turn]).g.position;
-    if (!camDrag.panning) camTarget3.lerp(cur, walking ? 0.09 : 0.04);
-    const want = new THREE.Vector3(
-      camTarget3.x + Math.sin(camDrag.yaw) * camDrag.dist,
-      camDrag.height,
-      camTarget3.z + Math.cos(camDrag.yaw) * camDrag.dist);
-    cam3.position.lerp(want, 0.12);
-    cam3.lookAt(camTarget3.x, 0.5, camTarget3.z);
+    const order = state.players.map((p, i) => i)
+      .sort((a, b) => isoPawns[a].y - isoPawns[b].y);
+    order.forEach(i => {
+      const p = state.players[i], pw = isoPawns[i];
+      if (p.bankrupt || pw.x === null) return;
+      const x = pw.x, y = pw.y - (pw.hop || 0);
+      g.beginPath(); g.ellipse(pw.x, pw.y + 6, 13, 5, 0, 0, 7);
+      g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
+      g.fillStyle = PAWN_COLORS3[i]; g.fillRect(x - 8, y - 24, 16, 18); // body
+      g.fillStyle = "#ffd9b3"; g.fillRect(x - 7, y - 38, 14, 14);        // head
+      g.fillStyle = PAWN_COLORS3[i]; g.fillRect(x - 8, y - 42, 16, 6);   // cap
+      g.font = "15px sans-serif"; g.textAlign = "center";
+      g.fillText(PAWNS[i], x, y - 48);
+      if (state.turn === i) {
+        g.beginPath(); g.arc(x, y - 62 + Math.sin(Date.now() / 250) * 3, 4, 0, 7);
+        g.fillStyle = "#facc15"; g.fill();
+      }
+    });
   }
-  const box = $("board3d");
-  if (box.clientWidth && renderer3.domElement.width !== box.clientWidth * devicePixelRatio) {
-    renderer3.setSize(box.clientWidth, 340);
-    cam3.aspect = box.clientWidth / box.clientHeight;
-    cam3.updateProjectionMatrix();
-  }
-  renderer3.render(scene3, cam3);
 }
 
 /* ---------- wiring ---------- */
@@ -1045,10 +989,9 @@ $("btn-view").onclick = () => {
   view3d = !view3d;
   $("board3d").style.display = view3d ? "" : "none";
   $("board").style.display = view3d ? "none" : "";
-  $("btn-view").textContent = view3d ? "🗺️ 切换平面地图" : "🧊 切换3D地图";
+  $("btn-view").textContent = view3d ? "🗺️ 切换平面地图" : "🧊 切换立体地图";
 };
-if (window.THREE) $("board").style.display = "none";
-else { view3d = false; $("board3d").style.display = "none"; }
+$("board").style.display = "none";
 $("btn-roll").onclick = doRoll;
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
 $("btn-create").onclick = () => {
