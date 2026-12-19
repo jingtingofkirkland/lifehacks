@@ -143,7 +143,7 @@
     <div style="height:14px"></div>
     <div style="display:flex;gap:8px;margin-bottom:10px">
       <button class="big" id="btn-class-mage" style="flex:1">🧙 法师</button>
-      <button class="big ghost" id="btn-class-priest" style="flex:1">⛪ 牧师</button>
+      <button class="big ghost" id="btn-class-priest" style="flex:1">🙏 牧师</button>
     </div>
     <button class="big ghost" id="btn-solo-ai">🤖 单人 vs AI（对方用另一职业）</button>
   </div>
@@ -278,9 +278,9 @@ const CARDS = {
   arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:1, cost:2, kind:"aoe", dmg:1 },
   missiles: { name:"奥术飞弹", icon:"✨", desc:"随机3发各1点", count:2, cost:1, kind:"missiles", dmg:3 },
   flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-4血", count:1, cost:7, kind:"aoe", dmg:4 },
-  northshire:{ name:"北郡牧师", icon:"⛪", desc:"随从 1/3 治疗摸牌", count:0, cost:1, kind:"minion", atk:1, hp:3 },
+  northshire:{ name:"北郡牧师", icon:"🙏", desc:"随从 1/3 治疗摸牌", count:0, cost:1, kind:"minion", atk:1, hp:3 },
   mindvision:{ name:"心灵视界", icon:"👁️", desc:"复制对方一张手牌", count:0, cost:1, kind:"copy_hand" },
-  pwshield: { name:"真言术·盾", icon:"🛡️", desc:"随从+2血 摸1张", count:0, cost:1, kind:"buff_draw", target:"friendly_minion" },
+  pwshield: { name:"真言术·盾", icon:"🛡️", desc:"随从+2血 摸1张", count:0, cost:1, kind:"buff_draw", target:"any_minion" },
   smite:    { name:"神圣惩击", icon:"☀️", desc:"任意目标 2点", count:0, cost:1, kind:"spell", target:"any", dmg:2 },
   pain:     { name:"暗言术·痛", icon:"🌑", desc:"消灭攻≤3随从", count:0, cost:2, kind:"destroy", target:"opp_minion", maxAtk:3 },
   thoughtsteal:{ name:"思维窃取", icon:"🧠", desc:"复制对方牌库2张", count:0, cost:3, kind:"copy_deck" },
@@ -409,7 +409,7 @@ function healMinion(role, idx, amt) {
   if (m.hp > before) {
     ["host","guest"].forEach(r => {
       const n = state.board[r].filter(x => x && x.cardId === "northshire").length;
-      for (let k = 0; k < n; k++) { drawCards(r, 1); logLine(r, "⛪ 北郡牧师：治疗摸1张"); }
+      for (let k = 0; k < n; k++) { drawCards(r, 1); logLine(r, "🙏 北郡牧师：治疗摸1张"); }
     });
   }
 }
@@ -818,8 +818,8 @@ function validTargetsFor(def, me) {
       state.board[opp].forEach((m, i) => { if (m) list.push({ side: "minion", role: opp, index: i }); });
   } else if (def.target === "opp_minion") {
     state.board[opp].forEach((m, i) => { if (m) list.push({ side: "minion", role: opp, index: i }); });
-  } else if (def.target === "friendly_minion") {
-    state.board[me].forEach((m, i) => { if (m) list.push({ side: "minion", role: me, index: i }); });
+  } else if (def.target === "any_minion") {
+    [me, opp].forEach(r => state.board[r].forEach((m, i) => { if (m) list.push({ side: "minion", role: r, index: i }); }));
   } else if (def.target === "friendly") {
     list.push({ side: "hero", role: me });
     state.board[me].forEach((m, i) => { if (m) list.push({ side: "minion", role: me, index: i }); });
@@ -923,6 +923,8 @@ function render() {
     el.classList.toggle("targetable", isTargetable({ side: "hero", role }));
     el.classList.toggle("selected",
       !!(selected && selected.kind === "hero" && role === me));
+    el.querySelector(".avatar").textContent =
+      state.classes && state.classes[role] === "priest" ? "🙏" : "🧙";
     el.querySelector(".turn-tag").textContent =
       state.turn === role ? "▶️" : "";
     el.onclick = () => {
