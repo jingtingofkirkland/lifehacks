@@ -97,7 +97,7 @@
       <button id="btn-roll" disabled style="flex:0 0 84px;border:none;border-radius:16px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#451a03;font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35)">GO<div id="go-dice" style="font-size:20px">🎲</div></button>
       <div class="choice" id="choice" style="flex:1;min-width:0"></div>
     </div>
-    <div id="dice-overlay" style="display:none;position:fixed;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="font-size:110px;filter:drop-shadow(0 12px 24px rgba(0,0,0,.45))">🎲</div></div>
+    <div id="dice-overlay" style="display:none;position:fixed;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="display:flex;gap:18px"></div></div>
     <div class="log" id="log"></div>
   </div>
 </div>
@@ -592,15 +592,24 @@ function showDiceOverlay() {
   shownDiceSeq = ld.seq;
   const ov = $("dice-overlay"), face = $("dice-face");
   ov.style.display = "flex";
+  const pipMap = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+  const drawDice = vals => {
+    face.innerHTML = vals.map(v =>
+      '<div style="width:118px;height:118px;background:#fff;border-radius:24px;box-shadow:0 16px 36px rgba(0,0,0,.5);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:16px;box-sizing:border-box">' +
+      [0,1,2,3,4,5,6,7,8].map(k =>
+        '<div style="display:flex;align-items:center;justify-content:center">' +
+        (pipMap[v].includes(k) ? '<div style="width:24px;height:24px;border-radius:50%;background:' + (v===1?'#dc2626':'#1e293b') + '"></div>' : '') +
+        '</div>').join("") + '</div>').join("");
+  };
   let ticks = 0;
   const spin = setInterval(() => {
-    face.textContent = ld.values.map(() => DICE_FACES[Math.floor(Math.random()*6)]).join(" ");
-    face.style.transform = "rotate(" + (Math.random()*40-20) + "deg) scale(" + (0.9+Math.random()*0.3) + ")";
+    drawDice(ld.values.map(() => 1 + Math.floor(Math.random()*6)));
+    face.style.transform = "rotate(" + (Math.random()*24-12) + "deg) scale(" + (0.92+Math.random()*0.16) + ")";
     if (++ticks > 7) {
       clearInterval(spin);
-      face.textContent = ld.values.map(v => DICE_FACES[v-1]).join(" ");
-      face.style.transform = "scale(1.15)";
-      setTimeout(() => { ov.style.display = "none"; }, 650);
+      drawDice(ld.values);
+      face.style.transform = "scale(1.12)";
+      setTimeout(() => { ov.style.display = "none"; }, 700);
     }
   }, 80);
 }
@@ -1185,12 +1194,18 @@ function drawIso() {
     order.forEach(i => {
       const p = state.players[i], pw = isoPawns[i];
       if (p.bankrupt || pw.x === null) return;
-      const x = pw.x + (i - 1.5) * 13, y = pw.y - (pw.hop || 0) + (i % 2) * 4;
+      const same = state.players.filter(q => !q.bankrupt && q.pos === p.pos);
+      const si = same.findIndex(q => q.seat === i);
+      const off = same.length > 1 ? (si - (same.length - 1) / 2) * 16 : 0;
+      const x = pw.x + off, y = pw.y - (pw.hop || 0) + (same.length > 1 ? (si % 2) * 5 : 0);
       g.beginPath(); g.ellipse(pw.x, pw.y + 6, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
       const pim = pawnImgs[i];
       if (pim && pim.complete && pim.naturalWidth) {
-        const ph = 52, pw2 = ph * pim.naturalWidth / pim.naturalHeight;
+        // uniform box for every pawn so sizes match
+        const boxW = 38, boxH = 52;
+        const sc = Math.min(boxW / pim.naturalWidth, boxH / pim.naturalHeight);
+        const pw2 = pim.naturalWidth * sc, ph = pim.naturalHeight * sc;
         g.drawImage(pim, x - pw2 / 2, y - ph + 6, pw2, ph);
       } else {
         g.font = "26px sans-serif"; g.textAlign = "center";
