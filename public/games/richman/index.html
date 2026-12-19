@@ -309,6 +309,18 @@ function stepMove(p, stepsLeft, prev) {
   let options = neighbors(p.pos).filter(n => n !== prev);
   if (!options.length) options = neighbors(p.pos);
   if (prev === -1) {
+    // standing on an intersection: random direction too (no U-turn)
+    if (neighbors(p.pos).length >= 3) {
+      const here0 = TILES[p.pos];
+      const noU = options.filter(n => {
+        const b = TILES[n];
+        return !((b.col - here0.col) === -(p.heading ? p.heading[0] : 1) &&
+                 (b.row - here0.row) === -(p.heading ? p.heading[1] : 0));
+      });
+      const pool = noU.length ? noU : options;
+      doStep(p, pool[Math.floor(Math.random() * pool.length)], stepsLeft);
+      return;
+    }
     // first step of a turn: keep heading, no direction prompt
     const here = TILES[p.pos];
     const headed = options.find(n => {
