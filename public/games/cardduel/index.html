@@ -179,6 +179,7 @@
     </div>
     <div class="status" id="turn-status"></div>
     <div class="hand" id="hand"></div>
+    <button class="big" id="btn-power" disabled style="background:linear-gradient(180deg,#f97316,#dc2626);color:#fff">🔥 火焰冲击（2费·1点）</button>
     <button class="big" id="btn-end" disabled>结束回合</button>
     <div class="log" id="log"></div>
   </div>
@@ -251,27 +252,27 @@ const CARDS = {
   // 随从 minions: atk/hp, attack next turn, max 2 on board
   soldier:  { name:"小兵", icon:"🥷", desc:"随从 1/2", count:2, cost:1, kind:"minion", atk:1, hp:2 },
   scout:  { name:"斥候", icon:"🏃", desc:"随从 2/1", count:2, cost:1, kind:"minion", atk:2, hp:1 },
-  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/2", count:2, cost:2, kind:"minion", atk:2, hp:2 },
-  shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/3 嘲讽", count:2, cost:2, kind:"minion", atk:2, hp:3, taunt:true },
-  knight:   { name:"骑士", icon:"🤺", desc:"随从 4/4", count:2, cost:3, kind:"minion", atk:4, hp:4 },
+  archer:   { name:"弓箭手", icon:"🧝", desc:"随从 2/3", count:2, cost:2, kind:"minion", atk:2, hp:3 },
+  shieldbearer: { name:"盾兵", icon:"🛡️", desc:"随从 2/2 嘲讽", count:2, cost:2, kind:"minion", atk:2, hp:2, taunt:true },
+  knight:   { name:"骑士", icon:"🤺", desc:"随从 3/4", count:2, cost:3, kind:"minion", atk:3, hp:4 },
   giant:    { name:"水元素", icon:"💧", desc:"随从 3/6 冻结攻击者", count:2, cost:4, kind:"minion", atk:3, hp:6 },
-  cleric:   { name:"守卫", icon:"💂", desc:"随从 3/4 嘲讽", count:2, cost:3, kind:"minion", atk:3, hp:4, taunt:true },
-  engineer: { name:"工程师", icon:"🔧", desc:"战吼：摸1张牌", count:2, cost:2, kind:"minion", atk:1, hp:2, battlecry:"draw" },
+  cleric:   { name:"守卫", icon:"💂", desc:"随从 3/3 嘲讽", count:2, cost:3, kind:"minion", atk:3, hp:3, taunt:true },
+  engineer: { name:"工程师", icon:"🔧", desc:"随从 1/1 战吼摸1", count:2, cost:2, kind:"minion", atk:1, hp:1, battlecry:"draw" },
   yeti:     { name:"雪人", icon:"⛄", desc:"随从 4/5", count:2, cost:4, kind:"minion", atk:4, hp:5 },
   ogre:     { name:"食人魔", icon:"👹", desc:"随从 6/7", count:1, cost:6, kind:"minion", atk:6, hp:7 },
   sheep:    { name:"绵羊", icon:"🐑", desc:"随从 1/1", count:0, cost:1, kind:"minion", atk:1, hp:1 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
   sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:0, cost:1, kind:"weapon", atk:2, dur:1 },
-  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:3, kind:"weapon", atk:3, dur:2 },
+  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:2, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
-  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 3点", count:2, cost:3, kind:"spell", target:"any", dmg:3 },
-  frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 2点+冻结", count:2, cost:2, kind:"spell", target:"any", dmg:2, freeze:true },
+  fireball: { name:"火球术", icon:"🔥", desc:"任意目标 6点", count:2, cost:4, kind:"spell", target:"any", dmg:6 },
+  frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 3点+冻结", count:2, cost:2, kind:"spell", target:"any", dmg:3, freeze:true },
   polymorph:{ name:"变形术", icon:"🐑", desc:"随从变1/1绵羊", count:1, cost:4, kind:"spell", target:"opp_minion", poly:true },
   // 策略/过牌 strategy & draw
-  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:2, cost:2, kind:"draw", draw:2 },
+  wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:2, cost:3, kind:"draw", draw:2 },
   // AOE 群攻 (classic blue/white style)
   arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:1, cost:2, kind:"aoe", dmg:1 },
-  flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-2血", count:1, cost:4, kind:"aoe", dmg:2 },
+  flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-4血", count:1, cost:7, kind:"aoe", dmg:4 },
 };
 
 /* ============================================================
@@ -333,11 +334,12 @@ function hostStartGame() {
   state = { decks: { host: buildDeck(), guest: buildDeck() },
             discards: { host: [], guest: [] },
             hands: { host: [], guest: [] },
-            hp: { host: 25, guest: 25 },
+            hp: { host: 30, guest: 30 }, // standard 30 hp
             shield: { host: 0, guest: 0 },
             weapons: { host: null, guest: null },
             board: { host: [null, null, null], guest: [null, null, null] },
             heroAttacked: { host: false, guest: false }, heroFrozen: { host: false, guest: false },
+            heroPowerUsed: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
             turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null };
@@ -348,10 +350,11 @@ function hostStartGame() {
   broadcast();
 }
 function beginTurn(role) {
+  if (state.heroPowerUsed) state.heroPowerUsed[role] = false;
   state.heroAttacked[role] = !!(state.heroFrozen && state.heroFrozen[role]);
   if (state.heroFrozen) state.heroFrozen[role] = false;
   state.board[role].forEach(m => { if (m) m.canAttack = !m.frozen; });
-  state.energyMax[role] = Math.min(8, state.energyMax[role] + 1);
+  state.energyMax[role] = Math.min(10, state.energyMax[role] + 1);
   state.energy[role] = state.energyMax[role];
   drawCards(role, 1);
   logLine(role, "回合开始，摸 1 张，能量 " + state.energy[role] + "/" + state.energyMax[role]);
@@ -476,6 +479,18 @@ function hostPlayCard(role, handIndex, target) {
   broadcast();
 }
 // attacker: {side:'hero'|'minion', index?}; target like applyTargetDamage
+function hostHeroPower(role, target) { // mage fireblast: 2 mana, 1 damage, any target
+  if (!state || state.turn !== role || state.winner) return;
+  state.heroPowerUsed = state.heroPowerUsed || { host: false, guest: false };
+  if (state.heroPowerUsed[role] || state.energy[role] < 2 || !target) return;
+  state.heroPowerUsed[role] = true;
+  state.energy[role] -= 2;
+  state.lastHit = { seq: Date.now() + Math.random(), fromRole: role, fromSide: "hero",
+    toRole: target.role, toSide: target.side, toIndex: target.index, dmg: 1 };
+  logLine(role, "🔥 火焰冲击，造成 1 点");
+  applyTargetDamage(role, target, 1);
+  broadcast();
+}
 function hostAttack(role, attacker, target) {
   if (!state || state.turn !== role || state.winner) return;
   const opp = other(role);
@@ -667,6 +682,7 @@ function isTargetable(target) {
     return validTargetsFor(def, me).some(t =>
       t.side === target.side && t.role === target.role && t.index === target.index);
   }
+  if (selected.kind === "power") return true; // fireblast: any target
   // hero/minion attack: opponent side, taunt first
   if (target.role !== other(me)) return false;
   const hasTaunt = state.board[other(me)].some(m => m && m.taunt);
@@ -681,6 +697,7 @@ function doAction(action) {
   selected = null;
   if (localMode || isHost) {
     if (action.type === "play") hostPlayCard(myRole(), action.handIndex, action.target);
+    else if (action.type === "power") hostHeroPower(myRole(), action.target);
     else hostAttack(myRole(), action.attacker, action.target);
   } else {
     send(action.type, action);
@@ -690,6 +707,8 @@ function onTargetClick(target) {
   if (!selected || !isTargetable(target)) return;
   if (selected.kind === "card") {
     doAction({ type: "play", handIndex: selected.handIndex, target });
+  } else if (selected.kind === "power") {
+    doAction({ type: "power", target });
   } else {
     doAction({ type: "attack",
                attacker: { side: selected.kind, index: selected.boardIndex },
@@ -781,6 +800,9 @@ function render() {
         ? "你的回合：点牌出牌，点英雄/绿框随从攻击"
         : "等对手…";
   $("btn-end").disabled = state.turn !== me || !!state.winner;
+  const bp = $("btn-power");
+  if (bp) bp.disabled = !(state.turn === me && !state.winner && state.energy[me] >= 2 &&
+    !(state.heroPowerUsed && state.heroPowerUsed[me]));
   const handBox = $("hand");
   handBox.innerHTML = "";
   state.hands[me].forEach((cardId, idx) => {
@@ -881,6 +903,8 @@ transport.onMessage = (msg) => {
     render();
   } else if (msg.type === "play" && isHost) {
     hostPlayCard("guest", msg.handIndex, msg.target);
+  } else if (msg.type === "power" && isHost) {
+    hostHeroPower("guest", msg.target);
   } else if (msg.type === "attack" && isHost) {
     hostAttack("guest", msg.attacker, msg.target);
   } else if (msg.type === "rematch" && isHost) {
@@ -924,8 +948,8 @@ function aiDecide() {
   const weaponAtk = state.weapons.guest && !state.heroAttacked.guest
     ? state.weapons.guest.atk : 0;
   let burn = 0;
-  if (afford("fireball") >= 0) burn += 3;
-  if (afford("frostbolt") >= 0) burn += 2;
+  if (afford("fireball") >= 0) burn += 6;
+  if (afford("frostbolt") >= 0) burn += 3;
   const lethal = boardAtk + weaponAtk + burn >= state.hp.host && !taunts.length;
   // 1) burn for lethal, or fireball face when foe is low
   if (lethal || state.hp.host <= 6) {
@@ -938,7 +962,7 @@ function aiDecide() {
   // 2) AOE when it clears real value
   const aoeValue = dmg => foeList.filter(x => x.m.hp <= dmg).length;
   let i = afford("flame");
-  if (i >= 0 && (aoeValue(2) >= 2 || foeList.reduce((s, x) => s + x.m.atk, 0) >= 7))
+  if (i >= 0 && (aoeValue(4) >= 2 || foeList.reduce((s, x) => s + x.m.atk, 0) >= 7))
     return () => hostPlayCard("guest", i);
   i = afford("arcane");
   if (i >= 0 && aoeValue(1) >= 2) return () => hostPlayCard("guest", i);
@@ -951,7 +975,7 @@ function aiDecide() {
       { side: "minion", role: "host", index: big.i });
   }
   // 4) efficient removal: kill a 3+ atk minion without much overkill
-  for (const [id, dmg] of [["frostbolt", 2], ["fireball", 3]]) {
+  for (const [id, dmg] of [["frostbolt", 3], ["fireball", 6]]) {
     i = afford(id);
     if (i < 0) continue;
     const tgt = foeList.filter(x => x.m.hp <= dmg && x.m.atk >= 3)
@@ -995,10 +1019,12 @@ function aiDecide() {
     }
     return () => hostAttack("guest", a.from, { role: "host", side: "hero" });
   }
-  // 7) leftover burn to face if nothing else
-  i = afford("frostbolt");
-  if (i >= 0 && energy >= 4)
-    return () => hostPlayCard("guest", i, { side: "hero", role: "host" });
+  // 7) hero power ping: kill a 1hp minion, else face
+  if (energy >= 2 && !(state.heroPowerUsed && state.heroPowerUsed.guest)) {
+    const one = foeList.filter(x => x.m.hp === 1).sort((a, b) => b.m.atk - a.m.atk)[0];
+    if (one) return () => hostHeroPower("guest", { side: "minion", role: "host", index: one.i });
+    if (energy >= 4) return () => hostHeroPower("guest", { side: "hero", role: "host" });
+  }
   return null;
 }
 
@@ -1026,6 +1052,11 @@ $("btn-end").onclick = () => {
     hostEndTurn("host");
   } else if (isHost) hostEndTurn("host");
   else send("endturn", {});
+};
+$("btn-power").onclick = () => {
+  if (!state || state.turn !== myRole()) return;
+  selected = (selected && selected.kind === "power") ? null : { kind: "power" };
+  render();
 };
 $("btn-solo-ai").onclick = () => startLocal("ai");
 setInterval(() => {
