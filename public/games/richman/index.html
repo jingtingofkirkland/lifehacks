@@ -222,7 +222,7 @@ function neighbors(i) {
 }
 const N = TILES.length;
 const PAWNS = ["🐶", "🐱", "🤖", "👽"];
-const NAMES = ["你", "朋友", "AI小蓝", "AI小粉"];
+const NAMES = ["玩家1", "玩家2", "AI小蓝", "AI小粉"]; // neutral names, each screen shows 你/朋友 by seat
 const START_MONEY = 100000, SALARY = 1500, MAX_HOUSE = 3;
 const houseCost = tile => Math.round(tile.price * 0.5);
 const rentOf = (tile, houses) => Math.round(tile.price * [0.2, 0.7, 1.8, 3.5][houses]);
@@ -815,7 +815,7 @@ function render() {
   const cur = state.players[state.turn];
   $("players").innerHTML =
     '<div class="pbox turn">' + PAWNS[cur.seat] + " " +
-    (cur.seat === mySeat ? "我" : cur.name) + "的回合" +
+    (cur.seat === mySeat ? "我" : cur.human ? "朋友" : cur.name) + "的回合" +
     ' 💰$' + cur.money + ' 🎟️' + (cur.coupons || 0) + (cur.jail > 0 ? " 🚔" : "") +
     (cur.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[cur.god] : "") +
     (cur.cards.length ? " 🃏" + cur.cards.length : "") + "</div>";
@@ -1394,7 +1394,10 @@ function joinRoom(room) {
   isHost = false; mySeat = 1;
   showLobby(room);
   transport.connect(room);
-  setTimeout(() => transport.send({ type: "hello" }), 1200);
+  const helloTimer = setInterval(() => {
+    if (state) { clearInterval(helloTimer); return; }
+    transport.send({ type: "hello" });
+  }, 1500);
 }
 function showLobby(room) {
   $("screen-home").classList.add("hidden");
@@ -1416,6 +1419,7 @@ transport.onStatus = s => {
 transport.onMessage = msg => {
   if (msg.type === "hello" && isHost) {
     guestJoined = true;
+    if (state && !state.players[1].human) { state.players[1].human = true; } // guest is human even if host started early
     $("lobby-status").textContent = "朋友已加入！点开始";
     if (state) broadcast();
   } else if (msg.type === "state" && !isHost) {
@@ -1430,6 +1434,6 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) joinRoom(urlRoom);
 window.__RM = { get state() { return state; }, hostRoll, hostDecide, newGame };
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
