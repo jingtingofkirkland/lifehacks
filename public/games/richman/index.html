@@ -372,7 +372,7 @@ function chooseDir(node) {
   if (localMode || isHost) hostChooseDir(mySeat, node);
   else transport.send({ type: "choosedir", seat: mySeat, node });
 }
-function hostRoll(seat) {
+function hostRoll(seat, diceCount) {
   if (!state || state.turn !== seat || state.phase !== "roll" || state.winner !== null) return;
   const p = state.players[seat];
   if (p.stay) {
@@ -394,14 +394,14 @@ function hostRoll(seat) {
   if (p.god === "wealth") { p.money += 500; logLine("🧧 财神给 " + p.name + " $500"); }
   if (p.god === "poor") { pay(p, 500, null); logLine("👹 衰神拿走 " + p.name + " $500"); }
   if (p.god && --p.godTurns <= 0) { logLine(p.name + " 的神仙离开了"); p.god = null; }
-  if (p.motor && !p.remoteDice && !p.turtle) {
-    // motorbike stays until hospital/jail takes it away
+  if (p.motor && diceCount === 2 && !p.remoteDice && !p.turtle) {
+    // motorbike: choose BEFORE rolling - 1 die, or 2 dice added together
     const d1 = 1 + Math.floor(Math.random() * 6);
     const d2 = 1 + Math.floor(Math.random() * 6);
-    state.phase = "dice"; state.pending = { seat, tile: p.pos, dice: [d1, d2] };
+    logLine("🏍️ " + p.name + " 掷两个骰子：" + d1 + " + " + d2 + " = " + (d1 + d2) + " 步");
     state.lastDice = { seat, values: [d1, d2], seq: (state.lastDice ? state.lastDice.seq + 1 : 1) };
-    logLine("🏍️ " + p.name + " 掷出 " + d1 + " 和 " + d2 + "，选一个走");
-    broadcast(); maybeAi();
+    broadcast();
+    setTimeout(() => movePlayer(p, d1 + d2), 1150);
     return;
   }
   let d = 1 + Math.floor(Math.random() * 6);
@@ -622,7 +622,7 @@ function maybeAi() {
   if (p.human || p.bankrupt) return;
   if (state.phase === "roll") setTimeout(() => {
     if (p.cards.length && Math.random() < 0.35) hostUseCard(p.seat, 0, 6);
-    hostRoll(p.seat);
+    hostRoll(p.seat, p.motor && Math.random() < 0.5 ? 2 : 1);
   }, 900);
   else if (state.phase === "dice") {
     setTimeout(() => hostDecide(p.seat, Math.random() < 0.5), 800);
@@ -711,9 +711,9 @@ function sfx(kind) {
     });
   } catch (e) {}
 }
-function doRoll() { sfx("dice");
-  if (localMode || isHost) hostRoll(mySeat);
-  else transport.send({ type: "roll", seat: mySeat });
+function doRoll(n) { sfx("dice");
+  if (localMode || isHost) hostRoll(mySeat, n || 1);
+  else transport.send({ type: "roll", seat: mySeat, diceCount: n || 1 });
 }
 let selectedCard = null;
 function useCard(i) {
@@ -898,8 +898,22 @@ function render() {
       '<button class="big ghost" onclick="doDecide(false)">' +
       (isFork ? "🛣️ 走大路" : "不要") + "</button>";
     }
-  } else if (myTurn && state.phase === "roll" && state.players[mySeat].cards.length) {
-    $("status").textContent = "你的回合：可用卡片或掷骰子";
+  } else if (myTurn && state.phase === "roll") {
+    const meP2 = state.players[mySeat];
+    $("status").textContent = meP2.motor ? "🏍️ 机车：掷之前选，1个骰子还是2个相加？" : "你的回合：可用卡片或掷骰子";
+    choice.innerHTML = (meP2.motor ?
+      '<div style="display:flex;gap:10px"><button class="big" onclick="doRoll(1)">🎲 掷1个</button>' +
+      '<button class="big" onclick="doRoll(2)">🎲🎲 掷2个相加</button></div>' : "") +
+      (meP2.cards.length ? '<div style="display:flex;gap:10px;overflow-x:auto;padding:6px 2px">' +
+      meP2.cards.map((id, i) =>
+        '<button onclick="useCard(' + i + ')" style="flex:0 0 84px;height:148px;border-radius:14px;' +
+        'border:3px solid #fbbf24;background:linear-gradient(180deg,#fffbeb,#fde68a);color:#78350f;' +
+        'display:flex;flex-direction:column;align-items:center;padding:8px 6px">' +
+        '<div style="font-weight:900;font-size:15px">' + CARDS[id].name + '</div>' +
+        '<div style="font-size:52px;line-height:1.25">' + CARDS[id].icon + '</div>' +
+        '<div style="font-size:12px;line-height:1.3">' + CARDS[id].desc + '</div></button>').join("") + '</div>' : "");
+  } else if (false) {
+    $("status").textContent = "";
     choice.innerHTML = '<div style="display:flex;gap:10px;overflow-x:auto;padding:6px 2px">' +
       state.players[mySeat].cards.map((id, i) =>
         '<button onclick="useCard(' + i + ')" style="flex:0 0 84px;height:148px;border-radius:14px;' +
@@ -1406,7 +1420,7 @@ transport.onMessage = msg => {
     if (state) broadcast();
   } else if (msg.type === "state" && !isHost) {
     state = msg.state; render();
-  } else if (msg.type === "roll" && isHost) hostRoll(msg.seat);
+  } else if (msg.type === "roll" && isHost) hostRoll(msg.seat, msg.diceCount);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
   else if (msg.type === "shopbuy" && isHost) hostShopBuy(msg.seat, msg.cardId);
   else if (msg.type === "choosedir" && isHost) hostChooseDir(msg.seat, msg.node);
