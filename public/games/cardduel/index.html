@@ -263,7 +263,7 @@ const CARDS = {
   sheep:    { name:"绵羊", icon:"🐑", desc:"随从 1/1", count:0, cost:1, kind:"minion", atk:1, hp:1 },
   // 武器 weapons: hero attack +atk, lose 1 durability per hero attack
   sword:    { name:"木剑", icon:"🗡️", desc:"英雄攻击+2", count:0, cost:1, kind:"weapon", atk:2, dur:1 },
-  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:2, cost:2, kind:"weapon", atk:3, dur:2 },
+  axe:      { name:"铁斧", icon:"🪓", desc:"英雄攻击+3", count:0, cost:2, kind:"weapon", atk:3, dur:2 },
   // 法术 spells (targeted)
   fireball: { name:"火球术", icon:"🔥", desc:"任意目标 6点", count:2, cost:4, kind:"spell", target:"any", dmg:6 },
   frostbolt:{ name:"寒冰箭", icon:"❄️", desc:"任意目标 3点+冻结", count:2, cost:2, kind:"spell", target:"any", dmg:3, freeze:true },
@@ -272,6 +272,7 @@ const CARDS = {
   wisdom:   { name:"奥术智慧", icon:"🎴", desc:"摸2张牌", count:2, cost:3, kind:"draw", draw:2 },
   // AOE 群攻 (classic blue/white style)
   arcane:   { name:"奥术爆炸", icon:"💥", desc:"对方随从 各-1血", count:1, cost:2, kind:"aoe", dmg:1 },
+  missiles: { name:"奥术飞弹", icon:"✨", desc:"随机3发各1点", count:2, cost:1, kind:"missiles", dmg:3 },
   flame:    { name:"烈焰风暴", icon:"🌋", desc:"对方随从 各-4血", count:1, cost:7, kind:"aoe", dmg:4 },
 };
 
@@ -337,7 +338,7 @@ function hostStartGame() {
             hp: { host: 30, guest: 30 }, // standard 30 hp
             shield: { host: 0, guest: 0 },
             weapons: { host: null, guest: null },
-            board: { host: [null, null, null], guest: [null, null, null] },
+            board: { host: [null, null, null, null], guest: [null, null, null, null] },
             heroAttacked: { host: false, guest: false }, heroFrozen: { host: false, guest: false },
             heroPowerUsed: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
@@ -451,6 +452,14 @@ function hostPlayCard(role, handIndex, target) {
       state.shield[role] += def.shield;
       logLine(role, def.icon + def.name + " 获得 " + def.shield + " 点护盾");
     }
+  } else if (def.kind === "missiles") {
+    for (let k = 0; k < def.dmg; k++) {
+      const targets = [{ side: "hero", role: opp }];
+      state.board[opp].forEach((m, i) => { if (m) targets.push({ side: "minion", role: opp, index: i }); });
+      applyTargetDamage(role, targets[Math.floor(Math.random() * targets.length)], 1);
+      if (state.winner) break;
+    }
+    logLine(role, "✨ 奥术飞弹随机射出 3 发");
   } else if (def.kind === "aoe") {
     const hits = state.board[opp].filter(m => m).length;
     for (let i = state.board[opp].length - 1; i >= 0; i--) {
@@ -575,6 +584,7 @@ const FX_STYLE = {
   frostbolt: { proj: "❄️", burst: "🧊" },
   polymorph: { proj: "✨", burst: "🐑" },
   arcane: { proj: "💜", burst: "💥" },
+  missiles: { name:"奥术飞弹", icon:"✨", desc:"随机3发各1点", count:2, cost:1, kind:"missiles", dmg:3 },
   flame: { proj: "🌋", burst: "🔥" },
 };
 function playSpellFx(me) {
@@ -718,7 +728,7 @@ function onTargetClick(target) {
 function renderBoard(el, role) {
   el.innerHTML = "";
   const me = myRole();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const m = state.board[role][i];
     if (!m) {
       const slot = document.createElement("div");
