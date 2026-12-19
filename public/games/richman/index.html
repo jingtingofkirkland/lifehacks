@@ -1087,8 +1087,8 @@ function drawIso() {
     g.save();
     g.translate(x, y);
     g.rotate(horiz ? Math.atan2(TH, TW) : -Math.atan2(TH, TW));
-    g.scale(1, 0.62);
-    g.font = "bold 17px sans-serif";
+    g.scale(1.7, 0.62); // stretched along the road
+    g.font = "bold 19px sans-serif";
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(76,29,149,0.55)";
     g.fillText(label, 1.5, 2);
