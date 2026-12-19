@@ -990,7 +990,7 @@ function drawIso() {
       octagon(g, pp.x, pp.y, 46, 25);
       g.fillStyle = top; g.fill();
       g.lineWidth = 2.5; g.strokeStyle = GROUPS[tile.group]; g.stroke(); g.lineWidth = 1;
-    } else if (!["shop","jail","hospital","tax","start"].includes(tile.type)) {
+    } else if (!["shop","jail","hospital","tax","start","road"].includes(tile.type)) {
       top = specialColor[tile.type] || "#e2e8f0";
       octagon(g, x, y + 4, 46, 28);
       g.fillStyle = shade(top.startsWith("#") ? top : "#ffffff", 0.6); g.fill();
@@ -1067,6 +1067,8 @@ function drawIso() {
       g.closePath(); g.fillStyle = "#22c55e"; g.fill();
       g.font = "bold 11px sans-serif"; g.fillStyle = "#14532d"; g.textAlign = "center";
       g.fillText("起点", pp.x, pp.y + 12);
+    } else if (tile.type === "road") {
+      // plain road, no icon needed
     } else {
       g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(tile.type === "coupon" ? "🎟️" : tile.icon, x, y - 3);
