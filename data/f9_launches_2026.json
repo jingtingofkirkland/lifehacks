@@ -1407,5 +1407,17 @@
     "landing": "ASDS",
     "massEstimated": true,
     "massEstimateBasis": "orbit+landing:LEO+ASDS"
+  },
+  {
+    "flight": 717,
+    "time": "December 19, 2026 11:18",
+    "rocket": "B1080‑30",
+    "site": "Cape Canaveral, SLC‑40",
+    "mission": "LeoSat × 24 (LF-04)",
+    "mass": "16224",
+    "orbit": "LEO",
+    "landing": "ASDS",
+    "massEstimated": true,
+    "massEstimateBasis": "orbit+landing:LEO+ASDS"
   }
 ]

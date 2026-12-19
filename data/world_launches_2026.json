@@ -3232,5 +3232,16 @@
       "country": "United States",
       "info": "SpaceX"
     }
+  },
+  {
+    "flight": 295,
+    "time": "18 December 17:12",
+    "rocket": "Long March 6A",
+    "mission": "",
+    "site": "Taiyuan LC-9A",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
   }
 ]
