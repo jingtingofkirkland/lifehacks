@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Card Duel · 双人卡牌（框架版）</title>
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
@@ -191,35 +190,57 @@
    Transport abstraction — game only uses this interface:
      transport.connect(roomCode) / transport.send(obj)
      transport.onMessage(obj) / transport.onStatus(text)
-   Today: MqttTransport (free public broker, zero server).
-   Later: CloudflareTransport (Workers + Durable Objects).
+   CloudflareTransport: own Worker + Durable Object room relay
+   (wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/cardduel/<room>),
+   auto-reconnect with backoff; onStatus("connected") re-fires on
+   reconnect so the game re-sends hello, and the 4s heartbeat
+   (host broadcast / guest sync) re-syncs state.
    ============================================================ */
-class MqttTransport {
-  constructor() { this.onMessage = () => {}; this.onStatus = () => {}; }
-  connect(roomCode) {
-    this.topic = "lifehacks-cardduel/" + roomCode;
-    this.client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-      clientId: "card-" + Math.random().toString(16).slice(2, 10),
-      clean: true, connectTimeout: 8000,
-    });
-    this.client.on("connect", () => {
-      this.client.subscribe(this.topic, { qos: 1 });
+class CloudflareTransport {
+  constructor() {
+    this.onMessage = () => {}; this.onStatus = () => {};
+    this.ws = null; this.room = null; this.retry = 0;
+    this.queue = []; this.timer = null;
+  }
+  connect(room) { this.room = String(room); this._open(); }
+  _open() {
+    let ws;
+    try {
+      ws = new WebSocket("wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/cardduel/" +
+        encodeURIComponent(this.room));
+    } catch (e) { this._schedule(); return; }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.retry = 0;
+      const q = this.queue; this.queue = [];
+      q.forEach(m => { try { ws.send(m); } catch (e) {} });
       this.onStatus("connected");
-    });
-    this.client.on("message", (_t, payload) => {
-      try { this.onMessage(JSON.parse(payload.toString())); } catch (e) {}
-    });
-    this.client.on("error", () => this.onStatus("error"));
-    this.client.on("offline", () => this.onStatus("offline"));
+    };
+    ws.onmessage = (e) => {
+      try { this.onMessage(JSON.parse(e.data)); } catch (err) {}
+    };
+    ws.onclose = () => {
+      if (this.ws === ws) this.ws = null;
+      this.onStatus("offline");
+      this._schedule();
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+  _schedule() {
+    if (this.timer || !this.room) return;
+    const delay = Math.min(1000 * Math.pow(2, this.retry++), 10000);
+    this.timer = setTimeout(() => { this.timer = null; this._open(); }, delay);
   }
   send(msg) {
-    if (this.client && this.client.connected) {
-      this.client.publish(this.topic, JSON.stringify(msg), { qos: 1 });
+    const data = JSON.stringify(msg);
+    if (this.ws && this.ws.readyState === 1) {
+      try { this.ws.send(data); return; } catch (e) {}
     }
+    this.queue.push(data);
+    if (this.queue.length > 100) this.queue.shift();
   }
 }
-/* TODO(cloudflare): class CloudflareTransport { same interface } */
-const transport = new MqttTransport();
+const transport = new CloudflareTransport();
 
 /* ============================================================
    Card registry — framework placeholders ONLY.
@@ -840,6 +861,7 @@ transport.onStatus = (s) => {
 transport.onMessage = (msg) => {
   if (!msg || msg.from === myId) return;
   if (msg.type === "hello") {
+    if (peerHere && isHost && state) broadcast(); // peer reconnected: re-sync now
     if (!peerHere) {
       peerHere = true;
       send("hello", { role: myRole() });
