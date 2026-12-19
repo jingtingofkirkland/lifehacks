@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>横版大冒险 · Side Adventure</title>
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
@@ -330,29 +329,40 @@ function loop() { step(); draw(); requestAnimationFrame(loop); }
 loop();
 
 /* ---------- room ---------- */
-let client = null, topic = null, isHost = false;
+let client = null, roomCode = null, isHost = false, retry = 0, reconnectTimer = null;
 const myId = Math.random().toString(36).slice(2, 8);
 function sendMsg(obj) {
-  if (client && client.connected)
-    client.publish(topic, JSON.stringify({ ...obj, from: myId }), { qos: 0 });
+  if (client && client.readyState === 1)
+    client.send(JSON.stringify({ ...obj, from: myId }));
 }
 setInterval(() => {
   if (mode === "room" && playing)
     sendMsg({ type: "pos", x: player.x, y: player.y, face: player.face, big: player.big });
 }, 50);
 function connectRoom(room) {
-  topic = "lifehacks-mario/" + room;
-  client = mqtt.connect("wss://broker.emqx.io:8084/mqtt");
-  client.on("connect", () => { client.subscribe(topic, { qos: 1 }); sendMsg({ type: "hello" }); });
-  client.on("message", (t, payload) => {
+  roomCode = room;
+  openWs();
+}
+function openWs() {
+  let ws;
+  try {
+    ws = new WebSocket("wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/mario/" +
+      encodeURIComponent(roomCode));
+  } catch (e) { scheduleReconnect(); return; }
+  client = ws;
+  ws.onopen = () => { retry = 0; sendMsg({ type: "hello" }); };
+  ws.onmessage = (e) => {
     try {
-      const m = JSON.parse(payload.toString());
+      const m = JSON.parse(e.data);
       if (m.from === myId) return;
       if (m.type === "hello") {
-        $("lobby-status").textContent = "朋友已加入！";
+        $("lobby-status").textContent = isHost ? "朋友已加入！" : "已连接，等房主开始…";
         if (isHost) $("btn-start").classList.remove("hidden");
         sendMsg({ type: "hello-ack" });
-      } else if (m.type === "hello-ack") $("lobby-status").textContent = "已连接，等房主开始…";
+      } else if (m.type === "hello-ack") {
+        $("lobby-status").textContent = isHost ? "朋友已加入！" : "已连接，等房主开始…";
+        if (isHost) $("btn-start").classList.remove("hidden");
+      }
       else if (m.type === "start" || m.type === "restart") startGame();
       else if (m.type === "pos") {
         if (Date.now() - remote.seen > 1500) { remote.x = m.x; remote.y = m.y; }
@@ -360,7 +370,14 @@ function connectRoom(room) {
         remote.seen = Date.now();
       }
     } catch (e) {}
-  });
+  };
+  ws.onclose = () => { if (client === ws) client = null; scheduleReconnect(); };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+function scheduleReconnect() {
+  if (reconnectTimer || !roomCode) return;
+  const delay = Math.min(1000 * Math.pow(2, retry++), 10000);
+  reconnectTimer = setTimeout(() => { reconnectTimer = null; openWs(); }, delay);
 }
 function showLobby(room) {
   $("screen-home").classList.add("hidden");
