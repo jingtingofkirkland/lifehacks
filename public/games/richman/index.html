@@ -1202,7 +1202,10 @@ function drawIso() {
       g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
       const pim = pawnImgs[i];
       if (pim && pim.complete && pim.naturalWidth) {
-        const ph = 52, pw2 = ph * pim.naturalWidth / pim.naturalHeight;
+        // uniform box for every pawn so sizes match
+        const boxW = 38, boxH = 52;
+        const sc = Math.min(boxW / pim.naturalWidth, boxH / pim.naturalHeight);
+        const pw2 = pim.naturalWidth * sc, ph = pim.naturalHeight * sc;
         g.drawImage(pim, x - pw2 / 2, y - ph + 6, pw2, ph);
       } else {
         g.font = "26px sans-serif"; g.textAlign = "center";
