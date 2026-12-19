@@ -208,7 +208,7 @@ function step() {
         player.y = p.y + p.h; player.vy = 1;
         const q = qblocks.find(q => q.x === p.x && q.y === p.y);
         if (q && !q.hit) {
-          q.hit = true;
+          q.hit = true; sendMsg({ type: "qblock", i: qblocks.indexOf(q) });
           if (q.reward === "coins") { player.coins += 5; updateHud(); }
           else items.push({ type: q.reward, x: q.x + 6, y: q.y - 40,
                             vx: 1.6, vy: q.reward === "star" ? -7 : 0 });
@@ -219,9 +219,9 @@ function step() {
   if (player.star > 0) player.star--;
   if (player.y > 320) hurt();
   // pickups
-  coins.forEach(c => {
+  coins.forEach((c, i) => {
     if (!c.taken && Math.abs(player.x + 17 - c.x) < 36 && Math.abs(player.y + 22 - c.y) < 48) {
-      c.taken = true; player.coins++; updateHud();
+      c.taken = true; player.coins++; updateHud(); sendMsg({ type: "coin", i });
     }
   });
   mushrooms.forEach(m => {
@@ -246,7 +246,7 @@ function step() {
   });
   items = items.filter(it => !it.taken && it.y < 300);
   // enemies
-  enemies.forEach(e => {
+  enemies.forEach((e, ei) => {
     if (!e.alive) return;
     e.x += e.vx;
     if (e.x < e.min || e.x > e.max) e.vx *= -1;
@@ -257,11 +257,11 @@ function step() {
     else e.vy = 0;
     if (Math.abs(player.x - e.x) < 36 && Math.abs(player.y - e.y) < 48) {
       if (player.vy > 1 && player.y + player.h - e.y < 30 || player.star > 0) {
-        e.alive = false; player.vy = -9; player.coins += 2; updateHud();
+        e.alive = false; player.vy = -9; player.coins += 2; updateHud(); sendMsg({ type: "enemy", i: ei });
       } else hurt();
     }
   });
-  if (player.x >= FLAG_X) endGame(true, "金币 " + player.coins + " 个，太棒了！🎉");
+  if (player.x >= FLAG_X && !finished) { sendMsg({ type: "finish" }); endGame(true, "金币 " + player.coins + " 个，太棒了！🎉"); }
   camX += ((player.x - W * 0.38) - camX) * 0.08;
   camX = Math.max(0, camX);
 }
@@ -321,7 +321,7 @@ function draw() {
   mushrooms.forEach(m => { if (!m.taken) ctx.fillText("🍄", sx(m.x), sy(m.y)); });
   stars.forEach(s => { if (!s.taken) ctx.fillText("⭐", sx(s.x), sy(s.y)); });
   items.forEach(it => ctx.fillText(it.type === "mushroom" ? "🍄" : "⭐", sx(it.x), sy(it.y) + 30));
-  enemies.forEach(e => { if (e.alive) ctx.fillText("👾", sx(e.x) + 17, sy(e.y) + 34); });
+  enemies.forEach((e, ei) => { if (e.alive) ctx.fillText("👾", sx(e.x) + 17, sy(e.y) + 34); });
   // flag
   ctx.fillStyle = "#64748b"; ctx.fillRect(sx(FLAG_X), sy(-330), 7, 330);
   ctx.fillStyle = "#ef4444";
@@ -375,6 +375,10 @@ function openWs() {
         if (isHost) $("btn-start").classList.remove("hidden");
       }
       else if (m.type === "start" || m.type === "restart") startGame();
+      else if (m.type === "coin") { if (coins[m.i]) coins[m.i].taken = true; }
+      else if (m.type === "qblock") { if (qblocks[m.i]) qblocks[m.i].hit = true; }
+      else if (m.type === "enemy") { if (enemies[m.i]) enemies[m.i].alive = false; }
+      else if (m.type === "finish") { if (!finished) endGame(true, "朋友到终点啦，一起过关！🎉 金币 " + player.coins + " 个"); }
       else if (m.type === "pos") {
         if (Date.now() - remote.seen > 1500) { remote.x = m.x; remote.y = m.y; }
         remote.tx = m.x; remote.ty = m.y; remote.face = m.face; remote.big = m.big;
@@ -417,6 +421,6 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
 window.__MARIO = { player, get playing() { return playing; } };
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
