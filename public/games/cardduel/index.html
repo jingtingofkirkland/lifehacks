@@ -547,7 +547,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     for (let i = state.board[opp].length - 1; i >= 0; i--) damageMinion(opp, i, def.dmg + spellBonus(role));
     state.board[role].forEach((m, i) => { if (m) healMinion(role, i, 2); });
     state.hp[role] = Math.min(30, state.hp[role] + 2);
-    logLine(role, "🌟 神圣新星：敌方各-2，己方各回2");
+    logLine(role, "🌟 神圣新星：敌方各-" + (2 + spellBonus(role)) + "，己方各回2");
   } else if (def.kind === "missiles") {
     const hits = [];
     for (let k = 0; k < def.dmg + spellBonus(role); k++) {
@@ -559,7 +559,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
       if (state.winner) break;
     }
     state.lastFx = { seq: Date.now() + Math.random(), role, cardId, hits };
-    logLine(role, "✨ 奥术飞弹随机射出 3 发");
+    logLine(role, "✨ 奥术飞弹随机射出 " + (3 + spellBonus(role)) + " 发");
   } else if (def.kind === "aoe") {
     const hits = state.board[opp].filter(m => m).length;
     for (let i = state.board[opp].length - 1; i >= 0; i--) {
@@ -1212,6 +1212,11 @@ function aiDecide() {
   // 7) hero power ping: kill a 1hp minion, else face
   if (energy >= 2 && !(state.heroPowerUsed && state.heroPowerUsed.guest)) {
     if (state.classes && state.classes.guest === "priest") {
+      if (myBoard.some(m => m && m.cardId === "auchenai")) {
+        const two = foeList.filter(x => x.m.hp <= 2).sort((a, b) => b.m.atk - a.m.atk)[0];
+        if (two) return () => hostHeroPower("guest", { side: "minion", role: "host", index: two.i });
+        return () => hostHeroPower("guest", { side: "hero", role: "host" });
+      }
       const hurt = myBoard.map((m, idx) => m && { m, idx }).filter(x => x && x.m.hp < (x.m.maxHp || 99))[0];
       if (hurt) return () => hostHeroPower("guest", { side: "minion", role: "guest", index: hurt.idx });
       if (state.hp.guest <= 26) return () => hostHeroPower("guest", { side: "hero", role: "guest" });
