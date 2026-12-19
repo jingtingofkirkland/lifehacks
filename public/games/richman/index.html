@@ -411,26 +411,26 @@ function landOn(p) {
     logLine("🥷 小偷偷了 " + p.name + " " + stolen + " 点券！"); setEvent("🥷", "小偷！", p.name + " 被偷 " + stolen + " 点券");
     state.thief = randomTaxTile();
     logLine("🥷 小偷溜到别处去了");
-    broadcast(); setTimeout(nextTurn, 900); return;
+    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
   if (state.taxMan === p.pos) {
     logLine("👮 查税警察拦住 " + p.name + "，缴税 $1000！"); setEvent("👮", "查税！", p.name + " 缴税 $1000");
     pay(p, 1000, null);
     state.taxMan = randomTaxTile();
     logLine("👮 查税警察换了个地方蹲点");
-    broadcast(); setTimeout(nextTurn, 900); return;
+    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
   if (tile.type === "coupon") {
     p.coupons = (p.coupons || 0) + tile.amount;
     logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）"); setEvent("🎟️", "点券", p.name + " +" + tile.amount + " 点券");
-    broadcast(); setTimeout(nextTurn, 800); return;
+    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
   if (tile.type === "star") {
     const ids = Object.keys(CARDS);
     const id = ids[Math.floor(Math.random() * ids.length)];
     p.cards.push(id);
     logLine("⭐ " + p.name + " 拿到随机道具卡：" + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, CARDS[id].name, p.name + " 拿到道具卡");
-    broadcast(); setTimeout(nextTurn, 800); return;
+    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
   if (tile.type === "shop") {
     state.phase = "shop"; state.pending = { seat: p.seat, tile: p.pos };
@@ -505,7 +505,7 @@ function landOn(p) {
     logLine("🏥 " + p.name + " 路过医院");
   }
   broadcast();
-  setTimeout(nextTurn, 800);
+  setTimeout(nextTurn, 1700);
 }
 function hostShopBuy(seat, cardId) {
   if (!state || state.phase !== "shop" || !state.pending || state.pending.seat !== seat) return;
@@ -1263,7 +1263,7 @@ function drawIso() {
     const tt = TILES[state.taxMan], tp = isoXY(tt.col, tt.row);
     g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 8, 46)) {
+    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 18, 46)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("👮", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#1e3a8a"; g.textAlign = "center";
@@ -1274,7 +1274,7 @@ function drawIso() {
     const tt = TILES[state.thief], tp = isoXY(tt.col, tt.row);
     g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, thiefImg, tp.x, tp.y + 8, 46)) {
+    if (!drawSprite(g, thiefImg, tp.x, tp.y + 18, 46)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("🥷", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#374151"; g.textAlign = "center";
@@ -1290,8 +1290,8 @@ function drawIso() {
       const same = state.players.filter(q => !q.bankrupt && q.pos === p.pos);
       const si = same.findIndex(q => q.seat === i);
       const off = same.length > 1 ? (si - (same.length - 1) / 2) * 16 : 0;
-      const x = pw.x + off, y = pw.y - (pw.hop || 0) + (same.length > 1 ? (si % 2) * 5 : 0);
-      g.beginPath(); g.ellipse(pw.x, pw.y + 6, 13, 5, 0, 0, 7);
+      const x = pw.x + off, y = pw.y + 10 - (pw.hop || 0) // calibrated: feet on pad center + (same.length > 1 ? (si % 2) * 5 : 0);
+      g.beginPath(); g.ellipse(pw.x, pw.y + 16, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
       const pim = pawnImgs[i];
       if (pim && pim.complete && pim.naturalWidth) {
