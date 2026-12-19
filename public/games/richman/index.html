@@ -938,12 +938,33 @@ function octagon(g, x, y, w, h) {
   }
   g.closePath();
 }
-function plotXY(tile) { // land plot beside the road, toward the block
-  let dc = 0, dr = 0;
-  if (tile.row === 0) dr = 1.2; else if (tile.row === GRID - 1) dr = -1.2;
-  else if (tile.col === 0) dc = 1.2; else if (tile.col === GRID - 1) dc = -1.2;
-  else if (tile.row === MID) dr = 1.2; else if (tile.col === MID) dc = 1.2;
-  return isoXY(tile.col + dc, tile.row + dr);
+let PLOT_POS = null;
+function plotXY(tile) { // land plot beside the road, toward the block; de-overlapped at corners
+  if (!PLOT_POS) {
+    PLOT_POS = TILES.map(tl => {
+      let dc = 0, dr = 0;
+      if (tl.row === 0) dr = 1.2; else if (tl.row === GRID - 1) dr = -1.2;
+      else if (tl.col === 0) dc = 1.2; else if (tl.col === GRID - 1) dc = -1.2;
+      else if (tl.row === MID) dr = 1.2; else if (tl.col === MID) dc = 1.2;
+      const p = isoXY(tl.col + dc, tl.row + dr); return { x: p.x, y: p.y, land: tl.type === "land" };
+    });
+    for (let iter = 0; iter < 60; iter++) {
+      let moved = false;
+      for (let i = 0; i < PLOT_POS.length; i++) if (PLOT_POS[i].land)
+        for (let j = i + 1; j < PLOT_POS.length; j++) if (PLOT_POS[j].land) {
+          const a = PLOT_POS[i], b = PLOT_POS[j];
+          let dx = b.x - a.x, dy = (b.y - a.y) * 2; // iso y compressed
+          const d = Math.hypot(dx, dy);
+          if (d < 44) {
+            if (d < 0.01) { dx = 1; dy = 0; }
+            const push = (44 - Math.max(d, 0.01)) / 2, ux = dx / Math.max(d, 0.01), uy = dy / Math.max(d, 0.01);
+            a.x -= ux * push; a.y -= uy * push / 2; b.x += ux * push; b.y += uy * push / 2; moved = true;
+          }
+        }
+      if (!moved) break;
+    }
+  }
+  return PLOT_POS[TILES.indexOf(tile)];
 }
 function drawBuilding(g, x, y, w, h, wall, roof, label) {
   const hw = w / 2, hh = w / 4;
