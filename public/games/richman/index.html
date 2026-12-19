@@ -87,6 +87,7 @@
         <div class="center"><div class="dice" id="dice">🎲</div><div id="center-msg" style="font-weight:900"></div></div>
       </div>
     <div id="dice-overlay" style="display:none;position:absolute;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="display:flex;gap:18px"></div></div>
+      <div id="event-overlay" style="display:none;position:absolute;inset:0;z-index:51;pointer-events:none;align-items:center;justify-content:center"><div id="event-card" style="background:#fff;border-radius:24px;box-shadow:0 16px 36px rgba(0,0,0,.5);padding:18px 26px;text-align:center;color:#1e293b;max-width:80%"></div></div>
       <div id="hud">
         <div class="players" id="players"></div>
         <div class="status" id="status"></div>
@@ -399,18 +400,21 @@ function hostRoll(seat) {
   broadcast();
   setTimeout(() => movePlayer(p, d), 1150); // dice overlay first, then walk
 }
+function setEvent(icon, title, text) {
+  state.lastEvent = { seq: (state.lastEvent ? state.lastEvent.seq + 1 : 1), icon, title, text };
+}
 function landOn(p) {
   const tile = TILES[p.pos];
   if (state.thief === p.pos) {
     const stolen = Math.min(20, p.coupons || 0);
     p.coupons = (p.coupons || 0) - stolen;
-    logLine("🥷 小偷偷了 " + p.name + " " + stolen + " 点券！");
+    logLine("🥷 小偷偷了 " + p.name + " " + stolen + " 点券！"); setEvent("🥷", "小偷！", p.name + " 被偷 " + stolen + " 点券");
     state.thief = randomTaxTile();
     logLine("🥷 小偷溜到别处去了");
     broadcast(); setTimeout(nextTurn, 900); return;
   }
   if (state.taxMan === p.pos) {
-    logLine("👮 查税警察拦住 " + p.name + "，缴税 $1000！");
+    logLine("👮 查税警察拦住 " + p.name + "，缴税 $1000！"); setEvent("👮", "查税！", p.name + " 缴税 $1000");
     pay(p, 1000, null);
     state.taxMan = randomTaxTile();
     logLine("👮 查税警察换了个地方蹲点");
@@ -418,14 +422,14 @@ function landOn(p) {
   }
   if (tile.type === "coupon") {
     p.coupons = (p.coupons || 0) + tile.amount;
-    logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）");
+    logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）"); setEvent("🎟️", "点券", p.name + " +" + tile.amount + " 点券");
     broadcast(); setTimeout(nextTurn, 800); return;
   }
   if (tile.type === "star") {
     const ids = Object.keys(CARDS);
     const id = ids[Math.floor(Math.random() * ids.length)];
     p.cards.push(id);
-    logLine("⭐ " + p.name + " 拿到随机道具卡：" + CARDS[id].icon + CARDS[id].name);
+    logLine("⭐ " + p.name + " 拿到随机道具卡：" + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, CARDS[id].name, p.name + " 拿到道具卡");
     broadcast(); setTimeout(nextTurn, 800); return;
   }
   if (tile.type === "shop") {
@@ -467,6 +471,7 @@ function landOn(p) {
       const ownerP = state.players[owner];
       logLine("💸 " + p.name + " 付过路费 $" + rent + " 给 " + ownerP.name +
         (mult > 1 ? "（联动系数 ×" + mult.toFixed(1) + "）" : ""));
+      setEvent("💸", "过路费", p.name + " 付 $" + rent + " 给 " + ownerP.name);
       pay(p, rent, ownerP);
       }
     }
@@ -481,15 +486,15 @@ function landOn(p) {
       const ids = Object.keys(CARDS);
       const id = ids[Math.floor(Math.random() * ids.length)];
       p.cards.push(id);
-      logLine("❓ " + p.name + " 得到 " + CARDS[id].icon + CARDS[id].name);
+      logLine("❓ " + p.name + " 得到 " + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, "机会", p.name + " 得到 " + CARDS[id].name);
     } else if (roll < 0.5) {
       const gods = [["land","土地公"],["wealth","大财神"],["poor","衰神"]];
       const g = gods[Math.floor(Math.random() * gods.length)];
       p.god = g[0]; p.godTurns = 3;
-      logLine("🙏 " + p.name + " 请到" + g[1] + "（3回合）");
+      logLine("🙏 " + p.name + " 请到" + g[1] + "（3回合）"); setEvent("🙏", g[1], p.name + " 请到" + g[1] + "（3回合）");
     } else {
       const c = cards[Math.floor(Math.random() * cards.length)];
-      logLine("❓ " + p.name + " " + c[0]);
+      logLine("❓ " + p.name + " " + c[0]); setEvent("❓", "机会", p.name + " " + c[0]);
       if (c[1] >= 0) p.money += c[1]; else pay(p, -c[1], null);
     }
   } else if (tile.type === "jail") {
@@ -650,6 +655,24 @@ function showDiceOverlay() {
     }
   }, 80);
 }
+let shownEventSeq = 0;
+function showEventOverlay() {
+  const ev = state && state.lastEvent;
+  if (!ev || ev.seq === shownEventSeq) return;
+  shownEventSeq = ev.seq;
+  const ov = $("event-overlay"), card = $("event-card");
+  if (!ov || !card) return;
+  const img = ev.title === "查税！" ? TAXMAN_IMG : ev.title === "小偷！" ? THIEF_IMG : null;
+  card.innerHTML = (img ? '<img src="' + img + '" style="height:130px">' :
+      '<div style="font-size:84px;line-height:1.1">' + ev.icon + '</div>') +
+    '<div style="font-size:30px;font-weight:900">' + ev.title + '</div>' +
+    '<div style="font-size:17px;font-weight:700;margin-top:4px">' + ev.text + '</div>';
+  ov.style.display = "flex";
+  card.style.transform = "scale(0.6)";
+  card.style.transition = "transform .18s ease-out";
+  requestAnimationFrame(() => { card.style.transform = "scale(1.08)"; });
+  setTimeout(() => { ov.style.display = "none"; }, 1400);
+}
 function doRoll() {
   if (localMode || isHost) hostRoll(mySeat);
   else transport.send({ type: "roll", seat: mySeat });
@@ -789,7 +812,7 @@ function render() {
   $("btn-roll").style.opacity = $("btn-roll").disabled ? 0.45 : 1;
   const meP = state.players[mySeat];
   $("go-dice").textContent = meP && meP.motor ? "🎲🎲" : "🎲";
-  showDiceOverlay();
+  showDiceOverlay(); showEventOverlay();
   const choice = $("choice");
   if (state.winner !== null) {
     $("status").textContent = state.winner === mySeat ? "🏆 你赢了！" :
