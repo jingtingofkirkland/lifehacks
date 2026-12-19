@@ -857,7 +857,7 @@ const TW = 62, TH = 31; // tile diamond size at zoom 1
 function isoXY(col, row) { return { x: (col - row) * TW / 2, y: (col + row) * TH / 2 }; }
 function outsideXY(tile) { // jail/hospital buildings sit outside the ring
   const dx = Math.sign(tile.col - 8.5), dy = Math.sign(tile.row - 8.5);
-  return isoXY(tile.col + dx * 3.4, tile.row + dy * 3.4);
+  return isoXY(tile.col + dx * 2.3, tile.row + dy * 2.3); // short branch
 }
 function init3d() {
   const box = $("board3d");
@@ -1164,16 +1164,16 @@ function drawIso() {
       g.strokeStyle = "rgba(0,0,0,0.12)"; g.stroke();
       // branch road with 3 step pads merging back to the main road
       g.lineCap = "round";
-      g.strokeStyle = "#facc15"; g.lineWidth = 30;
+      g.strokeStyle = "#facc15"; g.lineWidth = 20;
       g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
-      g.strokeStyle = "#7c3aed"; g.lineWidth = 24;
+      g.strokeStyle = "#7c3aed"; g.lineWidth = 16;
       g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
-      g.strokeStyle = "#8b5cf6"; g.lineWidth = 17;
+      g.strokeStyle = "#8b5cf6"; g.lineWidth = 11;
       g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
       for (let s = 1; s <= 3; s++) {
         const sx = x + (o.x - x) * s / 4, sy = y + (o.y - y) * s / 4;
-        octagon(g, sx, sy + 3, 34, 20); g.fillStyle = "#a16207"; g.fill();
-        octagon(g, sx, sy, 34, 20); g.fillStyle = "#fef9c3"; g.fill();
+        octagon(g, sx, sy + 3, 26, 15); g.fillStyle = "#a16207"; g.fill();
+        octagon(g, sx, sy, 26, 15); g.fillStyle = "#fef9c3"; g.fill();
         g.lineWidth = 2; g.strokeStyle = "#facc15"; g.stroke(); g.lineWidth = 1;
         g.font = "11px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText("👣", sx, sy - 1);
