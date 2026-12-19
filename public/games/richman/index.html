@@ -698,8 +698,10 @@ function nearbyNodes(start, depth) {
 function pickRemote(n) {
   const i = selectedCard; selectedCard = null;
   if (i === null) return;
+  const isRemote = state.players[mySeat].cards[i] === "remote";
   if (localMode || isHost) hostUseCard(mySeat, i, n);
   else transport.send({ type: "usecard", seat: mySeat, cardIdx: i, diceVal: n });
+  if (isRemote) setTimeout(doRoll, 350); // remote dice: auto-roll after picking
 }
 function pickTarget(seat) {
   const i = selectedCard; selectedCard = null;
@@ -943,8 +945,8 @@ function plotXY(tile) { // land plot beside the road, toward the block; de-overl
   if (!PLOT_POS) {
     PLOT_POS = TILES.map(tl => {
       let dc = 0, dr = 0;
-      if (tl.row === 0) dr = 1.2; else if (tl.row === GRID - 1) dr = -1.2;
-      else if (tl.col === 0) dc = 1.2; else if (tl.col === GRID - 1) dc = -1.2;
+      if (tl.row === 0) dr = -1.2; else if (tl.row === GRID - 1) dr = 1.2;
+      else if (tl.col === 0) dc = -1.2; else if (tl.col === GRID - 1) dc = 1.2;
       else if (tl.row === MID) dr = 1.2; else if (tl.col === MID) dc = 1.2;
       const p = isoXY(tl.col + dc, tl.row + dr); return { x: p.x, y: p.y, land: tl.type === "land" };
     });
