@@ -1074,7 +1074,7 @@ function drawIso() {
       g.fillText(tile.type === "coupon" ? tile.amount : tile.name, x, y + 11);
     }
   });
-  // one street sign per street
+  // street name painted on the road
   STREETS.forEach(st => {
     const idxs = TILES.map((tl, i) => tl.type === "land" && tl.street === st.name ? i : -1)
       .filter(i => i >= 0);
@@ -1082,13 +1082,19 @@ function drawIso() {
     const t = TILES[idxs[Math.floor(idxs.length / 2)]];
     const { x, y } = isoXY(t.col, t.row);
     const label = st.name + " $" + st.price;
-    g.font = "bold 13px sans-serif";
-    const w = g.measureText(label).width + 16;
-    g.fillStyle = "#78350f"; g.fillRect(x - 1.5, y - 34, 3, 30);
-    g.beginPath(); g.roundRect(x - w / 2, y - 56, w, 23, 7);
-    g.fillStyle = "rgba(120,53,15,0.92)"; g.fill();
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(label, x, y - 44);
+    // painted on the road surface, following the street direction
+    const horiz = ["滨江道", "和平路", "西青路"].includes(st.name);
+    g.save();
+    g.translate(x, y);
+    g.rotate(horiz ? Math.atan2(TH, TW) : -Math.atan2(TH, TW));
+    g.scale(1, 0.62);
+    g.font = "bold 17px sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(76,29,149,0.55)";
+    g.fillText(label, 1.5, 2);
+    g.fillStyle = "rgba(255,255,255,0.92)";
+    g.fillText(label, 0, 0);
+    g.restore();
   });
   // pawns (blocky people)
   if (state) {
