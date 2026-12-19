@@ -361,6 +361,16 @@ function sfx(kind) {
     });
   } catch (e) {}
 }
+
+function submitScore(game, score) {
+  try {
+    let name = localStorage.getItem("playerName");
+    if (!name) { name = prompt("上排行榜！你的名字？", "Austin") || "玩家"; localStorage.setItem("playerName", name); }
+    fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores", { method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ game, name, score }) });
+  } catch (e) {}
+}
 function hostStartGame() {
   const hostCls = localMode ? myClass : myClass;
   const guestCls = localMode === "ai" ? (myClass === "mage" ? "priest" : "mage") : peerClass;
@@ -948,7 +958,7 @@ function render() {
   if (state.winner) {
     $("win-icon").textContent = state.winner === me ? "🏆" : "😅";
     $("win-text").textContent = state.winner === me ? "你赢了！" : "对手赢了";
-    wo.classList.add("show");
+    wo.classList.add("show"); if (state.winner === me && !window.__scored) { window.__scored = true; submitScore("cardduel", 100 + Math.max(0, state.hp[me])); }
   } else wo.classList.remove("show");
   const logBox = $("log");
   logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
@@ -1197,5 +1207,6 @@ if (params.get("room")) enterRoom(params.get("room"), false);
 // test hook (read/write engine state for automated rule tests)
 window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS, aiDecide };
 </script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
 </body>
 </html>

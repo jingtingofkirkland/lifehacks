@@ -63,6 +63,7 @@
     <div style="font-size:52px">🏠💰🎲</div>
     <p>掷骰子绕圈买地盖房，收过路费让对手破产！<br>4 人局：真人 + AI 补齐</p>
     <button class="big" id="btn-solo">🤖 单人 vs AI（3个）</button>
+    <button class="big ghost hidden" id="btn-continue">💾 继续上次的局</button>
     <button class="big" id="btn-create">👥 创建房间（双人+AI）</button>
     <button class="big ghost" id="btn-join">加入房间</button>
     <div id="join-box" class="hidden">
@@ -643,6 +644,7 @@ function maybeAi() {
   }
 }
 function broadcast() {
+  try { if (state && localMode) localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
   if (!localMode) transport.send({ type: "state", state });
   render();
 }
@@ -1355,6 +1357,13 @@ buildBoard();
 $("board").style.display = "none";
 $("btn-roll").onclick = doRoll;
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
+try { if (localStorage.getItem("richmanSave")) $("btn-continue").classList.remove("hidden"); } catch (e) {}
+$("btn-continue").onclick = () => {
+  try { state = JSON.parse(localStorage.getItem("richmanSave")); } catch (e) { return; }
+  localMode = true; mySeat = 0;
+  $("screen-home").classList.add("hidden"); $("screen-game").classList.remove("hidden");
+  render(); maybeAi();
+};
 $("btn-create").onclick = () => {
   isHost = true; mySeat = 0;
   const room = String(Math.floor(1000 + Math.random() * 9000));
@@ -1406,5 +1415,6 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) joinRoom(urlRoom);
 window.__RM = { get state() { return state; }, hostRoll, hostDecide, newGame };
 </script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
 </body>
 </html>

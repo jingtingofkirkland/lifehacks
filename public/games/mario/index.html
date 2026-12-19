@@ -406,5 +406,6 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
 window.__MARIO = { player, get playing() { return playing; } };
 </script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
 </body>
 </html>

@@ -51,5 +51,18 @@
     <span class="tag">双人同屏</span></div>
   </a>
 </div>
+<div style="max-width:640px;margin:18px auto;padding:14px;background:#fff8;border-radius:14px">
+  <div style="font-weight:700;margin-bottom:8px">🏆 排行榜</div>
+  <div id="board" style="font-size:14px;line-height:1.7">加载中…</div>
+</div>
+<script>
+fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores").then(r=>r.json()).then(rows=>{
+  const names={cardduel:"🃏卡牌",richman:"🎲大富翁",mathladder:"🧮爬梯",mario:"🍄横版"};
+  document.getElementById("board").innerHTML = rows.length
+    ? rows.map((r,i)=>(i+1)+". "+(names[r.game]||r.game)+" "+r.name+" — "+r.score).join("<br>")
+    : "还没有成绩，赢一局就上榜！";
+}).catch(()=>{document.getElementById("board").textContent="排行榜暂时连不上";});
+</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
 </body>
 </html>
