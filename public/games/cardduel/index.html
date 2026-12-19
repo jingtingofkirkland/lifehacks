@@ -332,8 +332,8 @@ const ICON_IMG = {"cleric": "data:image/webp;base64,UklGRj4VAABXRUJQVlA4IDIVAACQ
 function iconHtml(cardId) { const src = ICON_IMG[cardId];
   return src ? '<img src="' + src + '" alt="">' : CARDS[cardId].icon; }
 const DECKS = {
-  mage: ["soldier","soldier","scout","scout","missiles","missiles","archer","archer","shieldbearer","shieldbearer","engineer","engineer","frostbolt","frostbolt","arcane","knight","knight","cleric","cleric","wisdom","wisdom","fireball","fireball","giant","giant","yeti","yeti","polymorph","ogre","flame"],
-  priest: ["northshire","northshire","soldier","acolyte","loot","loot","mindvision","auchenai","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","azure","nova","ogre"],
+  mage: ["soldier","soldier","azure","scout","missiles","missiles","archer","archer","shieldbearer","shieldbearer","engineer","engineer","frostbolt","frostbolt","arcane","knight","knight","cleric","cleric","wisdom","wisdom","fireball","fireball","giant","giant","yeti","azure","polymorph","ogre","flame"],
+  priest: ["northshire","northshire","azure","soldier","loot","loot","mindvision","auchenai","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","azure","nova","ogre"],
 };
 let myClass = "mage", peerClass = "mage";
 function buildDeck(cls) {
