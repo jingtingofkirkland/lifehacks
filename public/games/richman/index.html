@@ -400,7 +400,7 @@ function hostRoll(seat) {
   broadcast();
   setTimeout(() => movePlayer(p, d), 1150); // dice overlay first, then walk
 }
-function setEvent(icon, title, text) {
+function setEvent(icon, title, text) { sfx(title === "查税！" || title === "小偷！" ? "bad" : "event");
   state.lastEvent = { seq: (state.lastEvent ? state.lastEvent.seq + 1 : 1), icon, title, text };
 }
 function landOn(p) {
@@ -673,7 +673,23 @@ function showEventOverlay() {
   requestAnimationFrame(() => { card.style.transform = "scale(1.08)"; });
   setTimeout(() => { ov.style.display = "none"; }, 1400);
 }
-function doRoll() {
+/* tiny synthesized sfx, no assets */
+let audioCtx = null;
+function sfx(kind) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = { dice:[300,420,560], step:[500], coin:[988,1319], bad:[196,147], event:[659,880] }[kind] || [440];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.09 + 0.16);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + i * 0.09); o.stop(audioCtx.currentTime + i * 0.09 + 0.18);
+    });
+  } catch (e) {}
+}
+function doRoll() { sfx("dice");
   if (localMode || isHost) hostRoll(mySeat);
   else transport.send({ type: "roll", seat: mySeat });
 }
