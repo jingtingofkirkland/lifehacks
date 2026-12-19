@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>大富翁 · Richman</title>
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
@@ -104,24 +103,54 @@
 
 <script>
 "use strict";
-/* Richman simplified: host-authoritative, MQTT transport (same pattern as Card Duel).
-   TODO(cloudflare): swap MqttTransport for CloudflareTransport later. */
-class MqttTransport {
-  constructor() { this.onMessage = () => {}; this.onStatus = () => {}; }
-  connect(room) {
-    this.topic = "lifehacks-richman/" + room;
-    this.client = mqtt.connect("wss://broker.emqx.io:8084/mqtt");
-    this.client.on("connect", () => {
-      this.client.subscribe(this.topic, { qos: 1 });
-      this.onStatus("已连接");
-    });
-    this.client.on("message", (t, payload) => {
-      try { this.onMessage(JSON.parse(payload.toString())); } catch (e) {}
-    });
+/* Richman simplified: host-authoritative, Cloudflare relay transport
+   (wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/richman/<room>),
+   auto-reconnect with backoff; queued sends flush on reconnect. */
+class CloudflareTransport {
+  constructor() {
+    this.onMessage = () => {}; this.onStatus = () => {};
+    this.ws = null; this.room = null; this.retry = 0;
+    this.queue = []; this.timer = null;
   }
-  send(obj) { if (this.client && this.client.connected) this.client.publish(this.topic, JSON.stringify(obj), { qos: 1 }); }
+  connect(room) { this.room = String(room); this._open(); }
+  _open() {
+    let ws;
+    try {
+      ws = new WebSocket("wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/richman/" +
+        encodeURIComponent(this.room));
+    } catch (e) { this._schedule(); return; }
+    this.ws = ws;
+    ws.onopen = () => {
+      this.retry = 0;
+      const q = this.queue; this.queue = [];
+      q.forEach(m => { try { ws.send(m); } catch (e) {} });
+      this.onStatus("connected");
+    };
+    ws.onmessage = (e) => {
+      try { this.onMessage(JSON.parse(e.data)); } catch (err) {}
+    };
+    ws.onclose = () => {
+      if (this.ws === ws) this.ws = null;
+      this.onStatus("offline");
+      this._schedule();
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+  _schedule() {
+    if (this.timer || !this.room) return;
+    const delay = Math.min(1000 * Math.pow(2, this.retry++), 10000);
+    this.timer = setTimeout(() => { this.timer = null; this._open(); }, delay);
+  }
+  send(msg) {
+    const data = JSON.stringify(msg);
+    if (this.ws && this.ws.readyState === 1) {
+      try { this.ws.send(data); return; } catch (e) {}
+    }
+    this.queue.push(data);
+    if (this.queue.length > 100) this.queue.shift();
+  }
 }
-const transport = new MqttTransport();
+const transport = new CloudflareTransport();
 const $ = id => document.getElementById(id);
 const other = r => r === "host" ? "guest" : "host";
 
@@ -1259,6 +1288,11 @@ function showLobby(room) {
   if (isHost) $("btn-start").classList.remove("hidden");
 }
 $("btn-start").onclick = () => { if (isHost) { newGame(guestJoined ? [0, 1] : [0]); maybeAi(); } };
+transport.onStatus = s => {
+  if (s !== "connected") return;
+  if (isHost) { if (state) broadcast(); }
+  else transport.send({ type: "hello" });
+};
 transport.onMessage = msg => {
   if (msg.type === "hello" && isHost) {
     guestJoined = true;
