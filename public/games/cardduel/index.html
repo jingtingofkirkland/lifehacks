@@ -290,6 +290,7 @@ const CARDS = {
   auchenai: { name:"奥金尼灵魂祭司", icon:"🌑", desc:"随从 3/5 治疗变伤害", count:0, cost:4, kind:"minion", atk:3, hp:5 },
   loot:     { name:"战利品贮藏者", icon:"💰", desc:"随从 2/1 亡语摸1", count:0, cost:2, kind:"minion", atk:2, hp:1 },
   acolyte:  { name:"苦痛侍僧", icon:"🩸", desc:"随从 1/3 受伤摸1", count:0, cost:3, kind:"minion", atk:1, hp:3 },
+  azure:    { name:"碧蓝幼龙", icon:"🐉", desc:"随从 4/4 法强+1 战吼摸1", count:0, cost:5, kind:"minion", atk:4, hp:4, battlecry:"draw" },
 };
 
 /* ============================================================
@@ -332,7 +333,7 @@ function iconHtml(cardId) { const src = ICON_IMG[cardId];
   return src ? '<img src="' + src + '" alt="">' : CARDS[cardId].icon; }
 const DECKS = {
   mage: ["soldier","soldier","scout","scout","missiles","missiles","archer","archer","shieldbearer","shieldbearer","engineer","engineer","frostbolt","frostbolt","arcane","knight","knight","cleric","cleric","wisdom","wisdom","fireball","fireball","giant","giant","yeti","yeti","polymorph","ogre","flame"],
-  priest: ["northshire","northshire","soldier","acolyte","loot","loot","mindvision","auchenai","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","yeti","nova","ogre"],
+  priest: ["northshire","northshire","soldier","acolyte","loot","loot","mindvision","auchenai","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","azure","nova","ogre"],
 };
 let myClass = "mage", peerClass = "mage";
 function buildDeck(cls) {
@@ -445,6 +446,7 @@ function applyTargetDamage(actor, target, dmg) {
   if (target.side === "hero") damageHero(target.role, dmg);
   else damageMinion(target.role, target.index, dmg);
 }
+function spellBonus(role) { return state.board[role].filter(m => m && m.cardId === "azure").length; }
 function hostPlayCard(role, handIndex, target) { sfx("play");
   if (!state || state.turn !== role || state.winner) return;
   const hand = state.hands[role];
@@ -497,9 +499,9 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
       }
     } else if (def.dmg) {
       const tgt = target || { side: "hero", role: opp };
-      applyTargetDamage(role, tgt, def.dmg);
+      applyTargetDamage(role, tgt, def.dmg + spellBonus(role));
       if (def.freeze) freezeTarget(tgt);
-      logLine(role, def.icon + def.name + " 造成 " + def.dmg + " 点伤害" + (def.freeze ? "并冻结❄️" : ""));
+      logLine(role, def.icon + def.name + " 造成 " + (def.dmg + spellBonus(role)) + " 点伤害" + (def.freeze ? "并冻结❄️" : ""));
     } else if (def.heal) {
       const tgt = target || { side: "hero", role };
       if (tgt.side === "hero") state.hp[tgt.role] = Math.min(20, state.hp[tgt.role] + def.heal);
@@ -542,13 +544,13 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
       else logLine(role, def.icon + def.name + " 对它无效");
     }
   } else if (def.kind === "nova") {
-    for (let i = state.board[opp].length - 1; i >= 0; i--) damageMinion(opp, i, def.dmg);
+    for (let i = state.board[opp].length - 1; i >= 0; i--) damageMinion(opp, i, def.dmg + spellBonus(role));
     state.board[role].forEach((m, i) => { if (m) healMinion(role, i, 2); });
     state.hp[role] = Math.min(30, state.hp[role] + 2);
     logLine(role, "🌟 神圣新星：敌方各-2，己方各回2");
   } else if (def.kind === "missiles") {
     const hits = [];
-    for (let k = 0; k < def.dmg; k++) {
+    for (let k = 0; k < def.dmg + spellBonus(role); k++) {
       const targets = [{ side: "hero", role: opp }];
       state.board[opp].forEach((m, i) => { if (m) targets.push({ side: "minion", role: opp, index: i }); });
       const tgt = targets[Math.floor(Math.random() * targets.length)];
@@ -561,9 +563,9 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
   } else if (def.kind === "aoe") {
     const hits = state.board[opp].filter(m => m).length;
     for (let i = state.board[opp].length - 1; i >= 0; i--) {
-      damageMinion(opp, i, def.dmg);
+      damageMinion(opp, i, def.dmg + spellBonus(role));
     }
-    logLine(role, def.icon + def.name + " 对方 " + hits + " 个随从各掉 " + def.dmg + " 血");
+    logLine(role, def.icon + def.name + " 对方 " + hits + " 个随从各掉 " + (def.dmg + spellBonus(role)) + " 血");
   } else if (def.kind === "draw") {
     drawCards(role, def.draw);
     logLine(role, def.icon + def.name + " 摸 " + def.draw + " 张");
