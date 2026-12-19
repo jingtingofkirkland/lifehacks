@@ -1164,12 +1164,13 @@ function drawIso() {
       g.strokeStyle = "rgba(0,0,0,0.12)"; g.stroke();
       // branch road with 3 step pads merging back to the main road
       g.lineCap = "round";
-      g.strokeStyle = "#facc15"; g.lineWidth = 20;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
-      g.strokeStyle = "#7c3aed"; g.lineWidth = 16;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
-      g.strokeStyle = "#8b5cf6"; g.lineWidth = 11;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(o.x, o.y); g.stroke();
+      // branch starts at the main road edge, no yellow rim: blends in, no stick
+      const bl = Math.hypot(o.x - x, o.y - y) || 1;
+      const bx = x + (o.x - x) / bl * 16, by = y + (o.y - y) / bl * 16;
+      g.strokeStyle = "#7c3aed"; g.lineWidth = 22;
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(o.x, o.y); g.stroke();
+      g.strokeStyle = "#8b5cf6"; g.lineWidth = 15;
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(o.x, o.y); g.stroke();
       for (let s = 1; s <= 3; s++) {
         const sx = x + (o.x - x) * s / 4, sy = y + (o.y - y) * s / 4;
         octagon(g, sx, sy + 3, 26, 15); g.fillStyle = "#a16207"; g.fill();
