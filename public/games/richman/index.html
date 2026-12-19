@@ -264,7 +264,7 @@ function newGame(humanSeats) {
   state = {
     players: [0,1,2,3].map(i => ({
       seat: i, name: humanSeats.includes(i) ? NAMES[i] : NAMES[i],
-      human: humanSeats.includes(i), money: START_MONEY, pos: 0,
+      human: humanSeats.includes(i), money: START_MONEY, pos: [0, 17, 34, 51][i], heading: [[1,0],[0,1],[-1,0],[0,-1]][i], // four corners start
       jail: 0, bankrupt: false, cards: ["turtle", "remote"], coupons: 50, god: null, godTurns: 0, turtle: false,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
@@ -957,9 +957,9 @@ function plotXY(tile) { // land plot beside the road, toward the block; de-overl
           const a = PLOT_POS[i], b = PLOT_POS[j];
           let dx = b.x - a.x, dy = (b.y - a.y) * 2; // iso y compressed
           const d = Math.hypot(dx, dy);
-          if (d < 44) {
+          if (d < 40) {
             if (d < 0.01) { dx = 1; dy = 0; }
-            const push = (44 - Math.max(d, 0.01)) / 2, ux = dx / Math.max(d, 0.01), uy = dy / Math.max(d, 0.01);
+            const push = (40 - Math.max(d, 0.01)) / 2, ux = dx / Math.max(d, 0.01), uy = dy / Math.max(d, 0.01);
             a.x -= ux * push; a.y -= uy * push / 2; b.x += ux * push; b.y += uy * push / 2; moved = true;
           }
         }
