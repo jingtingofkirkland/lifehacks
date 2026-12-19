@@ -412,7 +412,7 @@ $("btn-join-go").onclick = () => {
   if (room.length === 4) { mode = "room"; isHost = false; showLobby(room); connectRoom(room); }
 };
 $("btn-start").onclick = () => { sendMsg({ type: "start" }); startGame(); };
-$("btn-again").onclick = () => { if (mode === "room") sendMsg({ type: "restart" }); startGame(); };
+$("btn-again").onclick = () => { startGame(); }; // restart only yourself, never reset the other player
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
 window.__MARIO = { player, get playing() { return playing; } };
