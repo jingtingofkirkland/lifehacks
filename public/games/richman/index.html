@@ -93,7 +93,6 @@
         <div class="status" id="status"></div>
       </div>
     </div>
-    <button class="big ghost" id="btn-view" style="padding:7px;font-size:14px">🗺️ 切换平面地图</button>
     <div style="display:flex;gap:10px;align-items:stretch">
       <button id="btn-roll" disabled style="flex:0 0 84px;border:none;border-radius:16px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#451a03;font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35)">GO<div id="go-dice" style="font-size:20px">🎲</div></button>
       <div class="choice" id="choice" style="flex:1;min-width:0"></div>
@@ -223,7 +222,7 @@ function neighbors(i) {
 const N = TILES.length;
 const PAWNS = ["🐶", "🐱", "🤖", "👽"];
 const NAMES = ["你", "朋友", "AI小蓝", "AI小粉"];
-const START_MONEY = 10000, SALARY = 1500, MAX_HOUSE = 3;
+const START_MONEY = 100000, SALARY = 1500, MAX_HOUSE = 3;
 const houseCost = tile => Math.round(tile.price * 0.5);
 const rentOf = (tile, houses) => Math.round(tile.price * [0.2, 0.7, 1.8, 3.5][houses]);
 // synergy: owning more of the same group + more houses in the group raises rent
@@ -247,7 +246,7 @@ const CARDS = {
   remote: { name:"遥控骰子", icon:"🎛️", desc:"本回合自选点数" },
   roadblock: { name:"路障卡", icon:"🚧", desc:"选个地方放路障拦人" },
   angel:  { name:"天使卡", icon:"👼", desc:"自己的地免费盖一栋" },
-  motor:  { name:"机车卡", icon:"🏍️", desc:"掷两个骰子，选一个走" },
+  motor:  { name:"机车卡", icon:"🏍️", desc:"装备后每回合掷两个骰子选一个，进医院/监狱没收" },
 };
 const SHOP_PRICES = { remote:20, roadblock:15, bomb:15, turtle:30, stay:30,
                       trap:60, dog:80, motor:20, angel:100 };
@@ -266,7 +265,7 @@ function newGame(humanSeats) {
     players: [0,1,2,3].map(i => ({
       seat: i, name: humanSeats.includes(i) ? NAMES[i] : NAMES[i],
       human: humanSeats.includes(i), money: START_MONEY, pos: [0, 17, 34, 51][i], heading: [[1,0],[0,1],[-1,0],[0,-1]][i], // four corners start
-      jail: 0, bankrupt: false, cards: ["turtle", "remote"], coupons: 50, god: null, godTurns: 0, turtle: false,
+      jail: 0, bankrupt: false, cards: ["turtle", "remote"], coupons: 50, god: null, godTurns: 0, turtle: false, motor: true,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
     pending: null, winner: null, log: [], taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(),
@@ -345,7 +344,7 @@ function doStep(p, next, stepsLeft) {
   setTimeout(() => {
     if (state.mines[next]) {
       delete state.mines[next];
-      p.pos = HOSP_IDX; p.jail = 5; p.hospital = true;
+      p.pos = HOSP_IDX; p.jail = 5; p.hospital = true; p.motor = false;
       logLine("💣 " + p.name + " 踩到地雷！进医院5天");
       broadcast();
       setTimeout(nextTurn, 900);
@@ -395,7 +394,7 @@ function hostRoll(seat) {
   if (p.god === "poor") { pay(p, 500, null); logLine("👹 衰神拿走 " + p.name + " $500"); }
   if (p.god && --p.godTurns <= 0) { logLine(p.name + " 的神仙离开了"); p.god = null; }
   if (p.motor && !p.remoteDice && !p.turtle) {
-    p.motor = false;
+    // motorbike stays until hospital/jail takes it away
     const d1 = 1 + Math.floor(Math.random() * 6);
     const d2 = 1 + Math.floor(Math.random() * 6);
     state.phase = "dice"; state.pending = { seat, tile: p.pos, dice: [d1, d2] };
@@ -420,7 +419,7 @@ function landOn(p) {
   if (state.dog === p.pos) {
     logLine("🐶 小哈巴狗咬了 " + p.name + "，进医院3天！");
     setEvent("🐶", "被狗咬了！", p.name + " 进医院3天");
-    p.pos = HOSP_IDX; p.jail = 3; p.hospital = true;
+    p.pos = HOSP_IDX; p.jail = 3; p.hospital = true; p.motor = false;
     state.dog = randomTaxTile();
     broadcast(); setTimeout(nextTurn, 1700); return;
   }
@@ -573,9 +572,11 @@ function hostDecide(seat, yes) {
   if (phase === "buy" && yes && p.money >= tile.price) {
     p.money -= tile.price; state.owners[idx] = seat; state.houses[idx] = 0;
     logLine("🏠 " + p.name + " 买下 " + tile.name + "（$" + tile.price + "）");
+    setEvent("🏠", "买地！", p.name + " 买下 " + tile.name);
   } else if (phase === "build" && yes && p.money >= houseCost(tile)) {
     p.money -= houseCost(tile); state.houses[idx] = (state.houses[idx] || 0) + 1;
     logLine("🔨 " + p.name + " 在 " + tile.name + " 盖房（共 " + state.houses[idx] + " 栋）");
+    setEvent("🔨", "盖房！", p.name + " 在 " + tile.name + " 盖到 " + state.houses[idx] + " 栋");
   } else {
     logLine(p.name + " 不买/不盖，继续");
   }
@@ -595,15 +596,15 @@ function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
     const who = diceVal === -1 ? p : target;
     if (who) { who.turtle = 2; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡（连续两回合走1步）"); }
   }
-  else if (id === "trap" && target) { target.pos = JAIL_IDX; target.jail = Math.max(target.jail, 1); target.hospital = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
+  else if (id === "trap" && target) { target.pos = JAIL_IDX; target.jail = Math.max(target.jail, 1); target.hospital = false; target.motor = false; logLine("🕳️ " + p.name + " 陷害 " + target.name + "，进监狱1天"); }
   else if (id === "stay") { p.stay = true; logLine("🛑 " + p.name + " 用停留卡，原地停一回合"); }
   else if (id === "bomb") { const at = (diceVal >= 0 && diceVal < N) ? diceVal : neighbors(p.pos)[0];
     state.mines[at] = true; logLine("💣 " + p.name + " 在 " + TILES[at].name + " 埋了地雷"); }
-  else if (id === "dog" && target) { target.pos = HOSP_IDX; target.jail = Math.max(target.jail, 3); target.hospital = true; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
+  else if (id === "dog" && target) { target.pos = HOSP_IDX; target.jail = Math.max(target.jail, 3); target.hospital = true; target.motor = false; logLine("🐕 恶狗咬了 " + target.name + "，进医院3天"); }
   else if (id === "remote") { p.remoteDice = Math.min(6, Math.max(1, diceVal || 6)); logLine("🎛️ " + p.name + " 用遥控骰子，选 " + p.remoteDice); }
   else if (id === "roadblock") { const at = (diceVal >= 0 && diceVal < N) ? diceVal : neighbors(p.pos)[0];
     state.roadblocks[at] = true; logLine("🚧 " + p.name + " 在 " + TILES[at].name + " 放了路障"); }
-  else if (id === "motor") { p.motor = true; logLine("🏍️ " + p.name + " 骑上机车，本回合掷两个骰子选一个"); }
+  else if (id === "motor") { p.motor = true; logLine("🏍️ " + p.name + " 骑上机车，每回合掷两个骰子选一个"); }
   else if (id === "angel") {
     const mine = Object.keys(state.owners).filter(k => state.owners[k] === seat && (state.houses[k] || 0) < MAX_HOUSE);
     if (!mine.length) { logLine("👼 " + p.name + " 没有可盖的地，天使卡留着"); broadcast(); return; }
@@ -1339,6 +1340,7 @@ function drawIso() {
         g.font = "26px sans-serif"; g.textAlign = "center";
         g.fillText(PAWNS[i], x, y - 20);
       }
+      if (p.motor) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🏍️", x + 16, y + 2); }
       if (state.turn === i) {
         g.beginPath(); g.arc(x, y - 56 + Math.sin(Date.now() / 250) * 3, 4, 0, 7);
         g.fillStyle = "#facc15"; g.fill();
@@ -1349,12 +1351,7 @@ function drawIso() {
 
 /* ---------- wiring ---------- */
 buildBoard();
-$("btn-view").onclick = () => {
-  view3d = !view3d;
-  $("board3d").style.display = view3d ? "" : "none";
-  $("board").style.display = view3d ? "none" : "";
-  $("btn-view").textContent = view3d ? "🗺️ 切换平面地图" : "🧊 切换立体地图";
-};
+// 2D view removed, 3D only
 $("board").style.display = "none";
 $("btn-roll").onclick = doRoll;
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
