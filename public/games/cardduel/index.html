@@ -456,7 +456,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
   }
   hand.splice(handIndex, 1);
   state.lastPlay = { seq: Date.now() + Math.random(), role, cardId };
-  if (def.kind === "spell" || def.kind === "aoe") {
+  if (def.kind !== "minion" && def.kind !== "weapon") {
     const tgt = target || (def.kind === "aoe" ? { side: "board", role: other(role) }
       : { side: "hero", role: def.target === "friendly" ? role : other(role) });
     state.lastFx = { seq: Date.now() + Math.random(), role, cardId,
@@ -542,12 +542,16 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     state.hp[role] = Math.min(30, state.hp[role] + 2);
     logLine(role, "🌟 神圣新星：敌方各-2，己方各回2");
   } else if (def.kind === "missiles") {
+    const hits = [];
     for (let k = 0; k < def.dmg; k++) {
       const targets = [{ side: "hero", role: opp }];
       state.board[opp].forEach((m, i) => { if (m) targets.push({ side: "minion", role: opp, index: i }); });
-      applyTargetDamage(role, targets[Math.floor(Math.random() * targets.length)], 1);
+      const tgt = targets[Math.floor(Math.random() * targets.length)];
+      hits.push(tgt);
+      applyTargetDamage(role, tgt, 1);
       if (state.winner) break;
     }
+    state.lastFx = { seq: Date.now() + Math.random(), role, cardId, hits };
     logLine(role, "✨ 奥术飞弹随机射出 3 发");
   } else if (def.kind === "aoe") {
     const hits = state.board[opp].filter(m => m).length;
@@ -679,13 +683,54 @@ const FX_STYLE = {
   frostbolt: { proj: "❄️", burst: "🧊" },
   polymorph: { proj: "✨", burst: "🐑" },
   arcane: { proj: "💜", burst: "💥" },
-  missiles: { name:"奥术飞弹", icon:"✨", desc:"随机3发各1点", count:2, cost:1, kind:"missiles", dmg:3 },
   flame: { proj: "🌋", burst: "🔥" },
+  smite: { proj: "☀️", burst: "✨" },
+  mindblast: { proj: "🧠", burst: "💥" },
+  pain: { proj: "🌑", burst: "💀" },
+  death: { proj: "💀", burst: "🌑" },
+  pwshield: { proj: "🛡️", burst: "✨" },
+  nova: { proj: "🌟", burst: "✨" },
+  wisdom: { proj: "🎴", burst: "✨" },
+  mindvision: { proj: "👁️", burst: "✨" },
+  thoughtsteal: { proj: "🧠", burst: "🎴" },
 };
 function playSpellFx(me) {
   const fx = state && state.lastFx;
   if (!fx || fx.seq === lastFxSeq) return;
   lastFxSeq = fx.seq;
+  if (fx.cardId === "missiles" && fx.hits) {
+    fx.hits.forEach((h, i) => setTimeout(() => {
+      const fromEl = elFor(fx.role, "hero", null, me);
+      const toEl = elFor(h.role, h.side, h.index, me);
+      if (!fromEl || !toEl) return;
+      const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+      const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2;
+      const x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+      const proj = document.createElement("div");
+      proj.className = "proj"; proj.textContent = "🔥"; proj.style.fontSize = "26px";
+      proj.style.left = x1 + "px"; proj.style.top = y1 + "px";
+      document.body.appendChild(proj);
+      const arc = 60 + i * 25;
+      proj.animate([
+        { transform: "translate(-50%,-50%) scale(.7)", left: x1 + "px", top: y1 + "px" },
+        { transform: "translate(-50%,-50%) scale(1.1)", left: ((x1 + x2) / 2) + "px", top: (Math.min(y1, y2) - arc) + "px", offset: 0.55 },
+        { transform: "translate(-50%,-50%) scale(1.3)", left: x2 + "px", top: y2 + "px" },
+      ], { duration: 420, easing: "ease-in" }).onfinish = () => {
+        proj.remove();
+        const burst = document.createElement("div");
+        burst.className = "burst"; burst.textContent = "💥"; burst.style.fontSize = "30px";
+        burst.style.left = x2 + "px"; burst.style.top = y2 + "px";
+        document.body.appendChild(burst);
+        burst.animate([
+          { transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+          { transform: "translate(-50%,-50%) scale(1.6)", opacity: 0 },
+        ], { duration: 380, easing: "ease-out" }).onfinish = () => burst.remove();
+        if (toEl.classList) { toEl.classList.add("shake");
+          setTimeout(() => toEl.classList.remove("shake"), 400); }
+      };
+    }, i * 380));
+    return;
+  }
   const style = FX_STYLE[fx.cardId];
   if (!style) return;
   const fromEl = elFor(fx.role, "hero", null, me);
@@ -1207,6 +1252,6 @@ if (params.get("room")) enterRoom(params.get("room"), false);
 // test hook (read/write engine state for automated rule tests)
 window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS, aiDecide };
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
