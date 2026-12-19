@@ -330,7 +330,7 @@ function iconHtml(cardId) { const src = ICON_IMG[cardId];
   return src ? '<img src="' + src + '" alt="">' : CARDS[cardId].icon; }
 const DECKS = {
   mage: ["soldier","soldier","scout","scout","missiles","missiles","archer","archer","shieldbearer","shieldbearer","engineer","engineer","frostbolt","frostbolt","arcane","knight","knight","cleric","cleric","wisdom","wisdom","fireball","fireball","giant","giant","yeti","yeti","polymorph","ogre","flame"],
-  priest: ["northshire","northshire","soldier","soldier","scout","scout","mindvision","mindvision","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","yeti","nova","ogre"],
+  priest: ["northshire","northshire","soldier","soldier","scout","scout","mindvision","auchenai","pwshield","pwshield","smite","smite","archer","archer","shieldbearer","shieldbearer","pain","pain","mindblast","knight","knight","cleric","cleric","thoughtsteal","auchenai","death","yeti","yeti","nova","ogre"],
 };
 let myClass = "mage", peerClass = "mage";
 function buildDeck(cls) {
