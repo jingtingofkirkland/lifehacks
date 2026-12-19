@@ -83,7 +83,7 @@
 
   <div id="screen-game" class="hidden">
     <div id="board-wrap">
-      <div id="board3d" style="width:100%;height:52vh;min-height:340px;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)"></div>
+      <div id="board3d" style="width:100%;height:46vh;min-height:300px;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4)"></div>
       <div class="board" id="board">
         <div class="center"><div class="dice" id="dice">🎲</div><div id="center-msg" style="font-weight:900"></div></div>
       </div>
@@ -92,9 +92,12 @@
         <div class="status" id="status"></div>
       </div>
     </div>
-    <button class="big ghost" id="btn-view" style="padding:9px;font-size:15px">🗺️ 切换平面地图</button>
-    <div class="choice" id="choice"></div>
-    <button class="big" id="btn-roll" disabled>🎲 掷骰子</button>
+    <button class="big ghost" id="btn-view" style="padding:7px;font-size:14px">🗺️ 切换平面地图</button>
+    <div style="display:flex;gap:10px;align-items:stretch">
+      <button id="btn-roll" disabled style="flex:0 0 84px;border:none;border-radius:16px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#451a03;font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35)">GO<div id="go-dice" style="font-size:20px">🎲</div></button>
+      <div class="choice" id="choice" style="flex:1;min-width:0"></div>
+    </div>
+    <div id="dice-overlay" style="display:none;position:fixed;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="font-size:110px;filter:drop-shadow(0 12px 24px rgba(0,0,0,.45))">🎲</div></div>
     <div class="log" id="log"></div>
   </div>
 </div>
@@ -350,6 +353,7 @@ function hostRoll(seat) {
     const d1 = 1 + Math.floor(Math.random() * 6);
     const d2 = 1 + Math.floor(Math.random() * 6);
     state.phase = "dice"; state.pending = { seat, tile: p.pos, dice: [d1, d2] };
+    state.lastDice = { seat, values: [d1, d2], seq: (state.lastDice ? state.lastDice.seq + 1 : 1) };
     logLine("🏍️ " + p.name + " 掷出 " + d1 + " 和 " + d2 + "，选一个走");
     broadcast(); maybeAi();
     return;
@@ -358,7 +362,9 @@ function hostRoll(seat) {
   if (p.turtle) { d = 1; p.turtle--; logLine("🐢 " + p.name + " 被乌龟卡拖住，只走1步（还剩 " + p.turtle + " 回合）"); }
   if (p.remoteDice) { d = p.remoteDice; p.remoteDice = 0; }
   logLine("🎲 " + p.name + " 掷出 " + d);
-  movePlayer(p, d);
+  state.lastDice = { seat, values: [d], seq: (state.lastDice ? state.lastDice.seq + 1 : 1) };
+  broadcast();
+  setTimeout(() => movePlayer(p, d), 1150); // dice overlay first, then walk
 }
 function landOn(p) {
   const tile = TILES[p.pos];
@@ -568,6 +574,26 @@ function broadcast() {
   if (!localMode) transport.send({ type: "state", state });
   render();
 }
+let shownDiceSeq = 0;
+const DICE_FACES = ["⚀","⚁","⚂","⚃","⚄","⚅"];
+function showDiceOverlay() {
+  const ld = state && state.lastDice;
+  if (!ld || ld.seq === shownDiceSeq) return;
+  shownDiceSeq = ld.seq;
+  const ov = $("dice-overlay"), face = $("dice-face");
+  ov.style.display = "flex";
+  let ticks = 0;
+  const spin = setInterval(() => {
+    face.textContent = ld.values.map(() => DICE_FACES[Math.floor(Math.random()*6)]).join(" ");
+    face.style.transform = "rotate(" + (Math.random()*40-20) + "deg) scale(" + (0.9+Math.random()*0.3) + ")";
+    if (++ticks > 7) {
+      clearInterval(spin);
+      face.textContent = ld.values.map(v => DICE_FACES[v-1]).join(" ");
+      face.style.transform = "scale(1.15)";
+      setTimeout(() => { ov.style.display = "none"; }, 650);
+    }
+  }, 80);
+}
 function doRoll() {
   if (localMode || isHost) hostRoll(mySeat);
   else transport.send({ type: "roll", seat: mySeat });
@@ -702,6 +728,10 @@ function render() {
   $("dice").textContent = ["🎲","⚀","⚁","⚂","⚃","⚄","⚅"][state.dice] || "🎲";
   const myTurn = state.turn === mySeat && state.winner === null;
   $("btn-roll").disabled = !(myTurn && state.phase === "roll");
+  $("btn-roll").style.opacity = $("btn-roll").disabled ? 0.45 : 1;
+  const meP = state.players[mySeat];
+  $("go-dice").textContent = meP && meP.motor ? "🎲🎲" : "🎲";
+  showDiceOverlay();
   const choice = $("choice");
   if (state.winner !== null) {
     $("status").textContent = state.winner === mySeat ? "🏆 你赢了！" :
