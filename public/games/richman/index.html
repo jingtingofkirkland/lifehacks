@@ -86,6 +86,7 @@
       <div class="board" id="board">
         <div class="center"><div class="dice" id="dice">🎲</div><div id="center-msg" style="font-weight:900"></div></div>
       </div>
+    <div id="dice-overlay" style="display:none;position:absolute;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="display:flex;gap:18px"></div></div>
       <div id="hud">
         <div class="players" id="players"></div>
         <div class="status" id="status"></div>
@@ -96,7 +97,6 @@
       <button id="btn-roll" disabled style="flex:0 0 84px;border:none;border-radius:16px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#451a03;font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.35)">GO<div id="go-dice" style="font-size:20px">🎲</div></button>
       <div class="choice" id="choice" style="flex:1;min-width:0"></div>
     </div>
-    <div id="dice-overlay" style="display:none;position:fixed;inset:0;z-index:50;pointer-events:none;align-items:center;justify-content:center"><div id="dice-face" style="display:flex;gap:18px"></div></div>
     <div class="log" id="log"></div>
   </div>
 </div>
