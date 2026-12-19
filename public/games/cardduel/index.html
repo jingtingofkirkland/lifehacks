@@ -183,7 +183,7 @@
     </div>
     <div class="status" id="turn-status"></div>
     <div class="hand" id="hand"></div>
-    <button class="big" id="btn-power" disabled style="background:linear-gradient(180deg,#f97316,#dc2626);color:#fff">🔥 火焰冲击（2费·1点）</button>
+    <button id="btn-power" disabled title="英雄技能" style="position:fixed;left:10px;top:58%;z-index:60;width:72px;height:72px;border-radius:50%;border:3px solid #fbbf24;background:radial-gradient(circle at 35% 30%,#fdba74,#dc2626);color:#fff;font-size:30px;box-shadow:0 4px 14px rgba(0,0,0,.45)">🔥<div style="font-size:11px;font-weight:900;line-height:1">2费</div></button>
     <button class="big" id="btn-end" disabled>结束回合</button>
     <div class="log" id="log"></div>
   </div>
@@ -953,8 +953,8 @@ function render() {
         : "等对手…";
   $("btn-end").disabled = state.turn !== me || !!state.winner;
   const bp = $("btn-power");
-  if (bp) bp.textContent = (state.classes && state.classes[me] === "priest")
-    ? "✨ 次级治疗（2费·回2）" : "🔥 火焰冲击（2费·1点）";
+  if (bp) bp.innerHTML = ((state.classes && state.classes[me] === "priest") ? "✨" : "🔥") +
+    '<div style="font-size:11px;font-weight:900;line-height:1">2费</div>';
   if (bp) bp.disabled = !(state.turn === me && !state.winner && state.energy[me] >= 2 &&
     !(state.heroPowerUsed && state.heroPowerUsed[me]));
   const handBox = $("hand");
