@@ -924,33 +924,53 @@ function drawIso() {
   g.scale(isoCam.zoom, isoCam.zoom);
   g.translate(-isoCam.x, -isoCam.y);
   // island base
-  const c00 = isoXY(-1.2, -1.2), c10 = isoXY(GRID + 0.2, -1.2),
-        c11 = isoXY(GRID + 0.2, GRID + 0.2), c01 = isoXY(-1.2, GRID + 0.2);
+  const c00 = isoXY(-4.6, -4.6), c10 = isoXY(GRID + 3.6, -4.6),
+        c11 = isoXY(GRID + 3.6, GRID + 3.6), c01 = isoXY(-4.6, GRID + 3.6);
   g.beginPath();
   g.moveTo(c00.x, c00.y); g.lineTo(c10.x, c10.y); g.lineTo(c11.x, c11.y + 26);
   g.lineTo(c01.x, c01.y + 26); g.closePath();
   g.fillStyle = "#b45309"; g.fill();
   g.beginPath();
   g.moveTo(c00.x, c00.y); g.lineTo(c10.x, c10.y); g.lineTo(c11.x, c11.y); g.lineTo(c01.x, c01.y);
-  g.closePath(); g.fillStyle = "#e7e5e4"; g.fill();
+  g.closePath(); g.fillStyle = "#7fb069"; g.fill();
+  // mow stripes on the green land outside the roads
+  g.save(); g.clip();
+  for (let i = -8; i < GRID + 8; i++) {
+    if (i % 2) continue;
+    const a = isoXY(i, -6), b = isoXY(i + 1, -6), c = isoXY(i + 1, GRID + 6), d = isoXY(i, GRID + 6);
+    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath();
+    g.fillStyle = "rgba(255,255,255,0.07)"; g.fill();
+  }
+  g.restore();
   // purple roads with yellow edges and stars
   const roadLines = [
     [isoXY(0,0), isoXY(GRID-1,0)], [isoXY(GRID-1,0), isoXY(GRID-1,GRID-1)],
     [isoXY(GRID-1,GRID-1), isoXY(0,GRID-1)], [isoXY(0,GRID-1), isoXY(0,0)],
     [isoXY(MID,0), isoXY(MID,GRID-1)], [isoXY(0,MID), isoXY(GRID-1,MID)]];
+  // three passes so junctions blend seamlessly (no overlap seams)
+  g.lineCap = "round"; g.lineJoin = "round";
+  const junctions = [isoXY(0,0), isoXY(GRID-1,0), isoXY(GRID-1,GRID-1), isoXY(0,GRID-1),
+    isoXY(MID,0), isoXY(MID,GRID-1), isoXY(0,MID), isoXY(GRID-1,MID), isoXY(MID,MID)];
+  [["#facc15", 46], ["#7c3aed", 40], ["#8b5cf6", 31]].forEach(([color, w]) => {
+    g.strokeStyle = color; g.lineWidth = w;
+    roadLines.forEach(([a,b]) => {
+      g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    });
+    g.fillStyle = color;
+    junctions.forEach(j => { g.beginPath(); g.arc(j.x, j.y, w/2, 0, 7); g.fill(); });
+  });
+  // dashed center line + stars
+  g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 3; g.setLineDash([14, 16]);
   roadLines.forEach(([a,b]) => {
-    g.lineCap = "round";
-    g.strokeStyle = "#facc15"; g.lineWidth = 46;
     g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
-    g.strokeStyle = "#7c3aed"; g.lineWidth = 40;
-    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
-    g.strokeStyle = "#8b5cf6"; g.lineWidth = 31;
-    g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
-    const len = Math.hypot(b.x-a.x, b.y-a.y), n = Math.floor(len / 62);
-    g.fillStyle = "rgba(253,224,71,0.85)"; g.font = "13px sans-serif";
+  });
+  g.setLineDash([]);
+  roadLines.forEach(([a,b]) => {
+    const len = Math.hypot(b.x-a.x, b.y-a.y), n = Math.floor(len / 124);
+    g.fillStyle = "rgba(253,224,71,0.9)"; g.font = "13px sans-serif";
     g.textAlign = "center"; g.textBaseline = "middle";
     for (let i = 1; i < n; i++)
-      g.fillText("★", a.x + (b.x-a.x)*i/n, a.y + (b.y-a.y)*i/n);
+      g.fillText("★", a.x + (b.x-a.x)*(i/n) + 10, a.y + (b.y-a.y)*(i/n) - 5);
   });
   g.lineWidth = 1;
   // draw cells back-to-front
@@ -968,7 +988,7 @@ function drawIso() {
         [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.row);
       if (!nearRoad) {
       diamond(g, x, y, TW - 6, TH - 4);
-      g.fillStyle = ["rgba(187,247,208,0.55)","rgba(254,243,199,0.55)","rgba(251,207,232,0.55)","rgba(186,230,253,0.55)"][(cell.col*3+cell.row)%4]; g.fill();
+      g.fillStyle = ["rgba(255,255,255,0.10)","rgba(0,0,0,0.05)"][(cell.col+cell.row)%2]; g.fill();
       const seed = (cell.col * 31 + cell.row * 17) % 5;
       const nearStreet = [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.col) ||
         [0,1,MID-1,MID,MID+1,GRID-2,GRID-1].includes(cell.row);
