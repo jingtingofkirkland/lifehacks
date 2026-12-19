@@ -396,7 +396,18 @@ function renderLadders() {
   build($("ladder-me"), myStep, "🦸");
   build($("ladder-opp"), oppStep, mode === "solo" ? "🤖" : "🧙");
 }
+
+function submitScore(game, score) {
+  try {
+    let name = localStorage.getItem("playerName");
+    if (!name) { name = prompt("上排行榜！你的名字？", "Austin") || "玩家"; localStorage.setItem("playerName", name); }
+    fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores", { method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ game, name, score }) });
+  } catch (e) {}
+}
 function finish(iWon) {
+  if (iWon) submitScore("mathladder", 100);
   finished = true;
   clearInterval(aiTimer);
   $("status").textContent = iWon ? "🏆 你先爬到顶，赢了！" : "🏆 对方先到顶，再来一局？";
