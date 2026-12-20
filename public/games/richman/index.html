@@ -647,7 +647,7 @@ function maybeAi() {
   }
 }
 function broadcast() {
-  try { if (state && (localMode || isHost)) localStorage.setItem("richmanSave" // save host games too, JSON.stringify(state)); } catch (e) {}
+  try { if (state && (localMode || isHost)) localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
   if (!localMode) transport.send({ type: "state", state });
   render();
 }
