@@ -25,6 +25,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <div id="screen-home">
 <h1>🥊 Z vs A 格斗</h1>
 <p>拳皇式对打：出拳、踢腿、发波、格挡、连招、跳起来出招！</p>
+<button class="big" id="btn-land" style="background:#f59e0b">📱 点我横屏全屏</button><br>
 <button class="big" id="btn-solo">🤖 单人打 AI</button><br>
 <button class="big" id="btn-create">🏠 创建房间</button>
 <button class="big ghost" id="btn-join">🔑 加入房间</button>
@@ -360,6 +361,11 @@ function showLobby(room){$("screen-home").classList.add("hidden");
  $("screen-lobby").classList.remove("hidden");$("room-code").textContent=room;
  $("lobby-status").textContent=isHost?"等朋友扫码加入…":"连接中…";
  try{new QRCode($("qr"),{text:location.origin+location.pathname+"?room="+room,width:170,height:170});}catch(e){}}
+
+$("btn-land").onclick=async()=>{try{
+ await document.documentElement.requestFullscreen();
+ if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape");
+}catch(e){alert("这个浏览器不让锁横屏，请手动转一下手机");}};
 $("btn-solo").onclick=()=>{mode="solo";startGame();};
 $("btn-create").onclick=()=>{mode="room";isHost=true;
  const room=String(Math.floor(1000+Math.random()*9000));showLobby(room);connectRoom(room);};
