@@ -121,7 +121,7 @@ resetEnemies();
 /* ---------- player ---------- */
 const player = { x: 80, y: -80, vx: 0, vy: 0, w: 34, h: 44, grounded: false,
                  face: 1, big: false, star: 0, coins: 0, lives: 3, dead: 0 };
-const remote = { x: 140, y: -80, tx: 140, ty: -80, vx: 0, vy: 0, face: 1, big: false, seen: 0 };
+const remote = { x: 140, y: -80, tx: 140, ty: -80, vx: 0, vy: 0, face: 1, big: false, star: false, grounded: true, seen: 0 };
 let camX = 0, playing = false, finished = false, mode = "solo";
 const keys = {};
 addEventListener("keydown", e => { keys[e.key] = true; if (e.key === " ") e.preventDefault(); });
@@ -334,7 +334,7 @@ function draw() {
     // smooth interpolation toward latest reported position
     remote.x += (remote.tx - remote.x) * 0.22;
     remote.y += (remote.ty - remote.y) * 0.22;
-    drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", false, remote.tx - remote.x, 0, true);
+    drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", remote.star, remote.vx, remote.vy, remote.grounded); // remote-anim: teammate jump/fall/run frames
   }
   drawChar(sx(player.x) + 17, sy(player.y) + 44, player.face, player.big, "#dc2626", player.star > 0, player.vx, player.vy, player.grounded);
 }
@@ -350,7 +350,7 @@ function sendMsg(obj) {
 }
 setInterval(() => {
   if (mode === "room" && playing)
-    sendMsg({ type: "pos", x: player.x, y: player.y, face: player.face, big: player.big });
+    sendMsg({ type: "pos", x: player.x, y: player.y, face: player.face, big: player.big, vx: player.vx, vy: player.vy, grounded: player.grounded, star: player.star > 0 });
 }, 50);
 function connectRoom(room) {
   roomCode = room;
@@ -384,6 +384,10 @@ function openWs() {
       else if (m.type === "pos") {
         if (Date.now() - remote.seen > 1500) { remote.x = m.x; remote.y = m.y; }
         remote.tx = m.x; remote.ty = m.y; remote.face = m.face; remote.big = m.big;
+        remote.vx = (typeof m.vx === "number") ? m.vx : (m.x - remote.x);
+        remote.vy = (typeof m.vy === "number") ? m.vy : 0;
+        remote.grounded = (typeof m.grounded === "boolean") ? m.grounded : true;
+        remote.star = !!m.star;
         remote.seen = Date.now();
       }
     } catch (e) {}
