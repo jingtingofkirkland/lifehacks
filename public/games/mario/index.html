@@ -216,13 +216,17 @@ function step() {
       }
     }
   });
-  // stand on teammate head: land on remote player, bounce off
+  // teammate is a solid moving body: block sideways, stand/bounce on head
   if (mode === "room" && Date.now() - remote.seen < 4000) {
-    const headY = remote.y - 6;
-    if (Math.abs(player.x - remote.x) < 36 && player.vy >= 0 &&
-        player.y + player.h >= headY && player.y + player.h <= headY + 26) {
-      player.y = headY - player.h; player.vy = keys[" "] ? -13 : -7; player.grounded = true;
-      sfx("stomp");
+    const dx = player.x - remote.x, dy = (player.y + player.h) - remote.y;
+    if (Math.abs(dx) < 34 && player.y + player.h > remote.y + 8 && player.y < remote.y + 44) {
+      if (player.vy >= 0 && dy < 30) { // landing on head
+        player.y = remote.y - player.h; player.vy = keys[" "] ? -13 : -7; player.grounded = true;
+        sfx("stomp");
+      } else { // side collision: push out, cannot walk through
+        player.x = remote.x + (dx >= 0 ? 34 : -34);
+        if ((dx >= 0 && player.vx < 0) || (dx < 0 && player.vx > 0)) player.vx = 0;
+      }
     }
   }
   if (player.star > 0) player.star--;
