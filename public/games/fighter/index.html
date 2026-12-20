@@ -12,7 +12,11 @@ button.ghost{background:#475569}
 input{font-size:22px;padding:10px;width:150px;text-align:center;border-radius:12px;border:0}
 #wrap{position:relative;max-width:900px;margin:0 auto}
 canvas{width:100%;display:block;background:#312e81;touch-action:none}
-#pad{display:flex;justify-content:space-between;padding:8px;max-width:900px;margin:0 auto}
+#pad{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;max-width:900px;margin:0 auto}
+#joy{width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;touch-action:none;flex:0 0 auto}
+#joy-knob{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.45);position:absolute;left:34px;top:34px;pointer-events:none}
+.pad-btn.atk{width:76px;height:76px;font-size:34px}
+#rotate-hint{font-size:16px;padding:6px;color:#fbbf24}
 .pad-group{display:flex;gap:8px}
 .pad-btn{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:rgba(255,255,255,.18);color:#fff;touch-action:none}
 .pad-btn:active{background:rgba(255,255,255,.4)}
@@ -26,7 +30,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big ghost" id="btn-join">🔑 加入房间</button>
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
 <button class="big" id="btn-join-go">加入</button></div>
-<p id="hint">电脑：←→移动 ↑跳 ↓/S格挡 J出拳 K踢腿 L发波（耗能量）<br>手机：屏幕按钮。空中也能出拳踢腿，连打有连招计数！</p>
+<p id="hint">电脑：←→移动 ↑跳 ↓/S格挡 J出拳 K踢腿 L发波（耗能量）<br>手机：左边虚拟摇杆（上跳、下蹲/后拉格挡），右边拳/脚/波。横屏玩最佳！</p>
 </div>
 <div id="screen-lobby" class="hidden">
 <h2>房间号 <span id="room-code"></span></h2><div id="qr" style="display:inline-block;background:#fff;padding:8px"></div>
@@ -36,17 +40,13 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <div id="screen-game" class="hidden">
 <div id="wrap"><canvas id="cv" width="900" height="450"></canvas></div>
 <div id="pad">
+<div id="joy"><div id="joy-knob"></div></div>
 <div class="pad-group">
-<button class="pad-btn" data-k="left">⬅️</button>
-<button class="pad-btn" data-k="right">➡️</button>
-<button class="pad-btn" data-k="jump">⬆️</button>
-<button class="pad-btn" data-k="block">🛡️</button>
-</div>
-<div class="pad-group">
-<button class="pad-btn" data-k="punch">👊</button>
-<button class="pad-btn" data-k="kick">🦵</button>
-<button class="pad-btn" data-k="special">🔥</button>
+<button class="pad-btn atk" data-k="punch">👊</button>
+<button class="pad-btn atk" data-k="kick">🦵</button>
+<button class="pad-btn atk" data-k="special">🔥</button>
 </div></div>
+<div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 <button class="big ghost hidden" id="btn-again">🔄 再来一局</button>
 </div>
 <script>
@@ -74,6 +74,28 @@ document.querySelectorAll(".pad-btn").forEach(b=>{
  const off=e=>{e.preventDefault();keys[k]=false;};
  b.addEventListener("touchstart",on,{passive:false});b.addEventListener("touchend",off);
  b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);});
+
+// virtual joystick: left/right move, up jump, down or hold-back = block
+const joy=$("joy"),knob=$("joy-knob");let joyId=null;
+function joySet(dx,dy){keys.left=dx<-14;keys.right=dx>14;keys.jump=dy<-26;keys.block=dy>26;
+ knob.style.left=(34+Math.max(-36,Math.min(36,dx)))+"px";
+ knob.style.top=(34+Math.max(-36,Math.min(36,dy)))+"px";}
+function joyEnd(){joyId=null;joySet(0,0);}
+joy.addEventListener("touchstart",e=>{e.preventDefault();const t0=e.changedTouches[0];joyId=t0.identifier;
+ const r=joy.getBoundingClientRect();joySet(t0.clientX-(r.left+64),t0.clientY-(r.top+64));},{passive:false});
+joy.addEventListener("touchmove",e=>{e.preventDefault();
+ for(const t0 of e.changedTouches)if(t0.identifier===joyId){
+  const r=joy.getBoundingClientRect();joySet(t0.clientX-(r.left+64),t0.clientY-(r.top+64));}},{passive:false});
+joy.addEventListener("touchend",joyEnd);joy.addEventListener("touchcancel",joyEnd);
+joy.addEventListener("mousedown",e=>{joyId="mouse";const r=joy.getBoundingClientRect();
+ joySet(e.clientX-(r.left+64),e.clientY-(r.top+64));});
+addEventListener("mousemove",e=>{if(joyId==="mouse"){const r=joy.getBoundingClientRect();
+ joySet(e.clientX-(r.left+64),e.clientY-(r.top+64));}});
+addEventListener("mouseup",()=>{if(joyId==="mouse")joyEnd();});
+// landscape hint in portrait
+function checkOrient(){$("rotate-hint").classList.toggle("hidden",
+ !(playing&&innerHeight>innerWidth));}
+addEventListener("resize",checkOrient);setInterval(checkOrient,1200);
 let audioCtx=null;
 function sfx(kind){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
  const notes={punch:[220,160],kick:[180,110],special:[520,760,980],hit:[140,90],block:[420],ko:[392,523,659,784]}[kind]||[440];
@@ -142,7 +164,8 @@ function aiInput(){
 function tick(){
  if(!playing)return;
  const inp={left:keys.arrowleft||keys.left,right:keys.arrowright||keys.right,
-  jump:keys.arrowup||keys.jump,block:keys.arrowdown||keys.s||keys.block};
+  jump:keys.arrowup||keys.jump,
+  block:keys.arrowdown||keys.s||keys.block||((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
  stepFighter(me,foe,inp);
  if(mode==="solo")stepFighter(foe,me,aiInput());
  else{
