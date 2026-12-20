@@ -81,7 +81,7 @@ document.querySelectorAll(".pad-btn").forEach(b=>{
 
 // virtual joystick: left/right move, up jump, down or hold-back = block
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
-function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>20;keys.block=false;
+function joySet(dx,dy){keys.left=dx<-12;keys.right=dx>12;keys.jump=dy<-34;keys.crouch=dy>16;keys.block=false;
  knob.style.left=(34+Math.max(-36,Math.min(36,dx)))+"px";
  knob.style.top=(34+Math.max(-36,Math.min(36,dy)))+"px";}
 function joyEnd(){joyId=null;joySet(0,0);}
@@ -139,7 +139,7 @@ function grunt(kind){
 let inputBuf=[];
 function pushDir(d){const now=Date.now();
  const last=inputBuf[inputBuf.length-1];if(last&&last.d===d&&now-last.t<220)return;
- inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<900).slice(-6);}
+ inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<1600).slice(-6);}
 setInterval(()=>{if(!playing)return;
  const fwd=foe.x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
  const down=keys.crouch||keys.arrowdown||keys.s;
@@ -150,7 +150,7 @@ setInterval(()=>{if(!playing)return;
  else if(keys[back])pushDir("B");
 },50);
 function recentCmd(seq){const now=Date.now();
- const ds=inputBuf.filter(x=>now-x.t<800).map(x=>x.d);
+ const ds=inputBuf.filter(x=>now-x.t<1500).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
  special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
@@ -214,10 +214,10 @@ function aiInput(){
  aiT--;const inp={};const dx=me.x-foe.x;
  if(Math.abs(dx)>108){if(dx>0)inp.right=true;else inp.left=true;
   if(aiT<=0&&Math.random()<.25){aiT=40;inp.jump=true;}}
- else if(aiT<=0){aiT=16+Math.random()*28;const r=Math.random();
-  if(r<.42)attack(foe,me,"punch");else if(r<.72)attack(foe,me,"kick");
+ else if(aiT<=0){aiT=42+Math.random()*55;const r=Math.random();
+  if(r<.34)attack(foe,me,"punch");else if(r<.58)attack(foe,me,"kick");
   else if(foe.energy>=100)attack(foe,me,"ultra");else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
-  else if(r<.92){inp.jump=true;setTimeout(()=>attack(foe,me,"kick"),180);}
+  else if(r<.86){inp.jump=true;setTimeout(()=>attack(foe,me,"kick"),180);}
   else inp.block=true;}
  if(projectiles.some(p=>p.owner===me&&Math.abs(p.x-foe.x)<135)&&Math.random()<.55)inp.block=true;
  return inp;
