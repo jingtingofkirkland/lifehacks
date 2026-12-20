@@ -216,6 +216,15 @@ function step() {
       }
     }
   });
+  // stand on teammate head: land on remote player, bounce off
+  if (mode === "room" && Date.now() - remote.seen < 4000) {
+    const headY = remote.y - 6;
+    if (Math.abs(player.x - remote.x) < 36 && player.vy >= 0 &&
+        player.y + player.h >= headY && player.y + player.h <= headY + 26) {
+      player.y = headY - player.h; player.vy = keys[" "] ? -13 : -7; player.grounded = true;
+      sfx("stomp");
+    }
+  }
   if (player.star > 0) player.star--;
   if (player.y > 320) hurt();
   // pickups
