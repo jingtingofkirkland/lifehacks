@@ -210,7 +210,7 @@ function step() {
         if (q && !q.hit) {
           q.hit = true; sendMsg({ type: "qblock", i: qblocks.indexOf(q) });
           if (q.reward === "coins") { player.coins += 5; updateHud(); }
-          else items.push({ type: q.reward, x: q.x + 6, y: q.y - 40,
+          else items.push({ type: q.reward, qi: qblocks.indexOf(q), x: q.x + 6, y: q.y - 40,
                             vx: 1.6, vy: q.reward === "star" ? -7 : 0 });
         }
       }
@@ -239,7 +239,7 @@ function step() {
     it.vy += 0.5; it.y += it.vy;
     if (it.y > -44) { it.y = -44; it.vy = it.type === "star" ? -8 : 0; }
     if (Math.abs(player.x - it.x) < 44 && Math.abs(player.y - it.y) < 60) {
-      it.taken = true;
+      it.taken = true; if (it.qi !== undefined) sendMsg({ type: "item", i: it.qi }); // shared-item
       sfx("power"); if (it.type === "mushroom") player.big = true;
       else player.star = 600;
     }
@@ -253,7 +253,7 @@ function step() {
     // gravity: no ground under feet -> fall into the pit
     const onGround = platforms.some(pl => e.x + 30 > pl.x && e.x + 4 < pl.x + pl.w &&
       Math.abs((e.y + 40) - pl.y) < 6);
-    if (!onGround) { e.vy = (e.vy || 0) + 0.6; e.y += e.vy; if (e.y > 300) e.alive = false; }
+    if (!onGround) { e.vy = (e.vy || 0) + 0.6; e.y += e.vy; if (e.y > 300) { e.alive = false; sendMsg({ type: "enemy", i: ei }); } }
     else e.vy = 0;
     if (Math.abs(player.x - e.x) < 36 && Math.abs(player.y - e.y) < 48) {
       if (player.vy > 1 && player.y + player.h - e.y < 30 || player.star > 0) {
@@ -378,7 +378,10 @@ function openWs() {
       }
       else if (m.type === "start" || m.type === "restart") startGame();
       else if (m.type === "coin") { if (coins[m.i]) coins[m.i].taken = true; }
-      else if (m.type === "qblock") { if (qblocks[m.i]) qblocks[m.i].hit = true; }
+      else if (m.type === "qblock") { const q = qblocks[m.i]; if (q && !q.hit) { q.hit = true;
+        if (q.reward !== "coins") items.push({ type: q.reward, qi: m.i, x: q.x + 6, y: q.y - 40,
+          vx: 1.6, vy: q.reward === "star" ? -7 : 0 }); } } // shared-item
+      else if (m.type === "item") { items = items.filter(it => it.qi !== m.i); }
       else if (m.type === "enemy") { if (enemies[m.i]) enemies[m.i].alive = false; }
       else if (m.type === "finish") { if (!finished) endGame(true, "朋友到终点啦，一起过关！🎉 金币 " + player.coins + " 个"); }
       else if (m.type === "pos") {
