@@ -330,11 +330,44 @@ function qGeometry() {
            opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
 }
 
+
+function qRatio() {
+  // ratio A:B, total / difference / one part - all integers
+  let a = rnd(2, 9), b = rnd(2, 9);
+  if (a === b) b++;
+  const unit = rnd(3, 12), A = a * unit, B = b * unit;
+  const names = [["red marbles", "blue marbles"], ["apples", "oranges"],
+                 ["boys", "girls"], ["cats", "dogs"], ["stickers", "cards"]];
+  const [na, nb] = names[rnd(0, names.length - 1)];
+  const kind = rnd(0, 3);
+  let text, ans, hint;
+  if (kind === 0) { // total given, find A
+    text = "The ratio of " + na + " to " + nb + " is " + a + ":" + b +
+           ". There are " + (A + B) + " in total. How many " + na + "?";
+    ans = A; hint = (a + b) + " parts = " + (A + B) + ", one part = " + unit;
+  } else if (kind === 1) { // difference given, find bigger
+    const diff = Math.abs(A - B), big = Math.max(A, B);
+    text = "The ratio of " + na + " to " + nb + " is " + a + ":" + b +
+           ". The difference is " + diff + ". How many are in the bigger group?";
+    ans = big; hint = Math.abs(a - b) + " parts = " + diff + ", one part = " + unit;
+  } else if (kind === 2) { // A given, find B
+    text = "The ratio of " + na + " to " + nb + " is " + a + ":" + b +
+           ". There are " + A + " " + na + ". How many " + nb + "?";
+    ans = B; hint = a + " parts = " + A + ", one part = " + unit;
+  } else { // total given, find difference
+    text = "The ratio of " + na + " to " + nb + " is " + a + ":" + b +
+           ". There are " + (A + B) + " in total. What is the difference between the two groups?";
+    ans = Math.abs(A - B); hint = "One part = " + unit + ", difference = " + Math.abs(a - b) + " parts";
+  }
+  return { type: "Ratio (parts)", text, hint,
+           opts: makeOpts(ans, [ans + unit, ans - unit, ans + a, Math.abs(ans - b)]) };
+}
+
 const recentKeys = [];
 function nextQuestion() {
   for (let tries = 0; tries < 12; tries++) {
     const r = Math.random();
-    current = r < 0.3 ? qFracToDec() : r < 0.55 ? qFracAddSub() : r < 0.8 ? qGeometry() : qContest();
+    current = r < 0.22 ? qFracToDec() : r < 0.42 ? qFracAddSub() : r < 0.62 ? qGeometry() : r < 0.85 ? qRatio() : qContest();
     const key = current.type + "|" + current.text + "|" + (current.svg || "").length + "|" +
       JSON.stringify(current.opts);
     if (!recentKeys.includes(key)) {
@@ -516,6 +549,6 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
 window.__ML = { get myStep() { return myStep; }, get current() { return current; } };
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
