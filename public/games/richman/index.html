@@ -269,12 +269,13 @@ function newGame(humanSeats) {
       jail: 0, bankrupt: false, cards: ["turtle", "remote"], coupons: 50, god: null, godTurns: 0, turtle: false, motor: true,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
-    pending: null, winner: null, log: [], taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(),
+    pending: null, winner: null, log: [], round: 1, turns: 0, taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(),
   };
   logLine("游戏开始！每人 $" + START_MONEY);
   broadcast();
 }
 function alivePlayers() { return state.players.filter(p => !p.bankrupt); }
+function inflation() { return 1 + 0.15 * Math.floor(((state && state.round) || 1) / 5); } // +15% every 5 rounds
 function nextTurn() {
   state.pending = null; state.phase = "roll";
   const alive = alivePlayers();
@@ -284,7 +285,16 @@ function nextTurn() {
     broadcast(); return;
   }
   do { state.turn = (state.turn + 1) % 4; } while (state.players[state.turn].bankrupt);
+  state.turns = (state.turns || 0) + 1;
+  if (state.turns % 4 === 0) { state.round = (state.round || 1) + 1;
+    if (state.round % 5 === 0) logLine("📈 第" + state.round + "轮：物价系数涨到 ×" + inflation().toFixed(2) + "，租金越来越贵！"); }
   broadcast();
+  const cur = state.players[state.turn];
+  if (cur.jail > 0) { // hospital/jail: auto-skip, no click needed
+    state.phase = "moving"; broadcast();
+    setTimeout(() => hostRoll(cur.seat, 1), 900);
+    return;
+  }
   maybeAi();
 }
 function pay(p, amount, toPlayer) {
@@ -419,6 +429,7 @@ function setEvent(icon, title, text) { sfx(title === "查税！" || title === "�
   state.lastEvent = { seq: (state.lastEvent ? state.lastEvent.seq + 1 : 1), icon, title, text };
 }
 function landOn(p) {
+  const evSeq0 = state.lastEvent ? state.lastEvent.seq : 0;
   const tile = TILES[p.pos];
   if (state.dog === p.pos) {
     logLine("🐶 小哈巴狗咬了 " + p.name + "，进医院3天！");
@@ -489,7 +500,7 @@ function landOn(p) {
       if (p.god === "land") { logLine("🙏 土地公保佑，" + p.name + " 免过路费"); }
       else {
       const mult = synergyMult(p.pos);
-      const rent = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult);
+      const rent = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult * inflation());
       const ownerP = state.players[owner];
       logLine("💸 " + p.name + " 付过路费 $" + rent + " 给 " + ownerP.name +
         (mult > 1 ? "（联动系数 ×" + mult.toFixed(1) + "）" : ""));
@@ -527,7 +538,8 @@ function landOn(p) {
     logLine("🏥 " + p.name + " 路过医院");
   }
   broadcast();
-  setTimeout(nextTurn, 1700);
+  const hadEvent = state.lastEvent && state.lastEvent.seq !== evSeq0;
+  setTimeout(nextTurn, hadEvent ? 1700 : 350); // no event, no waiting
 }
 function hostShopBuy(seat, cardId) {
   if (!state || state.phase !== "shop" || !state.pending || state.pending.seat !== seat) return;
@@ -819,7 +831,7 @@ function render() {
   $("players").innerHTML =
     '<div class="pbox turn">' + PAWNS[cur.seat] + " " +
     (cur.seat === mySeat ? "我" : cur.human ? "朋友" : cur.name) + "的回合" +
-    ' 💰$' + cur.money + ' 🎟️' + (cur.coupons || 0) + (cur.jail > 0 ? " 🚔" : "") +
+    ' 💰$' + cur.money + ' 📈×' + inflation().toFixed(2) + ' 🎟️' + (cur.coupons || 0) + (cur.jail > 0 ? " 🚔" : "") +
     (cur.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[cur.god] : "") +
     (cur.cards.length ? " 🃏" + cur.cards.length : "") + "</div>";
   TILES.forEach((tile, i) => {
