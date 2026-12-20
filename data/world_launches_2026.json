@@ -2553,7 +2553,7 @@
   },
   {
     "flight": 233,
-    "time": "1 October 15:10",
+    "time": "1 October 15:10:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Cape Canaveral SLC-40",
@@ -2564,7 +2564,7 @@
   },
   {
     "flight": 234,
-    "time": "1 October 18:18",
+    "time": "1 October 18:18:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "Transporter-18",
     "site": "Vandenberg SLC-4E",
@@ -2674,7 +2674,7 @@
   },
   {
     "flight": 244,
-    "time": "20 October 11:04",
+    "time": "20 October 11:04:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "Bandwagon 5",
     "site": "Cape Canaveral SLC-40",
@@ -2685,7 +2685,7 @@
   },
   {
     "flight": 245,
-    "time": "21 October 03:39",
+    "time": "21 October 03:39:00",
     "rocket": "Ceres-1S",
     "mission": "",
     "site": "Haiyang Oriental Spaceport Rizhao Offshore Launch Location",
@@ -2696,7 +2696,7 @@
   },
   {
     "flight": 246,
-    "time": "23 October 07:11",
+    "time": "23 October 07:11:00",
     "rocket": "Electron",
     "mission": "We're Not Hawking Around",
     "site": "Mahia LC-1A",
@@ -2707,7 +2707,7 @@
   },
   {
     "flight": 247,
-    "time": "23 October 19:25",
+    "time": "23 October 19:25:00",
     "rocket": "Long March 4B",
     "mission": "4B-Y59",
     "site": "Jiuquan Site 94",
@@ -2718,7 +2718,7 @@
   },
   {
     "flight": 248,
-    "time": "23 October 22:48",
+    "time": "23 October 22:48:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "Starlink Group 15-15",
     "site": "Vandenberg SLC-4E",
@@ -2729,7 +2729,7 @@
   },
   {
     "flight": 249,
-    "time": "25 October 02:03 ",
+    "time": "25 October 02:03:00 ",
     "rocket": "Long March 8A",
     "mission": "Y12 / SatNet LEO Group 28",
     "site": "Wenchang LC-1",
@@ -2751,7 +2751,7 @@
   },
   {
     "flight": 251,
-    "time": "30 October 18:21",
+    "time": "30 October 18:21:00",
     "rocket": "GSLV Mk II",
     "mission": "GSLV F18",
     "site": "Satish Dhawan SLP",
@@ -2773,7 +2773,7 @@
   },
   {
     "flight": 253,
-    "time": "2 November 16:41 ",
+    "time": "2 November 16:41:00 ",
     "rocket": "Electron",
     "mission": "The Sea God Surveys",
     "site": "Mahia LC-1",
@@ -2784,7 +2784,7 @@
   },
   {
     "flight": 254,
-    "time": "3 November 00:15 ",
+    "time": "3 November 00:15:00 ",
     "rocket": "Kinetica 2",
     "mission": "",
     "site": "Jiuquan Site 140",
@@ -2795,7 +2795,7 @@
   },
   {
     "flight": 255,
-    "time": "5 November 15:58",
+    "time": "5 November 15:58:00",
     "rocket": "Long March 2C",
     "mission": "",
     "site": "Xichang LC-3",
@@ -2806,7 +2806,7 @@
   },
   {
     "flight": 256,
-    "time": "6 November 23:37",
+    "time": "6 November 23:37:00",
     "rocket": "Ceres-2",
     "mission": "",
     "site": "Jiuquan Site 95A",
@@ -2828,7 +2828,7 @@
   },
   {
     "flight": 258,
-    "time": "7 November 13:22 ",
+    "time": "7 November 13:22:00 ",
     "rocket": "Soyuz 2.1b / Fregat-M",
     "mission": "",
     "site": "Plesetsk Cosmodrome Site 43/3",
@@ -2839,7 +2839,7 @@
   },
   {
     "flight": 259,
-    "time": "8 November 20:24",
+    "time": "8 November 20:24:00",
     "rocket": "Long March 12",
     "mission": "",
     "site": "Wenchang LC-2",
@@ -2850,7 +2850,7 @@
   },
   {
     "flight": 260,
-    "time": "11 November 11:41",
+    "time": "11 November 11:41:00",
     "rocket": "Long March 2D",
     "mission": "",
     "site": "Jiuquan Site-94",
@@ -2883,7 +2883,7 @@
   },
   {
     "flight": 263,
-    "time": "14 November 01:16",
+    "time": "14 November 01:16:00",
     "rocket": "Soyuz-2.1b / Fregat-M",
     "mission": "",
     "site": "Vostochny Site 1S",
@@ -2894,7 +2894,7 @@
   },
   {
     "flight": 264,
-    "time": "14 November 05:30",
+    "time": "14 November 05:30:00",
     "rocket": "Electron",
     "mission": "The Mountain God Rises",
     "site": "Mahia LC-1",
@@ -2905,7 +2905,7 @@
   },
   {
     "flight": 265,
-    "time": "15 November 17:40 ",
+    "time": "15 November 17:40:00 ",
     "rocket": "Vulcan Centaur VC6L",
     "mission": "LV-01",
     "site": "Cape Canaveral SLC-41",
@@ -2916,7 +2916,7 @@
   },
   {
     "flight": 266,
-    "time": "18 November 22:50",
+    "time": "18 November 22:50:00",
     "rocket": "Long March 2D",
     "mission": "",
     "site": "Taiyuan LC-9",
@@ -2927,7 +2927,7 @@
   },
   {
     "flight": 267,
-    "time": "20 November 11:59 ",
+    "time": "20 November 11:59:00 ",
     "rocket": "Long March 8A",
     "mission": "Y13",
     "site": "Wenchang LC-1",
@@ -2938,7 +2938,7 @@
   },
   {
     "flight": 268,
-    "time": "21 November 02:32",
+    "time": "21 November 02:32:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -2949,7 +2949,7 @@
   },
   {
     "flight": 269,
-    "time": "22 November 12:23",
+    "time": "22 November 12:23:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -2971,7 +2971,7 @@
   },
   {
     "flight": 271,
-    "time": "24 November 11:14",
+    "time": "24 November 11:14:00:00",
     "rocket": "Ariane 64",
     "mission": "LE-04",
     "site": "Kourou ELA-4",
@@ -2982,7 +2982,7 @@
   },
   {
     "flight": 272,
-    "time": "24 November 16:08",
+    "time": "24 November 16:08:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -2993,7 +2993,7 @@
   },
   {
     "flight": 273,
-    "time": "25 November 00:18 ",
+    "time": "25 November 00:18:00 ",
     "rocket": "Long March 2F",
     "mission": "",
     "site": "Jiuquan Site 91 (SLS-1)",
@@ -3004,7 +3004,7 @@
   },
   {
     "flight": 274,
-    "time": "26 November 09:38",
+    "time": "26 November 09:38:00",
     "rocket": "Long March 2D",
     "mission": "",
     "site": "Xichang LC-3",
@@ -3015,7 +3015,7 @@
   },
   {
     "flight": 275,
-    "time": "27 November 00:15 ",
+    "time": "27 November 00:15:00 ",
     "rocket": "Electron",
     "mission": "Night Owl Never Sleeps",
     "site": "Mahia LC-1B",
@@ -3026,7 +3026,7 @@
   },
   {
     "flight": 276,
-    "time": "27 November 13:05",
+    "time": "27 November 13:05:00",
     "rocket": "Long March 6A",
     "mission": "",
     "site": "Taiyuan LC-9A",
@@ -3037,7 +3037,7 @@
   },
   {
     "flight": 277,
-    "time": "29 November 03:53",
+    "time": "29 November 03:53:00",
     "rocket": "Long March 6C",
     "mission": "",
     "site": "Taiyuan LC-16",
@@ -3048,7 +3048,7 @@
   },
   {
     "flight": 278,
-    "time": "29 November 15:47 ",
+    "time": "29 November 15:47:00 ",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Cape Canaveral SLC-40",
@@ -3070,7 +3070,7 @@
   },
   {
     "flight": 280,
-    "time": "1 December 01:49",
+    "time": "1 December 01:49:00",
     "rocket": "Kinetica 1",
     "mission": "",
     "site": "Haiyang Oriental Spaceport",
@@ -3081,7 +3081,7 @@
   },
   {
     "flight": 281,
-    "time": "2 December 11:56",
+    "time": "2 December 11:56:00",
     "rocket": "Kuaizhou 11",
     "mission": "",
     "site": "Jiuquan Site 95A",
@@ -3092,7 +3092,7 @@
   },
   {
     "flight": 282,
-    "time": "3 December 04:00 ",
+    "time": "3 December 04:00:00 ",
     "rocket": "Soyuz 2.1b",
     "mission": "",
     "site": "Plesetsk Cosmodrome Site 43/3",
@@ -3103,7 +3103,7 @@
   },
   {
     "flight": 283,
-    "time": "4 December 12:55",
+    "time": "4 December 12:55:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Cape Canaveral SLC-40",
@@ -3114,7 +3114,7 @@
   },
   {
     "flight": 284,
-    "time": "5 December 21:00",
+    "time": "5 December 21:00:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -3125,7 +3125,7 @@
   },
   {
     "flight": 285,
-    "time": "7 December 15:50 ",
+    "time": "7 December 15:50:00 ",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -3136,7 +3136,7 @@
   },
   {
     "flight": 286,
-    "time": "9 December 23:27",
+    "time": "9 December 23:27:00",
     "rocket": "Long March 4B",
     "mission": "",
     "site": "Jiuquan Site 94",
@@ -3147,7 +3147,7 @@
   },
   {
     "flight": 287,
-    "time": "11 December 03:11",
+    "time": "11 December 03:11:00",
     "rocket": "Long March 4B",
     "mission": "",
     "site": "Taiyuan LC-9",
@@ -3158,7 +3158,7 @@
   },
   {
     "flight": 288,
-    "time": "11 December 06:00",
+    "time": "11 December 06:00:00",
     "rocket": "Angara-1.2",
     "mission": "",
     "site": "Plesetsk Site 35/1",
@@ -3169,7 +3169,7 @@
   },
   {
     "flight": 289,
-    "time": "11 December 14:00",
+    "time": "11 December 14:00:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -3180,7 +3180,7 @@
   },
   {
     "flight": 290,
-    "time": "14 December 02:10",
+    "time": "14 December 02:10:00",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -3191,7 +3191,7 @@
   },
   {
     "flight": 291,
-    "time": "14 December 07:25",
+    "time": "14 December 07:25:00",
     "rocket": "Long March 12",
     "mission": "",
     "site": "Wenchang LC-2",
@@ -3202,7 +3202,7 @@
   },
   {
     "flight": 292,
-    "time": "14 December 12:34",
+    "time": "14 December 12:34:00",
     "rocket": "Electron",
     "mission": "Insight in Shining Armor",
     "site": "Mahia LC-1A",
@@ -3213,7 +3213,7 @@
   },
   {
     "flight": 293,
-    "time": "16 December 03:21",
+    "time": "16 December 03:21:00",
     "rocket": "Kinetica 1",
     "mission": "",
     "site": "Haiyang Oriental Spaceport",
@@ -3224,7 +3224,7 @@
   },
   {
     "flight": 294,
-    "time": "17 December 06:19",
+    "time": "17 December 06:19:12",
     "rocket": "Falcon 9 Block 5",
     "mission": "",
     "site": "Vandenberg SLC-4E",
@@ -3235,13 +3235,24 @@
   },
   {
     "flight": 295,
-    "time": "18 December 17:12",
+    "time": "18 December 17:12:00",
     "rocket": "Long March 6A",
     "mission": "",
     "site": "Taiyuan LC-9A",
     "org": {
       "country": "China",
       "info": "CASC"
+    }
+  },
+  {
+    "flight": 296,
+    "time": "19 December 11:18:00",
+    "rocket": "Falcon 9 Block 5",
+    "mission": "LF-04",
+    "site": "Cape Canaveral SLC-40",
+    "org": {
+      "country": "United States",
+      "info": "SpaceX"
     }
   }
 ]
