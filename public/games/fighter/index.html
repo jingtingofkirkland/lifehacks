@@ -81,7 +81,7 @@ document.querySelectorAll(".pad-btn").forEach(b=>{
 
 // virtual joystick: left/right move, up jump, down or hold-back = block
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
-function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>30;keys.block=false;
+function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>20;keys.block=false;
  knob.style.left=(34+Math.max(-36,Math.min(36,dx)))+"px";
  knob.style.top=(34+Math.max(-36,Math.min(36,dy)))+"px";}
 function joyEnd(){joyId=null;joySet(0,0);}
@@ -258,7 +258,7 @@ function drawFighter(f){
  else if(f.state==="lowpunch")key="punch";
  else if(f.state==="special"||f.state==="ultra")key="special";
  else if(f.state==="hit")key="hurt";
- else if(f.blocking)key="block";
+ else if(f.blocking)key="crouch"; // crouch-block pose
  else if(f.crouching)key="crouch";
  const img=SPR_IMG[key]||SPR_IMG.idle;
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(f.state==="whirl"?(30-f.stateT)*.55*f.face:lean*f.face);ctx.scale(-f.face*2.75,2.75) // big fighters;
@@ -267,7 +267,7 @@ function drawFighter(f){
  if(img&&img.complete){const aw=img.naturalWidth/img.naturalHeight*74;ctx.drawImage(img,-aw/2,-74,aw,74);}
  ctx.restore();
  if(f.blocking){ctx.strokeStyle="rgba(147,197,253,.9)";ctx.lineWidth=5;
-  ctx.beginPath();ctx.arc(f.x,f.y-105,88,-1.1,1.1,f.face<0);ctx.stroke();}
+  ctx.beginPath();ctx.arc(f.x,f.y-78,80,-1.1,1.1,f.face<0);ctx.stroke();}
  ctx.font="bold 22px sans-serif";ctx.textAlign="center";
  ctx.fillStyle="rgba(0,0,0,.5)";ctx.beginPath();ctx.arc(f.x,f.y-232,16,0,7);ctx.fill();
  ctx.fillStyle="#fff";ctx.fillText(f.label,f.x,f.y-224);
