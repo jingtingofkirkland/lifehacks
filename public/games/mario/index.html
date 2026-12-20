@@ -279,7 +279,7 @@ function drawChar(x, y, face, big, color, star, vx, vy, grounded) {
   else if (Math.abs(vx || 0) > 0.5) { key = Math.floor(now / 130) % 2 ? "run1" : "run2"; bob = -Math.abs(Math.sin(now / 130)) * 4; lean = 0.06; }
   const img = SPR_IMG[key] || SPR_IMG.idle;
   if (img && img.complete && img.naturalWidth) {
-    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(lean * face); ctx.scale(face * s, s);
+    ctx.save(); ctx.translate(x, y + bob); ctx.rotate(lean * face); ctx.scale(-face * s, s); // sprite faces left, flip
     if (star) { ctx.shadowColor = "#facc15"; ctx.shadowBlur = 22; }
     if (color === "#ec4899") ctx.filter = "hue-rotate(300deg)";
     ctx.drawImage(img, -30, -68, 60, 68); ctx.restore(); return;
