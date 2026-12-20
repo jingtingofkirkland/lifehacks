@@ -461,7 +461,7 @@ function startGame() {
   if (mode === "solo") {
     aiTimer = setInterval(() => {
       if (finished) return;
-      if (Math.random() < 0.55) {  // AI pace ~ one step per 5s
+      if (Math.random() < 0.28) {  // AI pace ~ one step per 10s, slower for thinking time
         oppStep++;
         renderLadders();
         if (oppStep >= GOAL) finish(false);
