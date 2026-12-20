@@ -214,7 +214,7 @@ function aiInput(){
  aiT--;const inp={};const dx=me.x-foe.x;
  if(Math.abs(dx)>108){if(dx>0)inp.right=true;else inp.left=true;
   if(aiT<=0&&Math.random()<.25){aiT=40;inp.jump=true;}}
- else if(aiT<=0){aiT=42+Math.random()*55;const r=Math.random();
+ else if(aiT<=0){aiT=85+Math.random()*80;const r=Math.random();
   if(r<.34)attack(foe,me,"punch");else if(r<.58)attack(foe,me,"kick");
   else if(foe.energy>=100)attack(foe,me,"ultra");else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
   else if(r<.86){inp.jump=true;setTimeout(()=>attack(foe,me,"kick"),180);}
@@ -233,7 +233,7 @@ function tick(){
   crouch:keys.arrowdown||keys.s||keys.crouch,
   block:(keys.arrowdown||keys.s||keys.crouch)&&((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
  stepFighter(me,foe,inp);
- if(mode==="solo")stepFighter(foe,me,aiInput());
+ if(mode==="solo"){const ai=aiInput();stepFighter(foe,me,ai);if(Math.abs(foe.vx)>2.6&&foe.state==="idle")foe.vx=Math.sign(foe.vx)*2.6;}
  else{
   foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
   if(foe.stateT>0){foe.stateT--;if(foe.stateT===0&&foe.state!=="ko")foe.state="idle";}
