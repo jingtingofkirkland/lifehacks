@@ -284,7 +284,7 @@ const SPR_IMG = {}; for (const k in SPR) { const im2 = new Image(); im2.src = SP
 let AC = null;
 function sfx(kind) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination); const f = { jump:[300,700], coin:[900,1400], stomp:[400,120], power:[500,1000], hurt:[300,90], win:[600,1200] }[kind] || [440,440]; o.frequency.setValueAtTime(f[0], AC.currentTime); o.frequency.exponentialRampToValueAtTime(f[1], AC.currentTime + 0.15); g.gain.setValueAtTime(0.12, AC.currentTime); g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + 0.18); o.start(); o.stop(AC.currentTime + 0.2); } catch (e) {} }
 /* ---------- drawing ---------- */
-function drawChar(x, y, face, big, color, star, vx, vy, grounded) {
+function drawChar(x, y, face, big, color, star, vx, vy, grounded, label) { // Z and A, our mascots
   const s = big ? 1.35 : 1, now = Date.now();
   let key = "idle", bob = Math.sin(now / 300) * 2, lean = 0;
   if (!grounded && vy < -1) key = "jump";
@@ -295,7 +295,11 @@ function drawChar(x, y, face, big, color, star, vx, vy, grounded) {
     ctx.save(); ctx.translate(x, y + bob); ctx.rotate(lean * face); ctx.scale(-face * s, s); // sprite faces left, flip
     if (star) { ctx.shadowColor = "#facc15"; ctx.shadowBlur = 22; }
     if (color === "#ec4899") ctx.filter = "hue-rotate(300deg)";
-    ctx.drawImage(img, -30, -68, 60, 68); ctx.restore(); return;
+    ctx.drawImage(img, -30, -68, 60, 68); ctx.restore();
+    if (label) { ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.arc(x, y - 82 * s, 13, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(label, x, y - 82 * s + 7); }
+    return;
   }
   ctx.fillStyle = color; ctx.fillRect(x - 14, y - 44, 28, 44);
 }
@@ -347,9 +351,9 @@ function draw() {
     // smooth interpolation toward latest reported position
     remote.x += (remote.tx - remote.x) * 0.22;
     remote.y += (remote.ty - remote.y) * 0.22;
-    drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", remote.star, remote.vx, remote.vy, remote.grounded); // remote-anim: teammate jump/fall/run frames
+    drawChar(sx(remote.x) + 17, sy(remote.y) + 44, remote.face, remote.big, "#ec4899", remote.star, remote.vx, remote.vy, remote.grounded, isHost ? "A" : "Z"); // remote-anim: teammate jump/fall/run frames
   }
-  drawChar(sx(player.x) + 17, sy(player.y) + 44, player.face, player.big, "#dc2626", player.star > 0, player.vx, player.vy, player.grounded);
+  drawChar(sx(player.x) + 17, sy(player.y) + 44, player.face, player.big, "#dc2626", player.star > 0, player.vx, player.vy, player.grounded, (mode === "solo" || isHost) ? "Z" : "A");
 }
 function loop() { step(); draw(); requestAnimationFrame(loop); }
 loop();
