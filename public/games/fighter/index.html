@@ -81,7 +81,7 @@ document.querySelectorAll(".pad-btn").forEach(b=>{
 
 // virtual joystick: left/right move, up jump, down or hold-back = block
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
-function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>30;keys.block=false;
+function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>20;keys.block=false;
  knob.style.left=(34+Math.max(-36,Math.min(36,dx)))+"px";
  knob.style.top=(34+Math.max(-36,Math.min(36,dy)))+"px";}
 function joyEnd(){joyId=null;joySet(0,0);}
