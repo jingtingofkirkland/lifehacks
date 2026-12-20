@@ -328,11 +328,14 @@ function stepMove(p, stepsLeft, prev) {
       return (b.col - here.col) === (p.heading ? p.heading[0] : 1) &&
              (b.row - here.row) === (p.heading ? p.heading[1] : 0);
     });
-    doStep(p, headed !== undefined ? headed : options[0], stepsLeft);
+    const noRev = options.filter(n => { const b=TILES[n];
+      return !((b.col-here.col)===-(p.heading?p.heading[0]:1) && (b.row-here.row)===-(p.heading?p.heading[1]:0)); });
+    doStep(p, headed !== undefined ? headed : (noRev[0] !== undefined ? noRev[0] : options[0]), stepsLeft);
     return;
   }
-  // intersections: random direction, no prompt (user 2026-12-18)
-  const next = options[Math.floor(Math.random() * options.length)];
+  // only intersections randomize; corners/straights follow the road, never U-turn
+  const next = options.length === 1 ? options[0]
+    : options[Math.floor(Math.random() * options.length)];
   doStep(p, next, stepsLeft);
 }
 function doStep(p, next, stepsLeft) {
