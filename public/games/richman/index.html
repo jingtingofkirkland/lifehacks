@@ -644,7 +644,7 @@ function maybeAi() {
   }
 }
 function broadcast() {
-  try { if (state && localMode) localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
+  try { if (state && (localMode || isHost)) localStorage.setItem("richmanSave" // save host games too, JSON.stringify(state)); } catch (e) {}
   if (!localMode) transport.send({ type: "state", state });
   render();
 }
@@ -727,7 +727,7 @@ function useCard(i) {
       '<button class="big ghost" onclick="pickTarget(' + x.seat + ')">' +
       PAWNS[x.seat] + " " + (x.seat === mySeat ? "我自己" : x.name) +
       "（$" + x.money + "）</button>").join("") +
-      '<button class="big ghost" onclick="render()">取消</button>';
+      '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
     return;
   }
   if (id === "bomb" || id === "roadblock") {
@@ -738,7 +738,7 @@ function useCard(i) {
     $("choice").innerHTML = near.map(n =>
       '<button class="big ghost" style="font-size:14px;padding:10px" onclick="pickRemote(' + n + ')">' +
       TILES[n].name + "</button>"
-    ).join("") + '<button class="big ghost" onclick="render()">取消</button>';
+    ).join("") + '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
     return;
   }
   if (id === "remote") {
@@ -746,7 +746,7 @@ function useCard(i) {
     $("status").textContent = "🎛️ 遥控骰子：指定走几步？";
     $("choice").innerHTML = [1,2,3,4,5,6].map(n =>
       '<button class="big" style="flex:1;padding:14px 0" onclick="pickRemote(' + n + ')">' + n + '</button>'
-    ).join("") + '<button class="big ghost" onclick="render()">取消</button>';
+    ).join("") + '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
     return;
   }
   let diceVal = 6;
