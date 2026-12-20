@@ -81,7 +81,7 @@ document.querySelectorAll(".pad-btn").forEach(b=>{
 
 // virtual joystick: left/right move, up jump, down or hold-back = block
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
-function joySet(dx,dy){keys.left=dx<-14;keys.right=dx>14;keys.jump=dy<-26;keys.block=dy>26;
+function joySet(dx,dy){keys.left=dx<-16;keys.right=dx>16;keys.jump=dy<-30;keys.crouch=dy>30;keys.block=false;
  knob.style.left=(34+Math.max(-36,Math.min(36,dx)))+"px";
  knob.style.top=(34+Math.max(-36,Math.min(36,dy)))+"px";}
 function joyEnd(){joyId=null;joySet(0,0);}
@@ -142,9 +142,10 @@ function pushDir(d){const now=Date.now();
  inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<900).slice(-6);}
 setInterval(()=>{if(!playing)return;
  const fwd=foe.x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
- if(keys.block&&keys[fwd])pushDir("DF");
- else if(keys.block&&keys[back])pushDir("DB");
- else if(keys.block)pushDir("D");
+ const down=keys.crouch||keys.arrowdown||keys.s;
+ if(down&&keys[fwd])pushDir("DF");
+ else if(down&&keys[back])pushDir("DB");
+ else if(down)pushDir("D");
  else if(keys[fwd])pushDir("F");
  else if(keys[back])pushDir("B");
 },50);
@@ -152,11 +153,13 @@ function recentCmd(seq){const now=Date.now();
  const ds=inputBuf.filter(x=>now-x.t<800).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
- special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15}};
+ special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
  if(att===me&&kind==="punch"&&recentCmd(["D","DF","F"]))kind="special"; // down-forward punch = wave
  if(att===me&&kind==="kick"&&recentCmd(["D","DB","B"]))kind="whirl"; // down-back kick = whirlwind
+ if(att.crouching&&kind==="kick")kind="sweep";
+ if(att.crouching&&kind==="punch")kind="lowpunch";
  if(att.stateT>0&&att.state!=="idle")return;
  const m=MOVES[kind];
  if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
@@ -180,7 +183,7 @@ function dealHit(att,def,dmg,kb){
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
- if(!blocked){def.state="hit";def.stateT=13;
+ if(!blocked){def.state="hit";def.stateT=att.state==="sweep"?30:13;
   if(combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
   combo.t=Date.now();}
  if(def.hp<=0){def.state="ko";over=true;sfx("ko");grunt("ko");$("btn-again").classList.remove("hidden");
@@ -189,6 +192,8 @@ function dealHit(att,def,dmg,kb){
 function stepFighter(f,opp,input){
  if(f.stateT>0){f.stateT--;if(f.stateT===0&&f.state!=="ko")f.state="idle";}
  f.blocking=!!input.block&&f.state==="idle"&&f.grounded;
+ f.crouching=!!input.crouch&&!f.blocking&&f.state==="idle"&&f.grounded;
+ if(f.crouching||f.blocking)f.vx=0;
  if(f.state==="idle"&&!over){
   if(input.left)f.vx=-4.8;else if(input.right)f.vx=4.8;else if(f.grounded)f.vx*=.6;
   if(input.jump&&f.grounded){f.vy=-14.5;f.grounded=false;}
@@ -199,7 +204,7 @@ function stepFighter(f,opp,input){
  if(f.state!=="ko")f.face=opp.x>=f.x?1:-1;
  if(Math.abs(f.x-opp.x)<64&&Math.abs(f.y-opp.y)<95)f.x=opp.x+(f.x>=opp.x?64:-64);
  if(f.state==="whirl"&&f.stateT%9===0)f.hitDone=false;
- if((f.state==="punch"||f.state==="kick"||f.state==="whirl")&&!f.hitDone){
+ if(["punch","kick","whirl","sweep","lowpunch"].includes(f.state)&&!f.hitDone){
   const m=MOVES[f.state],dx=(opp.x-f.x)*f.face;
   if(dx>18&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb);}
  }
@@ -225,7 +230,8 @@ function tick(){
  if(me.dashCd>0)me.dashCd--;
  const inp={left:keys.arrowleft||keys.left,right:keys.arrowright||keys.right,
   jump:keys.arrowup||keys.jump,
-  block:keys.arrowdown||keys.s||keys.block||((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
+  crouch:keys.arrowdown||keys.s||keys.crouch,
+  block:(keys.arrowdown||keys.s||keys.crouch)&&((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
  stepFighter(me,foe,inp);
  if(mode==="solo")stepFighter(foe,me,aiInput());
  else{
@@ -248,9 +254,12 @@ function drawFighter(f){
  else if(Math.abs(f.vx)>1){key=Math.floor(now/130)%2?"run1":"run2";bob=-Math.abs(Math.sin(now/130))*5;}
  if(f.state==="punch")key="punch";
  else if(f.state==="kick"||f.state==="whirl")key="kick";
+ else if(f.state==="sweep")key="crouch";
+ else if(f.state==="lowpunch")key="punch";
  else if(f.state==="special"||f.state==="ultra")key="special";
  else if(f.state==="hit")key="hurt";
  else if(f.blocking)key="block";
+ else if(f.crouching)key="crouch";
  const img=SPR_IMG[key]||SPR_IMG.idle;
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(f.state==="whirl"?(30-f.stateT)*.55*f.face:lean*f.face);ctx.scale(-f.face*2.75,2.75) // big fighters;
  if(f.label==="A")ctx.filter="hue-rotate(300deg)";
