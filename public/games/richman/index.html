@@ -852,6 +852,7 @@ function render() {
   $("go-dice").textContent = meP && meP.motor ? "🎲🎲" : "🎲";
   showDiceOverlay(); showEventOverlay();
   const choice = $("choice");
+  if (selectedCard !== null) return; // keep target picker open, self included
   if (state.winner !== null) {
     $("status").textContent = state.winner === mySeat ? "🏆 你赢了！" :
       "🏆 " + state.players[state.winner].name + " 赢了";
