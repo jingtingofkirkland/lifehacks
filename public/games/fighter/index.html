@@ -30,7 +30,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big ghost" id="btn-join">🔑 加入房间</button>
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
 <button class="big" id="btn-join-go">加入</button></div>
-<p id="hint">电脑：←→移动 ↑跳 ↓/S格挡 J出拳 K踢腿 L发波（耗能量）<br>手机：左边虚拟摇杆（上跳、下蹲/后拉格挡），右边拳/脚/波。横屏玩最佳！</p>
+<p id="hint">电脑：←→移动 ↑跳 ↓格挡 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺，U大招<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
 </div>
 <div id="screen-lobby" class="hidden">
 <h2>房间号 <span id="room-code"></span></h2><div id="qr" style="display:inline-block;background:#fff;padding:8px"></div>
@@ -45,6 +45,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="pad-btn atk" data-k="punch">👊</button>
 <button class="pad-btn atk" data-k="kick">🦵</button>
 <button class="pad-btn atk" data-k="special">🔥</button>
+<button class="pad-btn atk" data-k="ultra" style="background:rgba(251,191,36,.45)">⭐</button>
 </div></div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 <button class="big ghost hidden" id="btn-again">🔄 再来一局</button>
@@ -67,12 +68,13 @@ addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
  if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(e.key.toLowerCase()))e.preventDefault();
  if(e.key.toLowerCase()==="j")attack(me,foe,"punch");
  if(e.key.toLowerCase()==="k")attack(me,foe,"kick");
- if(e.key.toLowerCase()==="l")attack(me,foe,"special");});
+ if(e.key.toLowerCase()==="l")attack(me,foe,"special");
+ if(e.key.toLowerCase()==="u")attack(me,foe,"ultra");});
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll(".pad-btn").forEach(b=>{
  const k=b.dataset.k;
  const on=e=>{e.preventDefault();keys[k]=true;
-   if(k==="punch"||k==="kick"||k==="special")attack(me,foe,k);};
+   if(["punch","kick","special","ultra"].includes(k))attack(me,foe,k);};
  const off=e=>{e.preventDefault();keys[k]=false;};
  b.addEventListener("touchstart",on,{passive:false});b.addEventListener("touchend",off);
  b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);});
@@ -105,16 +107,67 @@ function sfx(kind){try{audioCtx=audioCtx||new(window.AudioContext||window.webkit
   o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.08,audioCtx.currentTime+i*.07);
   g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+i*.07+.14);
   o.connect(g).connect(audioCtx.destination);o.start(audioCtx.currentTime+i*.07);o.stop(audioCtx.currentTime+i*.07+.15);});}catch(e){}}
+
+// synthesized voice grunts: "ah!" on hit, "ha!" on attack, KO shout
+function grunt(kind){
+ try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  const t0=audioCtx.currentTime;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
+  o.type="sawtooth";f.type="bandpass";f.Q.value=2.2;
+  const conf={hit:[520,240,.22,900],punch:[340,520,.12,1200],kick:[300,560,.14,1100],
+   special:[380,880,.3,1400],ko:[620,180,.7,800],block:[300,260,.1,700]}[kind]||[400,300,.15,900];
+  o.frequency.setValueAtTime(conf[0],t0);
+  o.frequency.exponentialRampToValueAtTime(conf[1],t0+conf[2]);
+  f.frequency.setValueAtTime(conf[3],t0);
+  f.frequency.exponentialRampToValueAtTime(conf[3]*.55,t0+conf[2]);
+  g.gain.setValueAtTime(.0001,t0);
+  g.gain.exponentialRampToValueAtTime(.16,t0+.03);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+conf[2]);
+  o.connect(f).connect(g).connect(audioCtx.destination);
+  o.start(t0);o.stop(t0+conf[2]+.05);
+  // breath noise
+  const nb=audioCtx.createBuffer(1,audioCtx.sampleRate*conf[2],audioCtx.sampleRate);
+  const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const ns=audioCtx.createBufferSource();ns.buffer=nb;
+  const ng=audioCtx.createGain();ng.gain.value=.05;
+  const nf=audioCtx.createBiquadFilter();nf.type="highpass";nf.frequency.value=1200;
+  ns.connect(nf).connect(ng).connect(audioCtx.destination);ns.start(t0);
+ }catch(e){}
+}
+
+// command input buffer: down-forward+punch = wave, down-back+kick = whirlwind, fwd-fwd = dash
+let inputBuf=[];
+function pushDir(d){const now=Date.now();
+ const last=inputBuf[inputBuf.length-1];if(last&&last.d===d&&now-last.t<220)return;
+ inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<900).slice(-6);}
+setInterval(()=>{if(!playing)return;
+ const fwd=foe.x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
+ if(keys.block&&keys[fwd])pushDir("DF");
+ else if(keys.block&&keys[back])pushDir("DB");
+ else if(keys.block)pushDir("D");
+ else if(keys[fwd])pushDir("F");
+ else if(keys[back])pushDir("B");
+},50);
+function recentCmd(seq){const now=Date.now();
+ const ds=inputBuf.filter(x=>now-x.t<800).map(x=>x.d);
+ let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
- special:{dmg:14,range:0,dur:21,kb:10,cost:30}};
+ special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
+ if(att===me&&kind==="punch"&&recentCmd(["D","DF","F"]))kind="special"; // down-forward punch = wave
+ if(att===me&&kind==="kick"&&recentCmd(["D","DB","B"]))kind="whirl"; // down-back kick = whirlwind
  if(att.stateT>0&&att.state!=="idle")return;
  const m=MOVES[kind];
- if(kind==="special"){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-190,t:"能量不够!",c:"#fbbf24",life:40});return;}
+ if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
   att.energy-=m.cost;}
- att.state=kind;att.stateT=m.dur;att.hitDone=false;sfx(kind);
+ att.state=kind;att.stateT=m.dur;att.hitDone=false;sfx(kind);grunt(kind);
  if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb});
+ if(kind==="whirl"){att.vx=att.face*9;floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
+ if(kind==="ultra"){ // super: giant wave + shout + flash
+  projectiles.push({x:att.x+att.face*70,y:att.y-115,vx:att.face*7,owner:att,dmg:m.dmg,kb:m.kb,ultra:true});
+  floaters.push({x:att.x,y:att.y-270,t:att.label+" 大招!!",c:"#fbbf24",life:70});
+  shake=12;grunt("special");setTimeout(()=>grunt("special"),220);}
  if(mode==="room"&&att===me)sendMsg({type:"attack",kind});
 }
 function dealHit(att,def,dmg,kb){
@@ -124,13 +177,13 @@ function dealHit(att,def,dmg,kb){
  def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
  att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
- sfx(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
+ sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
  if(!blocked){def.state="hit";def.stateT=13;
   if(combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
   combo.t=Date.now();}
- if(def.hp<=0){def.state="ko";over=true;sfx("ko");$("btn-again").classList.remove("hidden");
+ if(def.hp<=0){def.state="ko";over=true;sfx("ko");grunt("ko");$("btn-again").classList.remove("hidden");
   if(mode==="room"&&att===me)sendMsg({type:"ko"});}
 }
 function stepFighter(f,opp,input){
@@ -145,7 +198,8 @@ function stepFighter(f,opp,input){
  f.x=Math.max(45,Math.min(855,f.x));
  if(f.state!=="ko")f.face=opp.x>=f.x?1:-1;
  if(Math.abs(f.x-opp.x)<64&&Math.abs(f.y-opp.y)<95)f.x=opp.x+(f.x>=opp.x?64:-64);
- if((f.state==="punch"||f.state==="kick")&&!f.hitDone){
+ if(f.state==="whirl"&&f.stateT%9===0)f.hitDone=false;
+ if((f.state==="punch"||f.state==="kick"||f.state==="whirl")&&!f.hitDone){
   const m=MOVES[f.state],dx=(opp.x-f.x)*f.face;
   if(dx>18&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb);}
  }
@@ -157,7 +211,7 @@ function aiInput(){
   if(aiT<=0&&Math.random()<.25){aiT=40;inp.jump=true;}}
  else if(aiT<=0){aiT=16+Math.random()*28;const r=Math.random();
   if(r<.42)attack(foe,me,"punch");else if(r<.72)attack(foe,me,"kick");
-  else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
+  else if(foe.energy>=100)attack(foe,me,"ultra");else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
   else if(r<.92){inp.jump=true;setTimeout(()=>attack(foe,me,"kick"),180);}
   else inp.block=true;}
  if(projectiles.some(p=>p.owner===me&&Math.abs(p.x-foe.x)<135)&&Math.random()<.55)inp.block=true;
@@ -167,6 +221,8 @@ function tick(){
  if(!playing)return;
  if(countdown>0){countdown--;draw();requestAnimationFrame(tick);return;}
  if(hitstop>0){hitstop--;draw();requestAnimationFrame(tick);return;} // hitstop freeze frame
+ if(recentCmd(["F","F"])&&me.state==="idle"&&me.grounded&&!me.dashCd){me.vx=(foe.x>=me.x?1:-1)*13;me.dashCd=40;inputBuf=[];sfx("kick");}
+ if(me.dashCd>0)me.dashCd--;
  const inp={left:keys.arrowleft||keys.left,right:keys.arrowright||keys.right,
   jump:keys.arrowup||keys.jump,
   block:keys.arrowdown||keys.s||keys.block||((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
@@ -179,7 +235,7 @@ function tick(){
  }
  projectiles=projectiles.filter(p=>{
   p.x+=p.vx;const target=p.owner===me?foe:me;
-  if(Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb);return false;}
+  if(Math.abs(p.x-target.x)<(p.ultra?70:44)&&Math.abs(p.y-(target.y-100))<(p.ultra?130:85)){dealHit(p.owner,target,p.dmg,p.kb);return false;}
   return p.x>-40&&p.x<940;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
@@ -191,12 +247,12 @@ function drawFighter(f){
  else if(!f.grounded)key=f.vy<0?"jump":"fall";
  else if(Math.abs(f.vx)>1){key=Math.floor(now/130)%2?"run1":"run2";bob=-Math.abs(Math.sin(now/130))*5;}
  if(f.state==="punch")key="punch";
- else if(f.state==="kick")key="kick";
- else if(f.state==="special")key="special";
+ else if(f.state==="kick"||f.state==="whirl")key="kick";
+ else if(f.state==="special"||f.state==="ultra")key="special";
  else if(f.state==="hit")key="hurt";
  else if(f.blocking)key="block";
  const img=SPR_IMG[key]||SPR_IMG.idle;
- ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);ctx.scale(-f.face*2.75,2.75) // big fighters;
+ ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(f.state==="whirl"?(30-f.stateT)*.55*f.face:lean*f.face);ctx.scale(-f.face*2.75,2.75) // big fighters;
  if(f.label==="A")ctx.filter="hue-rotate(300deg)";
  if(f.state==="hit"&&Math.floor(now/60)%2)ctx.filter="brightness(2.2)";
  if(img&&img.complete){const aw=img.naturalWidth/img.naturalHeight*74;ctx.drawImage(img,-aw/2,-74,aw,74);}
@@ -226,7 +282,7 @@ function draw(){
  ctx.fillStyle="rgba(255,255,255,.14)";ctx.font="bold 64px sans-serif";ctx.textAlign="center";
  ctx.fillText("Z vs A",450,215);
  drawFighter(foe);drawFighter(me);
- projectiles.forEach(p=>{ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText("🔥",p.x,p.y+15);});
+ projectiles.forEach(p=>{ctx.font=(p.ultra?"96px":"44px")+" sans-serif";ctx.textAlign="center";ctx.fillText(p.ultra?"☄️":"🔥",p.x,p.y+(p.ultra?34:15));});
  particles.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6);});
  floaters.forEach(f=>{ctx.font="bold 24px sans-serif";ctx.textAlign="center";ctx.fillStyle=f.c;ctx.fillText(f.t,f.x,f.y);});
  ctx.restore();
@@ -280,8 +336,8 @@ function openWs(){let ws;
    foe.vx=m.vx;foe.vy=m.vy;foe.grounded=m.grounded;
    if(m.state&&m.state!=="idle"&&foe.state==="idle"){foe.state=m.state;foe.stateT=MOVES[m.state]?MOVES[m.state].dur:13;}
    if(typeof m.hp==="number")foe.hp=m.hp;}
-  else if(m.type==="attack"&&m.kind==="special")
-   projectiles.push({x:foe.x+foe.face*58,y:foe.y-100,vx:foe.face*9.5,owner:foe,dmg:MOVES.special.dmg,kb:MOVES.special.kb});
+  else if(m.type==="attack"&&(m.kind==="special"||m.kind==="ultra"))
+   projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra"});
   else if(m.type==="ko"){if(!over){over=true;foe.state="ko";foe.hp=0;$("btn-again").classList.remove("hidden");}}
  }catch(err){}};
  ws.onclose=()=>{if(client===ws)client=null;scheduleReconnect();};
