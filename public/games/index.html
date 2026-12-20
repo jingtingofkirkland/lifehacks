@@ -50,6 +50,12 @@
     <div class="desc">超级玛丽式横版过关：踩怪、吃金币蘑菇、冲终点旗。双人同屏。</div>
     <span class="tag">双人同屏</span></div>
   </a>
+  <a class="game" href="/games/fighter/">
+    <div class="icon">🥊</div>
+    <div><div class="name">Z vs A 格斗</div>
+    <div class="desc">拳皇式对打：出拳踢腿发波格挡连招，跳起来也能出招。Z 和 A 专属人物。</div>
+    <span class="tag">双人对战</span></div>
+  </a>
 </div>
 <div style="max-width:640px;margin:18px auto;padding:14px;background:#fff8;border-radius:14px">
   <div style="font-weight:700;margin-bottom:8px">🏆 排行榜</div>
@@ -63,6 +69,6 @@ fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores").then(r=>r.jso
     : "还没有成绩，赢一局就上榜！";
 }).catch(()=>{document.getElementById("board").textContent="排行榜暂时连不上";});
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})})}catch(e){}</script>
+<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
 </html>
