@@ -266,7 +266,7 @@ function newGame(humanSeats) {
     players: [0,1,2,3].map(i => ({
       seat: i, name: humanSeats.includes(i) ? NAMES[i] : NAMES[i],
       human: humanSeats.includes(i), money: START_MONEY, pos: [0, 17, 34, 51][i], heading: [[1,0],[0,1],[-1,0],[0,-1]][i], // four corners start
-      jail: 0, bankrupt: false, cards: ["turtle", "remote"], coupons: 50, god: null, godTurns: 0, turtle: false, motor: true,
+      jail: 0, bankrupt: false, cards: ["remote"], coupons: 50, god: null, godTurns: 0, turtle: false, motor: true,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
     pending: null, winner: null, log: [], round: 1, turns: 0, taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(),
@@ -275,7 +275,7 @@ function newGame(humanSeats) {
   broadcast();
 }
 function alivePlayers() { return state.players.filter(p => !p.bankrupt); }
-function inflation() { return 1 + 0.15 * Math.floor(((state && state.round) || 1) / 5); } // +15% every 5 rounds
+function inflation() { return 1 + 0.25 * Math.floor(((state && state.round) || 1) / 10); } // +25% every 10 rounds
 function nextTurn() {
   state.pending = null; state.phase = "roll";
   const alive = alivePlayers();
@@ -287,7 +287,7 @@ function nextTurn() {
   do { state.turn = (state.turn + 1) % 4; } while (state.players[state.turn].bankrupt);
   state.turns = (state.turns || 0) + 1;
   if (state.turns % 4 === 0) { state.round = (state.round || 1) + 1;
-    if (state.round % 5 === 0) logLine("📈 第" + state.round + "轮：物价系数涨到 ×" + inflation().toFixed(2) + "，租金越来越贵！"); }
+    if (state.round % 10 === 0) logLine("📈 第" + state.round + "轮：物价系数涨到 ×" + inflation().toFixed(2) + "，租金越来越贵！"); }
   broadcast();
   const cur = state.players[state.turn];
   if (cur.jail > 0) { // hospital/jail: auto-skip, no click needed
@@ -736,13 +736,8 @@ function useCard(i) {
   const needsTarget = ["turtle", "trap", "dog"].includes(id);
   if (needsTarget) {
     selectedCard = i;
-    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：选一个目标";
-    const targets = state.players.filter(x => !x.bankrupt);
-    $("choice").innerHTML = targets.map(x =>
-      '<button class="big ghost" onclick="pickTarget(' + x.seat + ')">' +
-      PAWNS[x.seat] + " " + (x.seat === mySeat ? "我自己" : x.name) +
-      "（$" + x.money + "）</button>").join("") +
-      '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
+    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：点场景里的人选目标";
+    $("choice").innerHTML = '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
     return;
   }
   if (id === "bomb" || id === "roadblock") {
@@ -986,7 +981,22 @@ function init3d() {
       last = { x: e.clientX, y: e.clientY };
     }
   });
-  const end = e => { pts.delete(e.pointerId); if (!pts.size) { last = null; pinch = 0; } };
+  let downAt = null;
+  isoCanvas.addEventListener("pointerdown", e => { downAt = { x: e.clientX, y: e.clientY }; });
+  const end = e => { pts.delete(e.pointerId); if (!pts.size) { last = null; pinch = 0; }
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 12 &&
+        selectedCard !== null && state && ["turtle","trap","dog"].includes(state.players[mySeat].cards[selectedCard])) {
+      const r = isoCanvas.getBoundingClientRect();
+      const wx = isoCam.x + (e.clientX - r.left - r.width / 2) / isoCam.zoom;
+      const wy = isoCam.y + (e.clientY - r.top - r.height / 2) / isoCam.zoom;
+      let best = -1, bd = 90;
+      state.players.forEach((pl, i) => { if (pl.bankrupt) return;
+        const pw = isoPawns[i]; if (pw.x === null) return;
+        const d = Math.hypot(pw.x - wx, pw.y - 30 - wy);
+        if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) pickTarget(best);
+    }
+    downAt = null; };
   isoCanvas.addEventListener("pointerup", end);
   isoCanvas.addEventListener("pointercancel", end);
   isoCanvas.addEventListener("wheel", e => {
