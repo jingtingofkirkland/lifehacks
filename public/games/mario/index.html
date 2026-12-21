@@ -230,7 +230,7 @@ function step() {
     }
   }
   if (player.star > 0) player.star--;
-  if (player.y > 320) hurt();
+  if (player.y > 320) { player.star = 0; player.big = false; hurt(); } // falling in a pit kills even when invincible
   // pickups
   coins.forEach((c, i) => {
     if (!c.taken && Math.abs(player.x + 17 - c.x) < 36 && Math.abs(player.y + 22 - c.y) < 48) {
