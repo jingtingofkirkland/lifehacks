@@ -173,7 +173,7 @@ function recentCmd(seq){const now=Date.now();
  const ds=inputBuf.filter(x=>now-x.t<1500).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
- special:{dmg:14,range:0,dur:21,kb:10,cost:10},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
+ special:{dmg:14,range:0,dur:21,kb:10,cost:10},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
  else if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])))kind="special"; // down-forward punch = wave
