@@ -84,7 +84,7 @@ for(const k in ACT)SPR[k]=ACT[k];
 const SPR_IMG={};for(const k in SPR){const im=new Image();im.src=SPR[k];SPR_IMG[k]=im;}
 let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdown=0,combo={n:0,t:0,who:""};
 const GROUND=380;
-function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<450?1:-1,hp:100,energy:30,label,
+function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<450?1:-1,hp:100,energy:30,burst:0,label,
  state:"idle",stateT:0,hitDone:false,grounded:true,blocking:false};}
 let me=mkFighter(220,"Z"),foe=mkFighter(680,"A");
 let projectiles=[],particles=[],floaters=[];
@@ -181,13 +181,13 @@ const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,k
  special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
- if(att===me&&kind==="punch"&&att.energy>=100&&(recentCmd(["D","F","D","F"])||recentCmd(["DF","F","DF","F"])||recentCmd(["D","DF","D","DF"])))kind="ultra"; // double down-forward punch = ultra (no star button on mobile)
  else if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])))kind="special"; // down-forward punch = wave
  if(att===me&&kind==="kick"&&(recentCmd(["D","B"])||recentCmd(["DB","B"])||recentCmd(["D","DB"])))kind="whirl"; // down-back kick = whirlwind
  if(att.crouching&&kind==="kick")kind="sweep";
  if(att.crouching&&kind==="punch")kind="lowpunch";
  if(att.stateT>0&&att.state!=="idle")return;
  const m=MOVES[kind];
+ if(att.burst>0&&(kind==="special"||kind==="whirl"))m={...m,dmg:m.dmg*2,cost:0};
  if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
   att.energy-=m.cost;}
  att.state=kind;att.stateT=m.dur;att.hitDone=false;sfx(kind);grunt(kind);
@@ -206,6 +206,7 @@ function dealHit(att,def,dmg,kb){
  def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
  att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
+ for(const f of [att,def])if(f.energy>=100&&f.burst<=0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
@@ -216,6 +217,7 @@ function dealHit(att,def,dmg,kb){
   if(mode==="room"&&att===me)sendMsg({type:"ko"});}
 }
 function stepFighter(f,opp,input){
+ if(f.burst>0){f.burst--;f.energy=Math.max(0,f.burst/6);if(f.burst===0)f.energy=0;}
  if(f.stateT>0){f.stateT--;if(f.stateT===0&&f.state!=="ko")f.state="idle";}
  f.blocking=!!input.block&&f.state==="idle"&&f.grounded;
  f.crouching=!!input.crouch&&!f.blocking&&f.state==="idle"&&f.grounded;
@@ -242,7 +244,7 @@ function aiInput(){
   if(aiT<=0&&Math.random()<.25){aiT=40;inp.jump=true;}}
  else if(aiT<=0){aiT=85+Math.random()*80;const r=Math.random();
   if(r<.34)attack(foe,me,"punch");else if(r<.58)attack(foe,me,"kick");
-  else if(foe.energy>=100)attack(foe,me,"ultra");else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
+  else if(r<.82&&foe.energy>=30)attack(foe,me,"special");
   else if(r<.86){inp.jump=true;setTimeout(()=>attack(foe,me,"kick"),180);}
   else inp.block=true;}
  if(projectiles.some(p=>p.owner===me&&Math.abs(p.x-foe.x)<135)&&Math.random()<.55)inp.block=true;
@@ -274,6 +276,10 @@ function tick(){
  draw();requestAnimationFrame(tick);
 }
 function drawFighter(f){
+ if(f.burst>0){ctx.save();ctx.globalAlpha=.35+.2*Math.sin(Date.now()/80);ctx.fillStyle="#f59e0b";
+ ctx.beginPath();ctx.ellipse(f.x,f.y-110,75,125,0,0,7);ctx.fill();ctx.restore();
+ ctx.fillStyle="#fbbf24";ctx.font="bold 18px sans-serif";ctx.textAlign="center";
+ ctx.fillText("🔥"+Math.ceil(f.burst/60)+"s",f.x,f.y-262);}
  const now=Date.now();let key="idle",bob=Math.sin(now/280)*3,lean=0;
  if(f.state==="ko")key="fall";
  else if(!f.grounded)key=f.vy<0?"jump":"fall";
