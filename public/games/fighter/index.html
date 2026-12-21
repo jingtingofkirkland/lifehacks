@@ -21,6 +21,14 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 .pad-btn{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:rgba(255,255,255,.18);color:#fff;touch-action:none}
 .pad-btn:active{background:rgba(255,255,255,.4)}
 #hint{font-size:14px;opacity:.85;padding:4px}
+@media (orientation:landscape) and (max-height:500px){
+ #screen-game{position:fixed;inset:0;background:#1e1b4b}
+ #wrap{max-width:none;height:100%}
+ canvas{width:100%;height:100%;object-fit:contain}
+ #pad{position:absolute;left:0;right:0;bottom:6px;z-index:6;max-width:none;background:transparent}
+ #rotate-hint{display:none}
+}
+
 </style></head><body>
 <div id="screen-home">
 <h1>🥊 Z vs A 格斗</h1>
@@ -43,7 +51,8 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big hidden" id="btn-start">▶ 开始对打</button>
 </div>
 <div id="screen-game" class="hidden">
-<div id="wrap"><canvas id="cv" width="900" height="450"></canvas></div>
+<div id="wrap"><canvas id="cv" width="900" height="450"></canvas>
+<button id="btn-land2" style="position:absolute;top:8px;right:8px;z-index:5;background:rgba(245,158,11,.92);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700">📱 横屏</button></div>
 <div id="pad">
 <div id="joy"><div id="joy-knob"></div></div>
 <div class="pad-group">
@@ -52,7 +61,6 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="pad-btn atk" data-k="special">🔥</button>
 <button class="pad-btn atk" data-k="ultra" style="background:rgba(251,191,36,.45)">⭐</button>
 </div></div>
-<button class="big" id="btn-land2" style="background:#f59e0b">📱 点我横屏全屏</button>
 <div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 <button class="big ghost hidden" id="btn-again">🔄 再来一局</button>
