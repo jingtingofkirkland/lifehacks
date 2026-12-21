@@ -826,7 +826,7 @@ function render() {
   $("players").innerHTML =
     '<div class="pbox turn">' + PAWNS[cur.seat] + " " +
     (cur.seat === mySeat ? "我" : cur.human ? "朋友" : cur.name) + "的回合" +
-    ' 💰$' + cur.money + ' 📈×' + inflation().toFixed(2) + ' 🎟️' + (cur.coupons || 0) + (cur.jail > 0 ? " 🚔" : "") +
+    ' 💰$' + cur.money + ' 📈×' + inflation().toFixed(2) + ' 🎟️' + (cur.coupons || 0) + ' 💾' + (cur.jail > 0 ? " 🚔" : "") +
     (cur.god ? " " + {land:"🙏",wealth:"🧧",poor:"👹"}[cur.god] : "") +
     (cur.cards.length ? " 🃏" + cur.cards.length : "") + "</div>";
   TILES.forEach((tile, i) => {
@@ -1192,6 +1192,27 @@ function drawIso() {
   g.lineWidth = 1;
   // draw cells back-to-front
   const cells = [];
+  // street name painted on the road (layer: road -> road text -> everything else)
+  STREETS.forEach(st => {
+    const idxs = TILES.map((tl, i) => tl.type === "land" && tl.street === st.name ? i : -1)
+      .filter(i => i >= 0);
+    if (!idxs.length) return;
+    const t2 = TILES[idxs[Math.floor(idxs.length / 2)]];
+    const c2 = isoXY(t2.col, t2.row);
+    const label = st.name + " $" + st.price;
+    const horiz = ["滨江道", "和平路", "西青路"].includes(st.name);
+    g.save();
+    g.translate(c2.x, c2.y);
+    g.rotate(horiz ? Math.atan2(TH, TW) : -Math.atan2(TH, TW));
+    g.scale(1.7, 0.62);
+    g.font = "bold 19px sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(76,29,149,0.55)";
+    g.fillText(label, 1.5, 2);
+    g.fillStyle = "rgba(255,255,255,0.92)";
+    g.fillText(label, 0, 0);
+    g.restore();
+  });
   for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++)
     cells.push({ col: c, row: r, idx: COORD_INDEX[c + "," + r] });
   cells.sort((a, b) => (a.col + a.row) - (b.col + b.row));
@@ -1300,28 +1321,6 @@ function drawIso() {
       g.font = "bold 10px sans-serif"; g.fillStyle = "#1e293b";
       g.fillText(tile.type === "coupon" ? tile.amount : tile.name, x, y + 11);
     }
-  });
-  // street name painted on the road
-  STREETS.forEach(st => {
-    const idxs = TILES.map((tl, i) => tl.type === "land" && tl.street === st.name ? i : -1)
-      .filter(i => i >= 0);
-    if (!idxs.length) return;
-    const t = TILES[idxs[Math.floor(idxs.length / 2)]];
-    const { x, y } = isoXY(t.col, t.row);
-    const label = st.name + " $" + st.price;
-    // painted on the road surface, following the street direction
-    const horiz = ["滨江道", "和平路", "西青路"].includes(st.name);
-    g.save();
-    g.translate(x, y);
-    g.rotate(horiz ? Math.atan2(TH, TW) : -Math.atan2(TH, TW));
-    g.scale(1.7, 0.62); // stretched along the road
-    g.font = "bold 19px sans-serif";
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillStyle = "rgba(76,29,149,0.55)";
-    g.fillText(label, 1.5, 2);
-    g.fillStyle = "rgba(255,255,255,0.92)";
-    g.fillText(label, 0, 0);
-    g.restore();
   });
   // roaming tax man standing on his tile
   if (state && state.taxMan !== undefined && TILES[state.taxMan]) {
@@ -1449,7 +1448,7 @@ transport.onMessage = msg => {
     $("lobby-status").textContent = "朋友已加入！点开始";
     if (state) broadcast();
   } else if (msg.type === "state" && !isHost) {
-    state = msg.state; render();
+    state = msg.state; try { localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {} render();
   } else if (msg.type === "roll" && isHost) hostRoll(msg.seat, msg.diceCount);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
   else if (msg.type === "shopbuy" && isHost) hostShopBuy(msg.seat, msg.cardId);
