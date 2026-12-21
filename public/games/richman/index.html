@@ -63,7 +63,8 @@
     <div style="font-size:52px">🏠💰🎲</div>
     <p>掷骰子绕圈买地盖房，收过路费让对手破产！<br>4 人局：真人 + AI 补齐</p>
     <button class="big" id="btn-solo">🤖 单人 vs AI（3个）</button>
-    <button class="big ghost hidden" id="btn-continue">💾 继续上次的局</button>
+    <button class="big ghost hidden" id="btn-continue">💾 继续上次的局（单人）</button>
+    <button class="big ghost hidden" id="btn-rejoin">🔁 回到上次的双人房间</button>
     <button class="big" id="btn-create">👥 创建房间（双人+AI）</button>
     <button class="big ghost" id="btn-join">加入房间</button>
     <div id="join-box" class="hidden">
@@ -291,7 +292,7 @@ function nextTurn() {
   broadcast();
   const cur = state.players[state.turn];
   if (cur.jail > 0) { // hospital/jail: auto-skip, no click needed
-    state.phase = "moving"; broadcast();
+    state.phase = "roll"; broadcast();
     setTimeout(() => hostRoll(cur.seat, 1), 900);
     return;
   }
@@ -1436,6 +1437,16 @@ $("board").style.display = "none";
 $("btn-roll").onclick = doRoll;
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
 try { if (localStorage.getItem("richmanSave")) $("btn-continue").classList.remove("hidden"); } catch (e) {}
+try { const rr = JSON.parse(localStorage.getItem("richmanRoom") || "null");
+  if (rr && rr.room) { const b = $("btn-rejoin");
+    b.textContent = "🔁 回到双人房间 " + rr.room + (rr.host ? "（房主）" : "");
+    b.classList.remove("hidden");
+    b.onclick = () => { if (rr.host) { isHost = true; mySeat = 0;
+        try { state = JSON.parse(localStorage.getItem("richmanSave")); } catch (e) {}
+        showLobby(rr.room); transport.connect(rr.room);
+        if (state) { $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden"); render(); }
+      } else joinRoom(rr.room); };
+  } } catch (e) {}
 $("btn-continue").onclick = () => {
   try { state = JSON.parse(localStorage.getItem("richmanSave")); } catch (e) { return; }
   localMode = true; mySeat = 0;
@@ -1463,6 +1474,7 @@ function joinRoom(room) {
   }, 1500);
 }
 function showLobby(room) {
+  try { localStorage.setItem("richmanRoom", JSON.stringify({ room, host: isHost })); } catch (e) {}
   $("screen-home").classList.add("hidden");
   $("screen-lobby").classList.remove("hidden");
   $("room-code").textContent = room;
