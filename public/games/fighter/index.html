@@ -21,6 +21,16 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 .pad-btn{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:rgba(255,255,255,.18);color:#fff;touch-action:none}
 .pad-btn:active{background:rgba(255,255,255,.4)}
 #hint{font-size:14px;opacity:.85;padding:4px}
+
+.pad-group{position:relative;width:190px;height:150px}
+.pad-btn.atk{position:absolute}
+.pad-btn[data-k=punch]{right:0;bottom:0;width:84px;height:84px;font-size:40px}
+.pad-btn[data-k=kick]{right:92px;bottom:62px}
+.pad-btn[data-k=special]{right:8px;bottom:92px;width:58px;height:58px}
+.pad-btn[data-k=ultra]{right:158px;bottom:6px;width:54px;height:54px}
+@media (orientation:portrait){.pad-group{width:160px;height:130px}
+.pad-btn[data-k=punch]{width:68px;height:68px}.pad-btn[data-k=kick]{right:76px;bottom:52px}
+.pad-btn[data-k=special]{bottom:76px}.pad-btn[data-k=ultra]{right:128px}}
 @media (orientation:landscape) and (max-height:500px){
  #screen-game{position:fixed;inset:0;background:#1e1b4b}
  #wrap{max-width:none;height:100%}
