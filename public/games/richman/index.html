@@ -269,7 +269,7 @@ function newGame(humanSeats) {
       jail: 0, bankrupt: false, cards: ["remote"], coupons: 50, god: null, godTurns: 0, turtle: false, motor: true,
     })),
     owners: {}, houses: {}, roadblocks: {}, mines: {}, turn: 0, phase: "roll", dice: 0,
-    pending: null, winner: null, log: [], round: 1, turns: 0, taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(),
+    pending: null, winner: null, log: [], round: 1, turns: 0, taxMan: randomTaxTile(), thief: randomTaxTile(), dog: randomTaxTile(), landGod: randomTaxTile(), wealthGod: randomTaxTile(),
   };
   logLine("游戏开始！每人 $" + START_MONEY);
   broadcast();
@@ -453,6 +453,22 @@ function landOn(p) {
     logLine("👮 查税警察换了个地方蹲点");
     broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
+  if (state.landGod === p.pos) {
+    p.god = "land"; p.godTurns = 5;
+    logLine("🙏 土地公上身 " + p.name + "（5回合免过路费）"); setEvent("🙏", "土地公上身", p.name + " 5回合免过路费");
+    state.landGod = randomTaxTile();
+    broadcast(); setTimeout(nextTurn, 1700); return;
+  }
+  if (state.wealthGod === p.pos) {
+    p.god = "wealth"; p.godTurns = 5;
+    const giftIds = Object.keys(CARDS);
+    const gift = giftIds[Math.floor(Math.random() * giftIds.length)];
+    p.cards.push(gift);
+    logLine("🧧 福神上身 " + p.name + "，送随机卡 " + CARDS[gift].icon + CARDS[gift].name + "，盖房免费（5回合）");
+    setEvent("🧧", "福神上身", "送 " + CARDS[gift].name + "，盖房免费");
+    state.wealthGod = randomTaxTile();
+    broadcast(); setTimeout(nextTurn, 1700); return;
+  }
   if (tile.type === "coupon") {
     p.coupons = (p.coupons || 0) + tile.amount;
     logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）"); setEvent("🎟️", "点券", p.name + " +" + tile.amount + " 点券");
@@ -481,6 +497,18 @@ function landOn(p) {
   }
   if (tile.type === "land") {
     const owner = state.owners[p.pos];
+    if (p.god === "land" && owner !== p.seat) {
+      if (owner !== undefined) {
+        const mult2 = synergyMult(p.pos);
+        const rent2 = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult2 * inflation());
+        logLine("💸 " + p.name + " 先付过路费 $" + rent2 + " 给 " + state.players[owner].name);
+        pay(p, rent2, state.players[owner]);
+      }
+      state.owners[p.pos] = p.seat; state.houses[p.pos] = state.houses[p.pos] || 0;
+      logLine("🙏 土地公霸占 " + tile.name + "，免费归 " + p.name + "！");
+      setEvent("🙏", "土地公霸占", tile.name + " 免费归 " + p.name);
+      broadcast(); setTimeout(nextTurn, 1700); return;
+    }
     if (owner === undefined) {
       if (p.money >= tile.price) {
         state.phase = "buy"; state.pending = { seat: p.seat, tile: p.pos };
@@ -490,7 +518,7 @@ function landOn(p) {
       logLine(p.name + " 到 " + tile.name + "，钱不够买");
     } else if (owner === p.seat) {
       const h = state.houses[p.pos] || 0;
-      if (h < MAX_HOUSE && p.money >= houseCost(tile)) {
+      if (h < MAX_HOUSE && (p.god === "wealth" || p.money >= houseCost(tile))) {
         state.phase = "build"; state.pending = { seat: p.seat, tile: p.pos };
         logLine("🔨 " + p.name + " 回到自己的 " + tile.name);
         broadcast(); maybeAi(); return;
@@ -521,7 +549,7 @@ function landOn(p) {
       p.cards.push(id);
       logLine("❓ " + p.name + " 得到 " + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, "机会", p.name + " 得到 " + CARDS[id].name);
     } else if (roll < 0.5) {
-      const gods = [["land","土地公"],["wealth","大财神"],["poor","衰神"]];
+      const gods = [["land","土地公"],["wealth","福神"],["poor","衰神"]];
       const g = gods[Math.floor(Math.random() * gods.length)];
       p.god = g[0]; p.godTurns = 3;
       logLine("🙏 " + p.name + " 请到" + g[1] + "（3回合）"); setEvent("🙏", g[1], p.name + " 请到" + g[1] + "（3回合）");
@@ -589,8 +617,8 @@ function hostDecide(seat, yes) {
     p.money -= tile.price; state.owners[idx] = seat; state.houses[idx] = 0;
     logLine("🏠 " + p.name + " 买下 " + tile.name + "（$" + tile.price + "）");
     setEvent("🏠", "买地！", p.name + " 买下 " + tile.name);
-  } else if (phase === "build" && yes && p.money >= houseCost(tile)) {
-    p.money -= houseCost(tile); state.houses[idx] = (state.houses[idx] || 0) + 1;
+  } else if (phase === "build" && yes && (p.god === "wealth" || p.money >= houseCost(tile))) {
+    if (p.god !== "wealth") p.money -= houseCost(tile); else logLine("🧧 福神保佑，盖房免费"); state.houses[idx] = (state.houses[idx] || 0) + 1;
     logLine("🔨 " + p.name + " 在 " + tile.name + " 盖房（共 " + state.houses[idx] + " 栋）");
     setEvent("🔨", "盖房！", p.name + " 在 " + tile.name + " 盖到 " + state.houses[idx] + " 栋");
   } else {
@@ -1327,7 +1355,7 @@ function drawIso() {
     const tt = TILES[state.taxMan], tp = isoXY(tt.col, tt.row);
     g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 18, 46)) {
+    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 6, 46)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("👮", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#1e3a8a"; g.textAlign = "center";
@@ -1338,7 +1366,7 @@ function drawIso() {
     const tt = TILES[state.thief], tp = isoXY(tt.col, tt.row);
     g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, thiefImg, tp.x, tp.y + 18, 46)) {
+    if (!drawSprite(g, thiefImg, tp.x, tp.y + 6, 46)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("🥷", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#374151"; g.textAlign = "center";
@@ -1349,12 +1377,22 @@ function drawIso() {
     const tt = TILES[state.dog], tp = isoXY(tt.col, tt.row);
     g.beginPath(); g.ellipse(tp.x, tp.y + 16, 12, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, dogImg, tp.x, tp.y + 18, 38)) {
+    if (!drawSprite(g, dogImg, tp.x, tp.y + 6, 38)) {
       g.font = "26px sans-serif"; g.textAlign = "center"; g.fillText("🐶", tp.x, tp.y);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#92400e"; g.textAlign = "center";
     g.fillText("小狗", tp.x, tp.y + 28);
   }
+  [["landGod","🙏","土地公","#92400e"],["wealthGod","🧧","福神","#b91c1c"]].forEach(([k,ic,nm,col]) => {
+    if (state && state[k] !== undefined && TILES[state[k]]) {
+      const tp = isoXY(TILES[state[k]].col, TILES[state[k]].row);
+      g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
+      g.fillStyle = "rgba(250,204,21,0.45)"; g.fill();
+      g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText(ic, tp.x, tp.y);
+      g.font = "bold 10px sans-serif"; g.fillStyle = col;
+      g.fillText(nm, tp.x, tp.y + 16);
+    }
+  });
   // pawns (blocky people)
   if (state) {
     const order = state.players.map((p, i) => i)
