@@ -66,6 +66,11 @@
     <button class="big ghost hidden" id="btn-continue">💾 继续上次的局（单人）</button>
     <button class="big ghost hidden" id="btn-rejoin">🔁 回到上次的双人房间</button>
     <button class="big" id="btn-create">👥 创建房间（双人+AI）</button>
+    <div style="margin-top:10px;font-size:14px;opacity:.85">或用自己的房间 ID（4-8 位字母/数字，下次用同一个 ID 还能进同一房间）</div>
+    <input id="custom-room" maxlength="8" placeholder="例如 AUSTIN1"
+      style="width:100%;padding:13px;font-size:20px;text-align:center;border-radius:12px;border:none;margin-top:8px;text-transform:uppercase">
+    <div style="display:flex;gap:8px"><button class="big" id="btn-custom-host" style="flex:1">用此 ID 建房</button>
+    <button class="big ghost" id="btn-custom-join" style="flex:1">用此 ID 加入</button></div>
     <button class="big ghost" id="btn-join">加入房间</button>
     <div id="join-box" class="hidden">
       <input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号"
@@ -1459,6 +1464,12 @@ $("btn-create").onclick = () => {
   showLobby(room);
   transport.connect(room);
 };
+const customRoom = () => $("custom-room").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+$("btn-custom-host").onclick = () => { const r = customRoom();
+  if (r.length < 4) { alert("房间 ID 至少 4 位"); return; }
+  isHost = true; mySeat = 0; showLobby(r); transport.connect(r); };
+$("btn-custom-join").onclick = () => { const r = customRoom();
+  if (r.length < 4) { alert("房间 ID 至少 4 位"); return; } joinRoom(r); };
 $("btn-join").onclick = () => $("join-box").classList.toggle("hidden");
 $("btn-join-go").onclick = () => {
   const room = $("join-code").value.trim();
