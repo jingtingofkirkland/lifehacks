@@ -22,15 +22,10 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 .pad-btn:active{background:rgba(255,255,255,.4)}
 #hint{font-size:14px;opacity:.85;padding:4px}
 
-.pad-group{position:relative;width:190px;height:150px}
-.pad-btn.atk{position:absolute}
-.pad-btn[data-k=punch]{right:0;bottom:0;width:84px;height:84px;font-size:40px}
-.pad-btn[data-k=kick]{right:92px;bottom:62px}
-.pad-btn[data-k=special]{right:8px;bottom:92px;width:58px;height:58px}
-.pad-btn[data-k=ultra]{right:158px;bottom:6px;width:54px;height:54px}
+.pad-group{display:flex;gap:14px;align-items:center}
+.pad-btn.atk{width:84px;height:84px;font-size:40px}
 @media (orientation:portrait){.pad-group{width:160px;height:130px}
-.pad-btn[data-k=punch]{width:68px;height:68px}.pad-btn[data-k=kick]{right:76px;bottom:52px}
-.pad-btn[data-k=special]{bottom:76px}.pad-btn[data-k=ultra]{right:128px}}
+.pad-btn[data-k=punch]{width:68px;height:68px}.pad-btn[data-k=special]{bottom:76px}.pad-btn[data-k=ultra]{right:128px}}
 @media (orientation:landscape) and (max-height:500px){
  #screen-game{position:fixed;inset:0;background:#1e1b4b}
  #wrap{max-width:none;height:100%}
@@ -294,7 +289,11 @@ function drawFighter(f){
  else if(f.blocking)key="crouch"; // crouch-block pose
  else if(f.crouching)key="crouch";
  const img=SPR_IMG[key]||SPR_IMG.idle;
- ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);ctx.scale(-f.face*2.75,2.75) // big fighters;
+ ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);
+ let sx=-f.face*2.75,sy=2.75;
+ if(f.state==="whirl")sx*=Math.cos((30-f.stateT)*1.1);
+ if(f.crouching||f.blocking||f.state==="sweep"||f.state==="lowpunch")sy*=0.72;
+ ctx.scale(sx,sy);
  if(f.label==="A")ctx.filter="hue-rotate(300deg)";
  if(f.state==="hit"&&Math.floor(now/60)%2)ctx.filter="brightness(2.2)";
  if(img&&img.complete){const aw=img.naturalWidth/img.naturalHeight*74;ctx.drawImage(img,-aw/2,-74,aw,74);}
