@@ -292,7 +292,7 @@ function drawFighter(f){
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);
  let sx=-f.face*2.75,sy=2.75;
  if(f.state==="whirl")sx*=Math.cos((30-f.stateT)*1.1);
- if(f.crouching||f.blocking||f.state==="sweep"||f.state==="lowpunch")sy*=0.72;
+ if(f.crouching||f.blocking||f.state==="sweep"||f.state==="lowpunch")sy*=0.62;
  ctx.scale(sx,sy);
  if(f.label==="A")ctx.filter="hue-rotate(300deg)";
  if(f.state==="hit"&&Math.floor(now/60)%2)ctx.filter="brightness(2.2)";
