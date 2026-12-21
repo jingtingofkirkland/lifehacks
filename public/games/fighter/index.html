@@ -12,10 +12,10 @@ button.ghost{background:#475569}
 input{font-size:22px;padding:10px;width:150px;text-align:center;border-radius:12px;border:0}
 #wrap{position:relative;max-width:900px;margin:0 auto}
 canvas{width:100%;display:block;background:#312e81;touch-action:none}
-#pad{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;max-width:900px;margin:0 auto}
-#joy{width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;touch-action:none;flex:0 0 auto}
+#pad{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;max-width:900px;margin:0 auto;gap:8px}
+#joy{width:min(28vw,128px);height:min(28vw,128px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.35);position:relative;touch-action:none;flex:0 0 auto}
 #joy-knob{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.45);position:absolute;left:34px;top:34px;pointer-events:none}
-.pad-btn.atk{width:76px;height:76px;font-size:34px}
+.pad-btn.atk{width:min(14.5vw,76px);height:min(14.5vw,76px);font-size:34px}
 #rotate-hint{font-size:16px;padding:6px;color:#fbbf24}
 .pad-group{display:flex;gap:8px}
 .pad-btn{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:rgba(255,255,255,.18);color:#fff;touch-action:none}
@@ -32,8 +32,8 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
 <button class="big" id="btn-join-go">加入</button></div>
 <div id="movelist" style="background:#1e1b4b;color:#fff;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;font-size:15px;line-height:1.7;text-align:left">
-<b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳　·　⬇️⬅️ + 脚 = 🌀 旋风腿　·　➡️➡️ = 💨 冲刺<br>
-⬇️ + 脚 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防　·　⭐ 能量满 = 大招
+<b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳　·　⬇️⬅️ + 🦶 = 🌀 旋风腿　·　➡️➡️ = 💨 冲刺<br>
+⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防　·　⭐ 能量满 = 大招
 </div>
 <p id="hint">电脑：←→移动 ↑跳 ↓格挡 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺，U大招<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
 </div>
@@ -48,10 +48,12 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <div id="joy"><div id="joy-knob"></div></div>
 <div class="pad-group">
 <button class="pad-btn atk" data-k="punch">👊</button>
-<button class="pad-btn atk" data-k="kick">🦵</button>
+<button class="pad-btn atk" data-k="kick">🦶</button>
 <button class="pad-btn atk" data-k="special">🔥</button>
 <button class="pad-btn atk" data-k="ultra" style="background:rgba(251,191,36,.45)">⭐</button>
 </div></div>
+<button class="big" id="btn-land2" style="background:#f59e0b">📱 点我横屏全屏</button>
+<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 <button class="big ghost hidden" id="btn-again">🔄 再来一局</button>
 </div>
@@ -366,10 +368,11 @@ function showLobby(room){$("screen-home").classList.add("hidden");
  $("lobby-status").textContent=isHost?"等朋友扫码加入…":"连接中…";
  try{new QRCode($("qr"),{text:location.origin+location.pathname+"?room="+room,width:170,height:170});}catch(e){}}
 
-$("btn-land").onclick=async()=>{try{
+const goLand=async()=>{try{
  await document.documentElement.requestFullscreen();
  if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape");
 }catch(e){alert("这个浏览器不让锁横屏，请手动转一下手机");}};
+$("btn-land").onclick=goLand;$("btn-land2").onclick=goLand;
 $("btn-solo").onclick=()=>{mode="solo";startGame();};
 $("btn-create").onclick=()=>{mode="room";isHost=true;
  const room=String(Math.floor(1000+Math.random()*9000));showLobby(room);connectRoom(room);};
