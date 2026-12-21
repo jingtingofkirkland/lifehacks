@@ -84,13 +84,13 @@ function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<45
 let me=mkFighter(220,"Z"),foe=mkFighter(680,"A");
 let projectiles=[],particles=[],floaters=[];
 const keys={};
-addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;keys.left=keys.arrowleft;keys.right=keys.arrowright;keys.crouch=keys.arrowdown||keys.s;keys.jump=keys.arrowup;
  if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(e.key.toLowerCase()))e.preventDefault();
  if(e.key.toLowerCase()==="j")attack(me,foe,"punch");
  if(e.key.toLowerCase()==="k")attack(me,foe,"kick");
  if(e.key.toLowerCase()==="l")attack(me,foe,"special");
  if(e.key.toLowerCase()==="u")attack(me,foe,"ultra");});
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;keys.left=keys.arrowleft;keys.right=keys.arrowright;keys.crouch=keys.arrowdown||keys.s;keys.jump=keys.arrowup;});
 document.querySelectorAll(".pad-btn").forEach(b=>{
  const k=b.dataset.k;
  const on=e=>{e.preventDefault();keys[k]=true;
@@ -173,7 +173,7 @@ function recentCmd(seq){const now=Date.now();
  const ds=inputBuf.filter(x=>now-x.t<1500).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
- special:{dmg:14,range:0,dur:21,kb:10,cost:10},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
+ special:{dmg:14,range:0,dur:21,kb:10,cost:10},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
  if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
@@ -229,7 +229,7 @@ function stepFighter(f,opp,input){
  if(f.state==="whirl"&&f.stateT%9===0)f.hitDone=false;
  if(["punch","kick","whirl","sweep","lowpunch"].includes(f.state)&&!f.hitDone){
   const m=MOVES[f.state],dx=(opp.x-f.x)*f.face;
-  if(dx>18&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb);}
+  if(dx>-30&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb);}
  }
 }
 let aiT=0;
