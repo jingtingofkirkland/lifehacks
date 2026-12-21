@@ -51,9 +51,9 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big" id="btn-join-go">加入</button></div>
 <div id="movelist" style="background:#1e1b4b;color:#fff;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;font-size:15px;line-height:1.7;text-align:left">
 <b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳　·　⬇️⬅️ + 🦶 = 🌀 旋风腿　·　➡️➡️ = 💨 冲刺<br>
-⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防　·　⭐ 能量满 = 大招
+⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防　·　⬇️➡️⬇️➡️ + 👊 = ☄️ 大招（能量满）
 </div>
-<p id="hint">电脑：←→移动 ↑跳 ↓格挡 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺，U大招<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
+<p id="hint">电脑：←→移动 ↑跳 ↓蹲 ↓后蹲防 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺，↓→↓→+拳=大招(能量满)<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
 </div>
 <div id="screen-lobby" class="hidden">
 <h2>房间号 <span id="room-code"></span></h2><div id="qr" style="display:inline-block;background:#fff;padding:8px"></div>
@@ -70,7 +70,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="pad-btn atk" data-k="punch">👊</button>
 <button class="pad-btn atk" data-k="kick">🦶</button>
 </div></div>
-<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
+<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→前下→前+👊=☄️大招(能量满) · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 </div>
 <script>
@@ -181,7 +181,8 @@ const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,k
  special:{dmg:14,range:0,dur:21,kb:10,cost:30},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:115,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
 function attack(att,def,kind){
  if(!playing||over||att.state==="hit"||att.state==="ko")return;
- if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])))kind="special"; // down-forward punch = wave
+ if(att===me&&kind==="punch"&&att.energy>=100&&(recentCmd(["D","F","D","F"])||recentCmd(["DF","F","DF","F"])||recentCmd(["D","DF","D","DF"])))kind="ultra"; // double down-forward punch = ultra (no star button on mobile)
+ else if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])))kind="special"; // down-forward punch = wave
  if(att===me&&kind==="kick"&&(recentCmd(["D","B"])||recentCmd(["DB","B"])||recentCmd(["D","DB"])))kind="whirl"; // down-back kick = whirlwind
  if(att.crouching&&kind==="kick")kind="sweep";
  if(att.crouching&&kind==="punch")kind="lowpunch";
