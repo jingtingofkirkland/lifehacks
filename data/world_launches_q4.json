@@ -713,5 +713,38 @@
       "country": "United States",
       "info": "SpaceX"
     }
+  },
+  {
+    "flight": 66,
+    "time": "21 December 00:46:00 ",
+    "rocket": "Long March 8A",
+    "mission": "",
+    "site": "Wenchang LC-1",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
+  },
+  {
+    "flight": 67,
+    "time": "21 December 18:37:00",
+    "rocket": "Kuaizhou 1A",
+    "mission": "",
+    "site": "Jiuquan Site 95A",
+    "org": {
+      "country": "China",
+      "info": "ExPace"
+    }
+  },
+  {
+    "flight": 68,
+    "time": "21 December 21:13:56",
+    "rocket": "Starship",
+    "mission": "Starlink Group 31-3",
+    "site": "Starbase Pad-2",
+    "org": {
+      "country": "United States",
+      "info": "SpaceX"
+    }
   }
 ]
