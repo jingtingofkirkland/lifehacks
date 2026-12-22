@@ -198,7 +198,8 @@ function dealHit(att,def,dmg,kb){
  if(over||def.state==="ko")return;
  const blocked=def.blocking&&def.grounded;
  const real=blocked?Math.max(1,Math.round(dmg*.15)):dmg;
- def.hp=Math.max(0,def.hp-real);
+ if(mode==="room"&&att===me){sendMsg({type:"hit",dmg:real,kb,blocked});}
+ if(!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
  att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
  for(const f of [att,def])if(f.energy>=100&&f.burst<=0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
@@ -379,6 +380,11 @@ function openWs(){let ws;
    if(typeof m.hp==="number")foe.hp=m.hp;}
   else if(m.type==="attack"&&(m.kind==="special"||m.kind==="ultra"))
    projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra"});
+  else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
+   if(!m.blocked){me.state="hit";me.stateT=13;}
+   floaters.push({x:me.x,y:me.y-245,t:(m.blocked?"格挡 -":"-")+m.dmg,c:m.blocked?"#93c5fd":"#f87171",life:45});
+   shake=m.blocked?3:10;hitstop=m.blocked?2:5;sfx(m.blocked?"block":"hit");
+   if(me.hp<=0&&!over){me.state="ko";over=true;sfx("ko");$("btn-again").classList.remove("hidden");sendMsg({type:"ko"});}}
   else if(m.type==="ko"){if(!over){over=true;foe.state="ko";foe.hp=0;$("btn-again").classList.remove("hidden");}}
  }catch(err){}};
  ws.onclose=()=>{if(client===ws)client=null;scheduleReconnect();};
