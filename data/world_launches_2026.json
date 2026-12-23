@@ -3287,5 +3287,16 @@
       "country": "United States",
       "info": "SpaceX"
     }
+  },
+  {
+    "flight": 300,
+    "time": "23 December 05:16:00 ",
+    "rocket": "Electron",
+    "mission": "LOX'd and Loaded",
+    "site": "Mahia LC-1",
+    "org": {
+      "country": "United States",
+      "info": "Rocket Lab"
+    }
   }
 ]
