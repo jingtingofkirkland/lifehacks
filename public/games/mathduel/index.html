@@ -93,7 +93,7 @@ let myStep = 0, oppStep = 0, current = null, locked = false, finished = false, a
 let mode = "solo", isHost = false, client = null, roomCode = null, aiTimer = null, retry = 0, reconnectTimer = null;
 const myId = Math.random().toString(36).slice(2, 8);
 
-/* ---------- question generators (Austin level) ---------- */
+/* ---------- question generators (grade level) ---------- */
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -432,8 +432,8 @@ function renderLadders() {
 
 function submitScore(game, score) {
   try {
-    let name = localStorage.getItem("playerName");
-    if (!name) { name = prompt("上排行榜！你的名字？", "Austin") || "玩家"; localStorage.setItem("playerName", name); }
+    let name = localStorage.getItem("playerName"); if (name === "Austin") { name = "Stream"; localStorage.setItem("playerName", name); }
+    if (!name) { name = prompt("上排行榜！你的名字？", "Stream") || "玩家"; localStorage.setItem("playerName", name); }
     fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores", { method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ game, name, score }) });
