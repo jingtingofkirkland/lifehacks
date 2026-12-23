@@ -192,27 +192,27 @@ function attack(att,def,kind){
  else if(att.crouching&&kind==="kick")kind="sweep";
  else if(att.crouching&&kind==="punch")kind="lowpunch";
  if(att.stateT>0&&att.state!=="idle")return;
- const m=MOVES[kind];
+ let m=MOVES[kind];
  if(att.burst>0&&(kind==="special"||kind==="whirl"))m={...m,dmg:m.dmg*2,cost:0};
  if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
   att.energy-=m.cost;}
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
- if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb});
+ if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb,kind});
  if(kind==="whirl"){att.bird=Math.random()<0.25;att.vx=att.face*9;if(att.bird)floaters.push({x:att.x,y:att.y-300,t:"倒旋风!",c:"#f9a8d4",life:50});floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
  if(kind==="ultra"){ // super: giant wave + shout + flash
-  projectiles.push({x:att.x+att.face*70,y:att.y-115,vx:att.face*7,owner:att,dmg:m.dmg,kb:m.kb,ultra:true});
+  projectiles.push({x:att.x+att.face*70,y:att.y-115,vx:att.face*7,owner:att,dmg:m.dmg,kb:m.kb,ultra:true,kind});
   floaters.push({x:att.x,y:att.y-270,t:att.label+" 大招!!",c:"#fbbf24",life:70});
   shake=12;grunt("special");setTimeout(()=>grunt("special"),220);}
  if(mode==="room"&&att===me)sendMsg({type:"attack",kind});
 }
-function dealHit(att,def,dmg,kb){
+function dealHit(att,def,dmg,kb,kind){
  if(over||def.state==="ko")return;
  const blocked=def.blocking&&def.grounded;
  const real=blocked?Math.max(1,Math.round(dmg*.15)):dmg;
  if(mode==="room"&&att===me){sendMsg({type:"hit",dmg:real,kb,blocked});}
  if(!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
- att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
+ if(!["special","whirl","ultra"].includes(kind))att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
  for(const f of [att,def])if(f.energy>=100&&f.burst<=0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
@@ -241,7 +241,7 @@ function stepFighter(f,opp,input){
  if(f.state==="whirl"&&f.stateT%9===0)f.hitDone=false;
  if(["punch","kick","whirl","sweep","lowpunch"].includes(f.state)&&!f.hitDone){
   const m=MOVES[f.state],dx=(opp.x-f.x)*f.face;
-  if(dx>-30&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb);}
+  if(dx>-30&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb,f.state);}
  }
 }
 let aiT=0;
@@ -277,7 +277,7 @@ function tick(){
  }
  projectiles=projectiles.filter(p=>{
   p.x+=p.vx;const target=p.owner===me?foe:me;
-  if(Math.abs(p.x-target.x)<(p.ultra?70:44)&&Math.abs(p.y-(target.y-100))<(p.ultra?130:85)){dealHit(p.owner,target,p.dmg,p.kb);return false;}
+  if(Math.abs(p.x-target.x)<(p.ultra?70:44)&&Math.abs(p.y-(target.y-100))<(p.ultra?130:85)){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
   return p.x>-40&&p.x<940;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
@@ -392,7 +392,7 @@ function openWs(){let ws;
    if(m.state&&m.state!=="idle"&&foe.state==="idle"){foe.state=m.state;foe.stateT=MOVES[m.state]?MOVES[m.state].dur:13;}
    if(typeof m.hp==="number")foe.hp=m.hp;}
   else if(m.type==="attack"&&(m.kind==="special"||m.kind==="ultra"))
-   projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra"});
+   projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra",kind:m.kind});
   else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
    if(!m.blocked){me.state="hit";me.stateT=13;}
    floaters.push({x:me.x,y:me.y-245,t:(m.blocked?"格挡 -":"-")+m.dmg,c:m.blocked?"#93c5fd":"#f87171",life:45});
