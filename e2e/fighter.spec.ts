@@ -151,3 +151,29 @@ test('burst at full energy, facing flip, corner clamp, replay log', async ({ pag
   expect(log.events.some((e: any) => e.type === 'start')).toBe(true);
   expect(log.events.some((e: any) => e.type === 'attack')).toBe(true);
 });
+
+test('energy economy: burst ultra, burst skill cost, blocked/whirl gains', async ({ page }) => {
+  await startSolo(page);
+  // 输入: energy 96 punch -> reaches 100, burst auto-starts -> ultra
+  // 预期: ultra actually fires (spends burst), not "energy not full"
+  await setup(page, { men: 96 }); await attack(page, 'punch'); await page.waitForTimeout(400);
+  let s = await state(page); expect(s.me.burst).toBe(true);
+  await page.evaluate(() => { const F = (window as any).__FIGHT; F.foe.x = 650; F.attack(F.me, F.foe, 'ultra'); });
+  await page.waitForTimeout(250);
+  s = await state(page); expect(s.proj).toEqual([{ ultra: true, dmg: 26 }]); expect(s.me.burst).toBe(false); expect(s.me.en).toBe(0);
+  // burst whirl: double damage actually applied, costs burst time, defender gains only 2/tick
+  await setup(page, { men: 100, fen: 0 });
+  await page.evaluate(() => { (window as any).__FIGHT.me.burst = 600; });
+  await attack(page, 'whirl'); await page.waitForTimeout(800);
+  s = await state(page); expect(s.foe.hp).toBe(60); expect(s.foe.en).toBe(8); expect(s.me.en).toBeLessThan(80);
+  // blocked punch: attacker gains only 2 (no safe energy farming), defender +5
+  await setup(page, { men: 0, fen: 0 });
+  await page.keyboard.down('ArrowDown'); await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(200);
+  await page.evaluate(() => { const F = (window as any).__FIGHT; F.attack(F.foe, F.me, 'punch'); });
+  await page.waitForTimeout(400);
+  s = await state(page); expect(s.me.hp).toBe(99); expect(s.me.en).toBe(5); expect(s.foe.en).toBe(2);
+  await page.keyboard.up('ArrowDown'); await page.keyboard.up('ArrowLeft');
+  // whiff gives no energy
+  await setup(page, { fx: 700, men: 10, fen: 0 }); await attack(page, 'punch'); await page.waitForTimeout(400);
+  s = await state(page); expect(s.me.en).toBe(10); expect(s.foe.en).toBe(0);
+});
