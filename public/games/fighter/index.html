@@ -25,7 +25,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 .pad-group{display:flex;gap:14px;align-items:center}
 .pad-btn.atk{width:84px;height:84px;font-size:40px}
 @media (orientation:portrait){.pad-group{width:160px;height:130px}
-.pad-btn[data-k=punch]{width:68px;height:68px}.pad-btn[data-k=special]{bottom:76px}.pad-btn[data-k=ultra]{right:128px}}
+.pad-btn[data-k=punch]{width:68px;height:68px}.pad-btn[data-k=special]{bottom:76px}}
 @media (orientation:landscape) and (max-height:500px){
  #screen-game{position:fixed;inset:0;background:#1e1b4b}
  #wrap{max-width:none;height:100%}
@@ -46,9 +46,9 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big" id="btn-join-go">加入</button></div>
 <div id="movelist" style="background:#1e1b4b;color:#fff;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;font-size:15px;line-height:1.7;text-align:left">
 <b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳　·　⬇️⬅️ + 🦶 = 🌀 旋风腿　·　➡️➡️ = 💨 冲刺<br>
-⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防　·　⬇️➡️⬇️➡️ + 👊 = ☄️ 大招（能量满）
+⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防
 </div>
-<p id="hint">电脑：←→移动 ↑跳 ↓蹲 ↓后蹲防 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺，↓→↓→+拳=大招(能量满)<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
+<p id="hint">电脑：←→移动 ↑跳 ↓蹲 ↓后蹲防 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
 </div>
 <div id="screen-lobby" class="hidden">
 <h2>房间号 <span id="room-code"></span></h2><div id="qr" style="display:inline-block;background:#fff;padding:8px"></div>
@@ -65,7 +65,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="pad-btn atk" data-k="punch">👊</button>
 <button class="pad-btn atk" data-k="kick">🦶</button>
 </div></div>
-<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→前下→前+👊=☄️大招(能量满) · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
+<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 </div>
 <script>
@@ -100,12 +100,12 @@ addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;keys.left=keys.arr
  if(e.key.toLowerCase()==="j")attack(me,foe,"punch");
  if(e.key.toLowerCase()==="k")attack(me,foe,"kick");
  if(e.key.toLowerCase()==="l")attack(me,foe,"special");
- if(e.key.toLowerCase()==="u")attack(me,foe,"ultra");});
+});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;keys.left=keys.arrowleft;keys.right=keys.arrowright;keys.crouch=keys.arrowdown||keys.s;keys.jump=keys.arrowup;});
 document.querySelectorAll(".pad-btn").forEach(b=>{
  const k=b.dataset.k;
  const on=e=>{e.preventDefault();keys[k]=true;
-   if(["punch","kick","special","ultra"].includes(k))attack(me,foe,k);};
+   if(["punch","kick","special"].includes(k))attack(me,foe,k);};
  const off=e=>{e.preventDefault();keys[k]=false;};
  b.addEventListener("touchstart",on,{passive:false});b.addEventListener("touchend",off);
  b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);});
@@ -183,30 +183,24 @@ function recentCmd(seq){const now=Date.now();
  const ds=inputBuf.filter(x=>now-x.t<900).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4,stun:20},kick:{dmg:10,range:125,dur:23,kb:8,stun:26},
- special:{dmg:14,range:0,dur:21,kb:10,cost:10,stun:22},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100,stun:30},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18}};
+ special:{dmg:14,range:0,dur:21,kb:10,cost:10,stun:22},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18}};
 let pendingAttack=null;
 function attack(att,def,kind){
  if(!playing||over||countdown>0||att.state==="hit"||att.state==="ko")return;
  if(att.stateT>0&&att.state!=="idle"){if(att===me)pendingAttack={kind,t:Date.now()};return;} // input buffer: press during recovery, fires when free
  const crouchNow=att.crouching||(att===me&&(keys.crouch||keys.arrowdown||keys.s));
- if(att===me&&kind==="punch"&&(recentCmd(["DF","DF"])||recentCmd(["D","F","D","F"])||recentCmd(["DF","D","F"])))kind="ultra"; // down-forward x2 + punch = ultra
- else if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
+ if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
  else if(att===me&&kind==="kick"&&(recentCmd(["D","B"])||recentCmd(["DB","B"])||recentCmd(["D","DB"])||recentCmd(["DB"])))kind="whirl"; // down-back kick = whirlwind
- if(["special","ultra","whirl"].includes(kind))inputBuf=[];
+ if(["special","whirl"].includes(kind))inputBuf=[];
  else if(crouchNow&&kind==="kick")kind="sweep";
  else if(crouchNow&&kind==="punch")kind="lowpunch";
  let m=MOVES[kind];att.dmgMul=1;
- if(att.burst>0&&kind==="ultra"){att.burst=0;att.energy=0;m={...m,cost:0};} // full energy auto-starts burst, so ultra spends the burst
- else if(att.burst>0&&(kind==="special"||kind==="whirl")){m={...m,dmg:m.dmg*2,cost:0};att.dmgMul=2;att.burst=Math.max(0,att.burst-150);} // burst skills cost burst time, no free spam
- if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
+ if(att.burst>0&&(kind==="special"||kind==="whirl")){m={...m,dmg:m.dmg*2,cost:0};att.dmgMul=2;att.burst=Math.max(0,att.burst-150);} // burst skills cost burst time, no free spam
+ if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}
   att.energy-=m.cost;}
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
  if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb,kind});
  if(kind==="whirl"){att.bird=Math.random()<0.25;att.vx=att.face*9;if(att.bird)floaters.push({x:att.x,y:att.y-300,t:"倒旋风!",c:"#f9a8d4",life:50});floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
- if(kind==="ultra"){ // super: giant wave + shout + flash
-  projectiles.push({x:att.x+att.face*70,y:att.y-115,vx:att.face*7,owner:att,dmg:m.dmg,kb:m.kb,ultra:true,kind});
-  floaters.push({x:att.x,y:att.y-270,t:att.label+" 大招!!",c:"#fbbf24",life:70});
-  shake=12;grunt("special");setTimeout(()=>grunt("special"),220);}
  if(mode==="room"&&att===me)sendMsg({type:"attack",kind});
 }
 function dealHit(att,def,dmg,kb,kind){
@@ -216,9 +210,9 @@ function dealHit(att,def,dmg,kb,kind){
  if(mode==="room"&&att===me){sendMsg({type:"hit",dmg:real,kb,blocked});}
  if(!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
- if(!["special","whirl","ultra"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
+ if(!["special","whirl"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
  if(!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
- for(const f of [att,def])if(f.energy>=100&&f.burst<=0&&f.hp>0&&def.hp>0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
+ for(const f of [att,def])if(f.energy>=100&&f.burst<=0&&f.hp>0&&def.hp>0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("special");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
@@ -285,7 +279,7 @@ function tick(){
  }
  projectiles=projectiles.filter(p=>{
   p.x+=p.vx;const target=p.owner===me?foe:me;
-  if(Math.abs(p.x-target.x)<(p.ultra?70:44)&&Math.abs(p.y-(target.y-100))<(p.ultra?130:85)){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
+  if(Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
   return p.x>-40&&p.x<940;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
@@ -305,7 +299,7 @@ function drawFighter(f){
  else if(f.state==="kick")key="kick";
  else if(f.state==="sweep")key="sweep";
  else if(f.state==="lowpunch")key="lowpunch";
- else if(f.state==="special"||f.state==="ultra")key="special";
+ else if(f.state==="special")key="special";
  else if(f.state==="hit")key="hurt";
  else if(f.blocking)key="block";
  else if(f.crouching)key="crouch";
@@ -344,7 +338,7 @@ function draw(){
  ctx.fillStyle="rgba(255,255,255,.14)";ctx.font="bold 64px sans-serif";ctx.textAlign="center";
  ctx.fillText("Z vs A",450,215);
  drawFighter(foe);drawFighter(me);
- projectiles.forEach(p=>{ctx.font=(p.ultra?"96px":"44px")+" sans-serif";ctx.textAlign="center";ctx.fillText(p.ultra?"☄️":"🔥",p.x,p.y+(p.ultra?34:15));});
+ projectiles.forEach(p=>{ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText("🔥",p.x,p.y+15);});
  particles.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6);});
  floaters.forEach(f=>{ctx.font="bold 24px sans-serif";ctx.textAlign="center";ctx.fillStyle=f.c;ctx.fillText(f.t,f.x,f.y);});
  ctx.restore();
@@ -399,8 +393,8 @@ function openWs(){let ws;
    foe.vx=m.vx;foe.vy=m.vy;foe.grounded=m.grounded;
    if(m.state&&m.state!=="idle"&&foe.state==="idle"){foe.state=m.state;foe.stateT=MOVES[m.state]?MOVES[m.state].dur:13;}
    if(typeof m.hp==="number")foe.hp=m.hp;}
-  else if(m.type==="attack"&&(m.kind==="special"||m.kind==="ultra"))
-   projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra",kind:m.kind});
+  else if(m.type==="attack"&&m.kind==="special")
+   projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*9.5,owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,kind:m.kind});
   else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.energy=Math.min(100,me.energy+5);if(me.energy>=100&&me.burst<=0&&me.hp>0){me.burst=600;floaters.push({x:me.x,y:me.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});}me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
    if(!m.blocked){me.state="hit";me.stateT=13;}
    floaters.push({x:me.x,y:me.y-245,t:(m.blocked?"格挡 -":"-")+m.dmg,c:m.blocked?"#93c5fd":"#f87171",life:45});
