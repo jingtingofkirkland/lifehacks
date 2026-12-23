@@ -41,7 +41,7 @@
   <a class="game" href="/games/mathduel/">
     <div class="icon">🧮</div>
     <div><div class="name">Math Ladder 数学爬梯</div>
-    <div class="desc">做对一题爬一格，先到顶获胜。分数约分+竞赛小题，为 Austin 特化。</div>
+    <div class="desc">做对一题爬一格，先到顶获胜。分数约分+竞赛小题，为小学生特化。</div>
     <span class="tag">双人对战</span></div>
   </a>
   <a class="game" href="/games/mario/">
@@ -70,26 +70,5 @@ fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores").then(r=>r.jso
 }).catch(()=>{document.getElementById("board").textContent="排行榜暂时连不上";});
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
-
-<div style="max-width:640px;margin:24px auto;background:#fff;border-radius:16px;padding:18px;text-align:left;box-shadow:0 4px 20px rgba(0,0,0,.08)">
-<h2 style="margin:0 0 8px">💬 Feedback &amp; Ideas</h2>
-<p style="margin:0 0 10px;color:#555">Found a bug? Want a new game or improvement? Tell us here!</p>
-<input id="fb-name" placeholder="Your name (optional)" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;margin-bottom:8px;font-size:15px">
-<textarea id="fb-text" rows="3" placeholder="Your feedback..." style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:15px"></textarea>
-<button id="fb-send" style="margin-top:8px;background:#f59e0b;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:16px;font-weight:700">Send</button>
-<span id="fb-msg" style="margin-left:10px;color:#16a34a"></span>
-<div id="fb-list" style="margin-top:14px"></div></div>
-<script>
-const FB="https://lifehacks-relay.lifehacks-zeey.workers.dev/feedback";
-async function fbLoad(){try{const r=await fetch(FB);const items=await r.json();
-document.getElementById("fb-list").innerHTML=items.slice(0,10).map(i=>
-'<div style="border-top:1px solid #eee;padding:8px 0"><b>'+i.name+'</b> <span style="color:#999;font-size:12px">'+new Date(i.at).toLocaleDateString()+'</span><br>'+i.text+'</div>').join("")||'<p style="color:#999">No feedback yet — be the first!</p>';}catch(e){}}
-document.getElementById("fb-send").onclick=async()=>{
-const text=document.getElementById("fb-text").value.trim();if(!text)return;
-await fetch(FB,{method:"POST",headers:{"content-type":"application/json"},
-body:JSON.stringify({page:location.pathname,name:document.getElementById("fb-name").value.trim(),text})});
-document.getElementById("fb-text").value="";document.getElementById("fb-msg").textContent="Thanks! 🎉";fbLoad();};
-fbLoad();
-</script>
 </body>
 </html>
