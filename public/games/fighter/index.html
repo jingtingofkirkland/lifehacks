@@ -88,10 +88,10 @@ function replayFrame(now){if(REPLAY.lastFrame){const dt=now-REPLAY.lastFrame;REP
   me:{x:Math.round(me.x),y:Math.round(me.y),hp:me.hp,state:me.state},foe:{x:Math.round(foe.x),y:Math.round(foe.y),hp:foe.hp,state:foe.state}});}}
  REPLAY.lastFrame=now;}
 
-let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdown=0,combo={n:0,t:0,who:""};
+let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdown=0,combo={n:0,t:0,who:""},aiOff=false;
 const GROUND=380;
 function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<450?1:-1,hp:100,energy:30,burst:0,label,
- state:"idle",stateT:0,hitDone:false,grounded:true,blocking:false};}
+ state:"idle",stateT:0,hitDone:false,grounded:true,blocking:false,dashT:0};}
 let me=mkFighter(220,"Z"),foe=mkFighter(680,"A");
 let projectiles=[],particles=[],floaters=[];
 const keys={};
@@ -169,29 +169,32 @@ function grunt(kind){
 // command input buffer: down-forward+punch = wave, down-back+kick = whirlwind, fwd-fwd = dash
 let inputBuf=[];
 function pushDir(d){const now=Date.now();
- const last=inputBuf[inputBuf.length-1];if(last&&last.d===d&&now-last.t<220)return;
  inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<1600).slice(-6);}
+let lastDirKey="";
 setInterval(()=>{if(!playing)return;
  const fwd=foe.x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
  const down=keys.crouch||keys.arrowdown||keys.s;
- if(down&&keys[fwd])pushDir("DF");
- else if(down&&keys[back])pushDir("DB");
- else if(down)pushDir("D");
- else if(keys[fwd])pushDir("F");
- else if(keys[back])pushDir("B");
-},50);
+ let d="";if(down&&keys[fwd])d="DF";else if(down&&keys[back])d="DB";else if(down)d="D";
+ else if(keys[fwd])d="F";else if(keys[back])d="B";
+ if(d&&d!==lastDirKey)pushDir(d); // only on transition: holding forward is one F, double-tap is F,F
+ lastDirKey=d;
+},30);
 function recentCmd(seq){const now=Date.now();
- const ds=inputBuf.filter(x=>now-x.t<1500).map(x=>x.d);
+ const ds=inputBuf.filter(x=>now-x.t<900).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
-const MOVES={punch:{dmg:6,range:100,dur:15,kb:4},kick:{dmg:10,range:125,dur:23,kb:8},
- special:{dmg:14,range:0,dur:21,kb:10,cost:10},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15},sweep:{dmg:8,range:120,dur:24,kb:9},lowpunch:{dmg:5,range:95,dur:14,kb:3}};
+const MOVES={punch:{dmg:6,range:100,dur:15,kb:4,stun:20},kick:{dmg:10,range:125,dur:23,kb:8,stun:26},
+ special:{dmg:14,range:0,dur:21,kb:10,cost:10,stun:22},ultra:{dmg:26,range:0,dur:34,kb:16,cost:100,stun:30},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18}};
+let pendingAttack=null;
 function attack(att,def,kind){
  if(!playing||over||countdown>0||att.state==="hit"||att.state==="ko")return;
- if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
+ if(att.stateT>0&&att.state!=="idle"){if(att===me)pendingAttack={kind,t:Date.now()};return;} // input buffer: press during recovery, fires when free
+ const crouchNow=att.crouching||(att===me&&(keys.crouch||keys.arrowdown||keys.s));
+ if(att===me&&kind==="punch"&&(recentCmd(["DF","DF"])||recentCmd(["D","F","D","F"])||recentCmd(["DF","D","F"])))kind="ultra"; // down-forward x2 + punch = ultra
+ else if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
  else if(att===me&&kind==="kick"&&(recentCmd(["D","B"])||recentCmd(["DB","B"])||recentCmd(["D","DB"])||recentCmd(["DB"])))kind="whirl"; // down-back kick = whirlwind
- else if(att.crouching&&kind==="kick")kind="sweep";
- else if(att.crouching&&kind==="punch")kind="lowpunch";
- if(att.stateT>0&&att.state!=="idle")return;
+ if(["special","ultra","whirl"].includes(kind))inputBuf=[];
+ else if(crouchNow&&kind==="kick")kind="sweep";
+ else if(crouchNow&&kind==="punch")kind="lowpunch";
  let m=MOVES[kind];
  if(att.burst>0&&(kind==="special"||kind==="whirl"))m={...m,dmg:m.dmg*2,cost:0};
  if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
@@ -217,8 +220,8 @@ function dealHit(att,def,dmg,kb,kind){
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
- if(!blocked){def.state="hit";def.stateT=att.state==="sweep"?30:13;
-  if(combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
+ if(!blocked){const wasHit=def.state==="hit";def.state="hit";def.stateT=(MOVES[kind]&&MOVES[kind].stun)||18;
+  if(wasHit&&combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
   combo.t=Date.now();}
  if(def.hp<=0){def.state="ko";over=true;sfx("ko");grunt("ko");$("btn-again").classList.remove("hidden");
   if(mode==="room"&&att===me)sendMsg({type:"ko"});}
@@ -229,7 +232,8 @@ function stepFighter(f,opp,input){
  f.blocking=!!input.block&&f.state==="idle"&&f.grounded;
  f.crouching=!!input.crouch&&!f.blocking&&f.state==="idle"&&f.grounded;
  if(f.crouching||f.blocking)f.vx=0;
- if(f.state==="idle"&&!over){
+ if(f.dashT>0){f.dashT--;f.vx=f.face*13;}
+ else if(f.state==="idle"&&!over&&!f.crouching&&!f.blocking){
   if(input.left)f.vx=-4.8;else if(input.right)f.vx=4.8;else if(f.grounded)f.vx*=.6;
   if(input.jump&&f.grounded){f.vy=-14.5;f.grounded=false;}
  }
@@ -262,14 +266,16 @@ function tick(){
  if(!playing)return;
  if(countdown>0){countdown--;draw();requestAnimationFrame(tick);return;}
  if(hitstop>0){hitstop--;draw();requestAnimationFrame(tick);return;} // hitstop freeze frame
- if(recentCmd(["F","F"])&&me.state==="idle"&&me.grounded&&!me.dashCd){me.vx=(foe.x>=me.x?1:-1)*13;me.dashCd=40;inputBuf=[];sfx("kick");}
+ if(recentCmd(["F","F"])&&me.state==="idle"&&me.grounded&&!me.dashCd){me.face=foe.x>=me.x?1:-1;me.dashT=12;me.vx=me.face*13;me.dashCd=40;inputBuf=[];sfx("kick");}
  if(me.dashCd>0)me.dashCd--;
  const inp={left:keys.arrowleft||keys.left,right:keys.arrowright||keys.right,
   jump:keys.arrowup||keys.jump,
   crouch:keys.arrowdown||keys.s||keys.crouch,
   block:(keys.arrowdown||keys.s||keys.crouch)&&((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
+ if(pendingAttack&&me.state==="idle"&&Date.now()-pendingAttack.t<350){const k=pendingAttack.kind;pendingAttack=null;attack(me,foe,k);}
+ else if(pendingAttack&&Date.now()-pendingAttack.t>=350)pendingAttack=null;
  stepFighter(me,foe,inp);
- if(mode==="solo"){const ai=aiInput();stepFighter(foe,me,ai);if(Math.abs(foe.vx)>2.6&&foe.state==="idle")foe.vx=Math.sign(foe.vx)*2.6;}
+ if(mode==="solo"){const ai=aiOff?{}:aiInput();stepFighter(foe,me,ai);if(Math.abs(foe.vx)>2.6&&foe.state==="idle")foe.vx=Math.sign(foe.vx)*2.6;}
  else{
   foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
   if(foe.stateT>0){foe.stateT--;if(foe.stateT===0&&foe.state!=="ko")foe.state="idle";}
@@ -425,7 +431,7 @@ $("btn-start").onclick=()=>{sendMsg({type:"start"});startGame();};
 $("btn-again").onclick=()=>{if(mode==="room")sendMsg({type:"start"});startGame();};
 const urlRoom=new URLSearchParams(location.search).get("room");
 if(urlRoom){mode="room";isHost=false;showLobby(urlRoom);connectRoom(urlRoom);}
-window.__FIGHT={get me(){return me;},get foe(){return foe;},attack,startGame,replay:REPLAY,log:()=>JSON.parse(localStorage.getItem("fighter-replay-log")||"null")};
+window.__FIGHT={get me(){return me;},get foe(){return foe;},get combo(){return combo;},get countdown(){return countdown;},get over(){return over;},get projectiles(){return projectiles;},setCountdown:v=>countdown=v,setAI:v=>aiOff=!v,attack,startGame,replay:REPLAY,log:()=>JSON.parse(localStorage.getItem("fighter-replay-log")||"null")};
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body></html>
