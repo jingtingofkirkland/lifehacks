@@ -164,3 +164,26 @@ test('energy economy: burst skill cost, blocked/whirl gains', async ({ page }) =
   await setup(page, { fx: 700, men: 10, fen: 0 }); await attack(page, 'punch'); await page.waitForTimeout(400);
   s = await state(page); expect(s.me.en).toBe(10); expect(s.foe.en).toBe(0);
 });
+
+test('corner: command skill tried with insufficient energy falls back to basic', async ({ page }) => {
+  await startSolo(page);
+  // 输入: energy 9, down-forward + punch (wave costs 10) -> 预期: punch still comes out and lands
+  await setup(page, { men: 9 });
+  await page.keyboard.down('ArrowDown'); await page.waitForTimeout(100);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(100);
+  await page.keyboard.press('j');
+  await page.keyboard.up('ArrowDown'); await page.keyboard.up('ArrowRight');
+  await page.waitForTimeout(400);
+  let s = await state(page); expect(s.foe.hp).toBe(94); expect(s.proj.length).toBe(0);
+  // 输入: energy 14, down-back + kick (whirl costs 15) -> 预期: kick lands
+  await setup(page, { men: 14 });
+  await page.keyboard.down('ArrowDown'); await page.waitForTimeout(100);
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(100);
+  await page.keyboard.press('k');
+  await page.keyboard.up('ArrowDown'); await page.keyboard.up('ArrowLeft');
+  await page.waitForTimeout(500);
+  s = await state(page); expect(s.foe.hp).toBe(90);
+  // exact cost still casts
+  await setup(page, { men: 10, fx: 650 }); await attack(page, 'special'); await page.waitForTimeout(300);
+  s = await state(page); expect(s.me.en).toBe(0); expect(s.proj.length).toBe(1);
+});

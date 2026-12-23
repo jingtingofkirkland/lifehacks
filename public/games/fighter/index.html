@@ -188,7 +188,7 @@ let pendingAttack=null;
 function attack(att,def,kind){
  if(!playing||over||countdown>0||att.state==="hit"||att.state==="ko")return;
  if(att.stateT>0&&att.state!=="idle"){if(att===me)pendingAttack={kind,t:Date.now()};return;} // input buffer: press during recovery, fires when free
- const crouchNow=att.crouching||(att===me&&(keys.crouch||keys.arrowdown||keys.s));
+ const crouchNow=att.crouching||(att===me&&(keys.crouch||keys.arrowdown||keys.s));const origKind=kind;
  if(att===me&&kind==="punch"&&(recentCmd(["D","F"])||recentCmd(["DF","F"])||recentCmd(["D","DF"])||recentCmd(["DF"])))kind="special"; // down-forward punch = wave
  else if(att===me&&kind==="kick"&&(recentCmd(["D","B"])||recentCmd(["DB","B"])||recentCmd(["D","DB"])||recentCmd(["DB"])))kind="whirl"; // down-back kick = whirlwind
  if(["special","whirl"].includes(kind))inputBuf=[];
@@ -196,8 +196,10 @@ function attack(att,def,kind){
  else if(crouchNow&&kind==="punch")kind="lowpunch";
  let m=MOVES[kind];att.dmgMul=1;
  if(att.burst>0&&(kind==="special"||kind==="whirl")){m={...m,dmg:m.dmg*2,cost:0};att.dmgMul=2;att.burst=Math.max(0,att.burst-150);} // burst skills cost burst time, no free spam
- if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}
-  att.energy-=m.cost;}
+ if(m.cost&&att.energy<m.cost){
+  if(kind!==origKind){kind=origKind;m=MOVES[kind];if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});} // command tried anyway: fall back to punch/kick
+  else{if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}}
+ else if(m.cost)att.energy-=m.cost;
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
  if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb,kind});
  if(kind==="whirl"){att.bird=Math.random()<0.25;att.vx=att.face*9;if(att.bird)floaters.push({x:att.x,y:att.y-300,t:"倒旋风!",c:"#f9a8d4",life:50});floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
@@ -285,6 +287,21 @@ function tick(){
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
  draw();requestAnimationFrame(tick);
 }
+function recolorA(img){const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext("2d");g.drawImage(img,0,0);
+ try{const d=g.getImageData(0,0,c.width,c.height),px=d.data;
+ for(let i=0;i<px.length;i+=4){if(px[i+3]<20)continue;let r=px[i]/255,gr=px[i+1]/255,b=px[i+2]/255;
+  const mx=Math.max(r,gr,b),mn=Math.min(r,gr,b),l=(mx+mn)/2;let hue=0,sat=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1)||1);
+  if(mx!==mn){const dd=mx-mn;hue=mx===r?60*(((gr-b)/dd)%6):mx===gr?60*((b-r)/dd+2):60*((r-gr)/dd+4);if(hue<0)hue+=360;}
+  let nh=null,nl=l,ns=sat;
+  if(hue>=12&&hue<=48&&sat>0.72&&l>0.32)nh=hue+245;            // orange top -> purple
+  else if(hue>=150&&hue<=200&&sat>0.35)nh=hue+165;              // teal pants -> pink-red
+  else if(hue>=15&&hue<=45&&l<=0.34&&sat>0.3){nh=48;ns=0.85;nl=Math.min(0.72,l+0.3);} // brown hair -> blonde
+  if(nh===null)continue;nh=((nh%360)+360)%360;
+  const cc=(1-Math.abs(2*nl-1))*ns,x=cc*(1-Math.abs((nh/60)%2-1)),mm=nl-cc/2;let rr=0,gg=0,bb=0;
+  if(nh<60){rr=cc;gg=x;}else if(nh<120){rr=x;gg=cc;}else if(nh<180){gg=cc;bb=x;}else if(nh<240){gg=x;bb=cc;}else if(nh<300){rr=x;bb=cc;}else{rr=cc;bb=x;}
+  px[i]=(rr+mm)*255;px[i+1]=(gg+mm)*255;px[i+2]=(bb+mm)*255;}
+ g.putImageData(d,0,0);}catch(e){}
+ return c;}
 function drawFighter(f){
  if(f.burst>0){ctx.save();ctx.globalAlpha=.35+.2*Math.sin(Date.now()/80);ctx.fillStyle="#f59e0b";
  ctx.beginPath();ctx.ellipse(f.x,f.y-110,75,125,0,0,7);ctx.fill();ctx.restore();
@@ -304,7 +321,7 @@ function drawFighter(f){
  else if(f.blocking)key="block";
  else if(f.crouching)key="crouch";
  let img=SPR_IMG[key]||SPR_IMG.idle;
- if(f.label==="A"&&img&&img.complete&&img.naturalWidth){if(!img._tinted){const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext("2d");g.filter="hue-rotate(300deg)";g.drawImage(img,0,0);img._tinted=c;}img=img._tinted;}
+ if(f.label==="A"&&img&&img.complete&&img.naturalWidth){if(!img._tinted){img._tinted=recolorA(img);}img=img._tinted;}
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);
  let sx=-f.face*2.75,sy=2.75;
  if(f.state==="whirl")sx*=Math.cos((30-f.stateT)*1.1);
