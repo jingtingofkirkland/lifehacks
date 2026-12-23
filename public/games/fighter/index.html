@@ -195,8 +195,9 @@ function attack(att,def,kind){
  if(["special","ultra","whirl"].includes(kind))inputBuf=[];
  else if(crouchNow&&kind==="kick")kind="sweep";
  else if(crouchNow&&kind==="punch")kind="lowpunch";
- let m=MOVES[kind];
- if(att.burst>0&&(kind==="special"||kind==="whirl"))m={...m,dmg:m.dmg*2,cost:0};
+ let m=MOVES[kind];att.dmgMul=1;
+ if(att.burst>0&&kind==="ultra"){att.burst=0;att.energy=0;m={...m,cost:0};} // full energy auto-starts burst, so ultra spends the burst
+ else if(att.burst>0&&(kind==="special"||kind==="whirl")){m={...m,dmg:m.dmg*2,cost:0};att.dmgMul=2;att.burst=Math.max(0,att.burst-150);} // burst skills cost burst time, no free spam
  if(m.cost){if(att.energy<m.cost){if(att===me)floaters.push({x:att.x,y:att.y-260,t:kind==="ultra"?"大招能量没满!":"能量不够!",c:"#fbbf24",life:45});return;}
   att.energy-=m.cost;}
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
@@ -215,8 +216,9 @@ function dealHit(att,def,dmg,kb,kind){
  if(mode==="room"&&att===me){sendMsg({type:"hit",dmg:real,kb,blocked});}
  if(!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
- if(!["special","whirl","ultra"].includes(kind))att.energy=Math.min(100,att.energy+8);def.energy=Math.min(100,def.energy+5);
- for(const f of [att,def])if(f.energy>=100&&f.burst<=0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
+ if(!["special","whirl","ultra"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
+ if(!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
+ for(const f of [att,def])if(f.energy>=100&&f.burst<=0&&f.hp>0&&def.hp>0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("ultra");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
@@ -245,7 +247,7 @@ function stepFighter(f,opp,input){
  if(f.state==="whirl"&&f.stateT%9===0)f.hitDone=false;
  if(["punch","kick","whirl","sweep","lowpunch"].includes(f.state)&&!f.hitDone){
   const m=MOVES[f.state],dx=(opp.x-f.x)*f.face;
-  if(dx>-30&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg,m.kb,f.state);}
+  if(dx>-30&&dx<m.range&&Math.abs(opp.y-f.y)<105){f.hitDone=true;dealHit(f,opp,m.dmg*(f.dmgMul||1),m.kb,f.state);}
  }
 }
 let aiT=0;
@@ -399,7 +401,7 @@ function openWs(){let ws;
    if(typeof m.hp==="number")foe.hp=m.hp;}
   else if(m.type==="attack"&&(m.kind==="special"||m.kind==="ultra"))
    projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*(m.kind==="ultra"?7:9.5),owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,ultra:m.kind==="ultra",kind:m.kind});
-  else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
+  else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.energy=Math.min(100,me.energy+5);if(me.energy>=100&&me.burst<=0&&me.hp>0){me.burst=600;floaters.push({x:me.x,y:me.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});}me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
    if(!m.blocked){me.state="hit";me.stateT=13;}
    floaters.push({x:me.x,y:me.y-245,t:(m.blocked?"格挡 -":"-")+m.dmg,c:m.blocked?"#93c5fd":"#f87171",life:45});
    shake=m.blocked?3:10;hitstop=m.blocked?2:5;sfx(m.blocked?"block":"hit");
