@@ -65,7 +65,7 @@ test('combo: true combo counts, recovered opponent resets', async ({ page }) => 
   s = await state(page); expect(s.combo).toBe(1);
 });
 
-test('specials: wave, whirl energy, ultra command, insufficient energy', async ({ page }) => {
+test('specials: wave, whirl energy, insufficient energy', async ({ page }) => {
   await startSolo(page);
   await setup(page, { fx: 600 }); await attack(page, 'special'); await page.waitForTimeout(900);
   let s = await state(page); expect(s.me.en).toBe(20); expect(s.foe.hp).toBe(86);
@@ -74,15 +74,6 @@ test('specials: wave, whirl energy, ultra command, insufficient energy', async (
   // whirl multi-hit must not refund more energy than it costs
   await setup(page, { men: 50 }); await attack(page, 'whirl'); await page.waitForTimeout(800);
   s = await state(page); expect(s.me.en).toBe(35); expect(s.foe.hp).toBeLessThan(100);
-  // 输入: down-forward x2 + punch at 100 energy -> 预期: ultra projectile (dmg 26), not wave
-  await setup(page, { fx: 650, men: 100 });
-  for (let i = 0; i < 2; i++) {
-    await page.keyboard.down('ArrowDown'); await page.waitForTimeout(90);
-    await page.keyboard.down('ArrowRight'); await page.waitForTimeout(90);
-    await page.keyboard.up('ArrowDown'); await page.keyboard.up('ArrowRight'); await page.waitForTimeout(60);
-  }
-  await page.keyboard.press('j'); await page.waitForTimeout(250);
-  s = await state(page); expect(s.proj).toEqual([{ ultra: true, dmg: 26 }]);
 });
 
 test('crouch moves, block chip + no slide, KO and restart', async ({ page }) => {
@@ -152,15 +143,11 @@ test('burst at full energy, facing flip, corner clamp, replay log', async ({ pag
   expect(log.events.some((e: any) => e.type === 'attack')).toBe(true);
 });
 
-test('energy economy: burst ultra, burst skill cost, blocked/whirl gains', async ({ page }) => {
+test('energy economy: burst skill cost, blocked/whirl gains', async ({ page }) => {
   await startSolo(page);
-  // 输入: energy 96 punch -> reaches 100, burst auto-starts -> ultra
-  // 预期: ultra actually fires (spends burst), not "energy not full"
+  // 输入: energy 96 punch -> reaches 100 -> 预期: burst auto-starts (no ultra move exists)
   await setup(page, { men: 96 }); await attack(page, 'punch'); await page.waitForTimeout(400);
   let s = await state(page); expect(s.me.burst).toBe(true);
-  await page.evaluate(() => { const F = (window as any).__FIGHT; F.foe.x = 650; F.attack(F.me, F.foe, 'ultra'); });
-  await page.waitForTimeout(250);
-  s = await state(page); expect(s.proj).toEqual([{ ultra: true, dmg: 26 }]); expect(s.me.burst).toBe(false); expect(s.me.en).toBe(0);
   // burst whirl: double damage actually applied, costs burst time, defender gains only 2/tick
   await setup(page, { men: 100, fen: 0 });
   await page.evaluate(() => { (window as any).__FIGHT.me.burst = 600; });
