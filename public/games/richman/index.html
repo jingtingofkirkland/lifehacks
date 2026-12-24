@@ -304,9 +304,10 @@ function nextTurn() {
   maybeAi();
 }
 function pay(p, amount, toPlayer) {
-  p.money -= amount;
-  if (toPlayer) toPlayer.money += amount;
-  if (p.money < 0 && !p.bankrupt) {
+  const actual = Math.min(amount, Math.max(0, p.money)); // cannot pay money you do not have
+  p.money -= actual;
+  if (toPlayer) toPlayer.money += actual;
+  if (amount > actual && !p.bankrupt) {
     p.bankrupt = true;
     Object.keys(state.owners).forEach(k => {
       if (state.owners[k] === p.seat) { delete state.owners[k]; delete state.houses[k]; }
@@ -393,6 +394,7 @@ function chooseDir(node) {
 }
 function hostRoll(seat, diceCount) {
   if (!state || state.turn !== seat || state.phase !== "roll" || state.winner !== null) return;
+  state.phase = "moving"; // lock immediately: dice animation / jail skip cannot be re-clicked
   const p = state.players[seat];
   if (p.stay) {
     p.stay = false;
@@ -509,6 +511,7 @@ function landOn(p) {
         const rent2 = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult2 * inflation());
         logLine("💸 " + p.name + " 先付过路费 $" + rent2 + " 给 " + state.players[owner].name);
         pay(p, rent2, state.players[owner]);
+        if (p.bankrupt) { broadcast(); setTimeout(nextTurn, 1700); return; } // bankrupt paying rent: no seizure
       }
       state.owners[p.pos] = p.seat; state.houses[p.pos] = state.houses[p.pos] || 0;
       logLine("🙏 土地公霸占 " + tile.name + "，免费归 " + p.name + "！");
@@ -583,7 +586,7 @@ function hostShopBuy(seat, cardId) {
     if ((p.coupons || 0) >= price) {
       p.coupons -= price; p.cards.push(cardId);
       logLine("🏪 " + p.name + " 用 " + price + " 点券买了 " + CARDS[cardId].icon + CARDS[cardId].name);
-    } else logLine("🎟️ " + p.name + " 点券不够买 " + CARDS[cardId].name);
+    } else { logLine("🎟️ " + p.name + " 点券不够买 " + CARDS[cardId].name); broadcast(); return; } // cannot afford: stay in shop, do not end turn
   }
   state.pending = null; state.phase = "moving";
   broadcast();
@@ -623,7 +626,7 @@ function hostDecide(seat, yes) {
     p.money -= tile.price; state.owners[idx] = seat; state.houses[idx] = 0;
     logLine("🏠 " + p.name + " 买下 " + tile.name + "（$" + tile.price + "）");
     setEvent("🏠", "买地！", p.name + " 买下 " + tile.name);
-  } else if (phase === "build" && yes && (p.god === "wealth" || p.money >= houseCost(tile))) {
+  } else if (phase === "build" && yes && (state.houses[idx] || 0) < MAX_HOUSE && (p.god === "wealth" || p.money >= houseCost(tile))) {
     if (p.god !== "wealth") p.money -= houseCost(tile); else logLine("🧧 福神保佑，盖房免费"); state.houses[idx] = (state.houses[idx] || 0) + 1;
     logLine("🔨 " + p.name + " 在 " + tile.name + " 盖房（共 " + state.houses[idx] + " 栋）");
     setEvent("🔨", "盖房！", p.name + " 在 " + tile.name + " 盖到 " + state.houses[idx] + " 栋");
@@ -642,6 +645,7 @@ function hostUseCard(seat, cardIdx, diceVal, targetSeat) {
     .sort((a, b) => b.money - a.money);
   const target = (targetSeat !== undefined && targetSeat !== null)
     ? state.players[targetSeat] : opponents[0];
+  if ((id === "trap" || id === "dog") && (!target || target.seat === seat || target.bankrupt)) return; // invalid target: card not consumed
   if (id === "turtle") {
     const who = diceVal === -1 ? p : target;
     if (who) { who.turtle = 2; logLine("🐢 " + p.name + " 对 " + who.name + " 用乌龟卡（连续两回合走1步）"); }
@@ -1518,7 +1522,7 @@ transport.onMessage = msg => {
 };
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) joinRoom(urlRoom);
-window.__RM = { get state() { return state; }, hostRoll, hostDecide, newGame };
+window.__RM = { get state() { return state; }, hostRoll, hostDecide, newGame, hostUseCard, hostShopBuy, pay, landOn, TILES };
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>

@@ -126,6 +126,11 @@ let camX = 0, playing = false, finished = false, mode = "solo";
 const keys = {};
 addEventListener("keydown", e => { keys[e.key] = true; if (e.key === " ") e.preventDefault(); });
 addEventListener("keyup", e => keys[e.key] = false);
+// Losing focus/backgrounding can swallow keyup/pointerup: clear every held
+// input so the character stops instead of running on forever.
+function clearKeys() { for (const k in keys) keys[k] = false; player.vx = 0; }
+addEventListener("blur", clearKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
 function bindBtn(id, key) {
   const el = $(id);
   const on = e => { e.preventDefault(); keys[key] = true; };
@@ -134,6 +139,7 @@ function bindBtn(id, key) {
   el.addEventListener("pointerup", off);
   el.addEventListener("pointerleave", off);
   el.addEventListener("pointercancel", off);
+  el.addEventListener("lostpointercapture", off);
 }
 bindBtn("btn-l", "ArrowLeft"); bindBtn("btn-r", "ArrowRight"); bindBtn("jumpBtn", " ");
 
@@ -194,17 +200,33 @@ function step() {
   if (jump && player.grounded) { sfx("jump"); player.vy = -13.5; player.grounded = false; }
   player.vy += jump && player.vy < 0 ? 0.42 : 0.75; // hold jump = higher
   player.vy = Math.min(player.vy, 16);
+  const solids = platforms.concat(qblocks.map(q => ({ x: q.x, y: q.y, w: 44, h: 44 })));
+  // Horizontal axis first: pit walls / platform sides are solid. Without
+  // this, falling against the far edge of a pit clipped inside the ground
+  // segment and died there. Feet near the top still land (vertical pass),
+  // head near the underside still bonks, so skip those in the side pass.
+  const prevX = player.x, prevBottom = player.y + player.h, prevTop = player.y;
   player.x += player.vx;
   player.x = Math.max(10, player.x);
-  const prevBottom = player.y + player.h;
+  solids.forEach(p => {
+    const overlapX = player.x + player.w > p.x && player.x < p.x + p.w;
+    const overlapY = player.y + player.h > p.y && player.y < p.y + p.h;
+    if (!overlapX || !overlapY) return;
+    if (prevBottom <= p.y + 14 || prevTop >= p.y + p.h - 1) return;
+    if (player.vx > 0 && prevX + player.w <= p.x + 1) player.x = p.x - player.w;
+    else if (player.vx < 0 && prevX >= p.x + p.w - 1) player.x = p.x + p.w;
+    else { // already overlapping (teleport/spawn): push out the nearer side
+      const pushLeft = (player.x + player.w) - p.x, pushRight = (p.x + p.w) - player.x;
+      player.x = pushLeft < pushRight ? p.x - player.w : p.x + p.w;
+    }
+  });
   player.y += player.vy;
   player.grounded = false;
-  const solids = platforms.concat(qblocks.map(q => ({ x: q.x, y: q.y, w: 44, h: 44 })));
   solids.forEach(p => {
     if (player.x + player.w > p.x && player.x < p.x + p.w) {
       if (player.vy >= 0 && prevBottom <= p.y + 14 && player.y + player.h >= p.y) {
         player.y = p.y - player.h; player.vy = 0; player.grounded = true;
-      } else if (player.vy < 0 && player.y < p.y + p.h && player.y > p.y) {
+      } else if (player.vy < 0 && prevTop >= p.y + p.h - 14 && player.y < p.y + p.h) {
         player.y = p.y + p.h; player.vy = 1;
         const q = qblocks.find(q => q.x === p.x && q.y === p.y);
         if (q && !q.hit) {
@@ -445,7 +467,7 @@ $("btn-start").onclick = () => { sendMsg({ type: "start" }); startGame(); };
 $("btn-again").onclick = () => { startGame(); }; // restart only yourself, never reset the other player
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
-window.__MARIO = { player, get playing() { return playing; } };
+window.__MARIO = { player, platforms, keys, get playing() { return playing; } };
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
