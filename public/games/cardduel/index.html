@@ -339,14 +339,24 @@ let myClass = "mage", peerClass = "mage";
 function buildDeck(cls) {
   return shuffle((DECKS[cls] || DECKS.mage).slice());
 }
+const HAND_LIMIT = 10;
+function addToHand(role, cardId) {
+  if (state.hands[role].length >= HAND_LIMIT) {
+    logLine(role, "🔥 手牌已满（" + HAND_LIMIT + "），" + CARDS[cardId].name + " 被烧掉");
+    return false;
+  }
+  state.hands[role].push(cardId);
+  return true;
+}
 function drawCards(role, n) {
   for (let i = 0; i < n; i++) {
-    if (state.decks[role].length === 0) {
+    if (state.decks[role].length === 0 && state.discards[role].length) {
       state.decks[role] = shuffle(state.discards[role]);
       state.discards[role] = [];
       logLine(role, "牌堆摸完，弃牌洗回牌堆");
     }
-    if (state.decks[role].length) state.hands[role].push(state.decks[role].pop());
+    if (state.decks[role].length) addToHand(role, state.decks[role].pop());
+    // deck + discard both empty: simply draw nothing (no fatigue, no hang)
   }
 }
 /* tiny synthesized sfx, no assets */
@@ -461,6 +471,26 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     logLine(role, "随从位已满，不能召唤");
     broadcast(); return;
   }
+  // Validate target BEFORE consuming card/energy: invalid target = nothing spent.
+  const opp0 = other(role);
+  const tgtMinion = target && target.side === "minion" ? state.board[target.role] && state.board[target.role][target.index] : null;
+  let targetOk = true;
+  if (def.kind === "destroy" || def.poly) {
+    targetOk = !!(target && target.side === "minion" && target.role === opp0 && tgtMinion) &&
+      (def.maxAtk === undefined || tgtMinion.atk <= def.maxAtk) &&
+      (def.minAtk === undefined || tgtMinion.atk >= def.minAtk);
+  } else if (def.kind === "buff_draw" || def.target === "any_minion") {
+    targetOk = !!(target && target.side === "minion" && tgtMinion);
+  } else if (def.target === "opp_hero") {
+    targetOk = !target || (target.side === "hero" && target.role === opp0);
+  } else if (def.target === "any") {
+    // engine matches UI: cannot target own hero; empty minion slot invalid
+    targetOk = !target || (target.side === "hero" ? target.role !== role : !!tgtMinion);
+  }
+  if (!targetOk) {
+    logLine(role, def.name + " 目标无效，未消耗");
+    broadcast(); return;
+  }
   hand.splice(handIndex, 1);
   state.lastPlay = { seq: Date.now() + Math.random(), role, cardId };
   if (def.kind !== "minion" && def.kind !== "weapon") {
@@ -469,7 +499,6 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     state.lastFx = { seq: Date.now() + Math.random(), role, cardId,
                      toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index };
   }
-  state.discards[role].push(cardId);
   state.energy[role] -= (def.cost || 0);
   const opp = other(role);
   if (def.kind === "minion") {
@@ -515,14 +544,14 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
   } else if (def.kind === "copy_hand") {
     if (state.hands[opp].length) {
       const id = state.hands[opp][Math.floor(Math.random() * state.hands[opp].length)];
-      state.hands[role].push(id);
+      addToHand(role, id);
       logLine(role, "👁️ 心灵视界复制了 " + CARDS[id].icon + CARDS[id].name);
     } else logLine(role, "👁️ 心灵视界（对方没手牌）");
   } else if (def.kind === "copy_deck") {
     const pool = state.decks[opp].slice();
     for (let k = 0; k < 2 && pool.length; k++) {
       const id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-      state.hands[role].push(id);
+      addToHand(role, id);
       logLine(role, "🧠 思维窃取复制了 " + CARDS[id].icon + CARDS[id].name);
     }
   } else if (def.kind === "buff_draw") {
@@ -581,10 +610,11 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     if (state.hands[opp].length) {
       const i = Math.floor(Math.random() * state.hands[opp].length);
       const copied = state.hands[opp][i];
-      state.hands[role].push(copied);
+      addToHand(role, copied);
       logLine(role, def.icon + def.name + " 复制了对方一张手牌");
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
   }
+  state.discards[role].push(cardId); // enters discard only after resolving
   broadcast();
 }
 // attacker: {side:'hero'|'minion', index?}; target like applyTargetDamage
@@ -592,6 +622,13 @@ function hostHeroPower(role, target) { sfx("power"); // mage fireblast: 2 mana, 
   if (!state || state.turn !== role || state.winner) return;
   state.heroPowerUsed = state.heroPowerUsed || { host: false, guest: false };
   if (state.heroPowerUsed[role] || state.energy[role] < 2 || !target) return;
+  if (target.side === "minion" && !(state.board[target.role] && state.board[target.role][target.index])) return;
+  if (state.classes && state.classes[role] === "priest" &&
+      !state.board[role].some(m => m && m.cardId === "auchenai")) {
+    const full = target.side === "hero" ? state.hp[target.role] >= 30
+      : state.board[target.role][target.index].hp >= (state.board[target.role][target.index].maxHp || CARDS[state.board[target.role][target.index].cardId].hp);
+    if (full) { logLine(role, "✨ 目标满血，治疗未消耗"); broadcast(); return; }
+  }
   state.heroPowerUsed[role] = true;
   state.energy[role] -= 2;
   state.lastHit = { seq: Date.now() + Math.random(), fromRole: role, fromSide: "hero",
@@ -616,6 +653,7 @@ function hostAttack(role, attacker, target) {
   if (!state || state.turn !== role || state.winner) return;
   const opp = other(role);
   if (!target || target.role !== opp) return;
+  if (target.side === "minion" && !state.board[opp][target.index]) return; // empty slot: no attack/durability spent
   // Taunt: attacks must go into a taunt minion first (spells bypass)
   const hasTaunt = state.board[opp].some(m => m && m.taunt);
   const targetIsTaunt = target.side === "minion" &&
@@ -1270,7 +1308,7 @@ setInterval(() => {
 const params = new URLSearchParams(location.search);
 if (params.get("room")) enterRoom(params.get("room"), false);
 // test hook (read/write engine state for automated rule tests)
-window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostEndTurn, CARDS, aiDecide };
+window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostHeroPower, hostEndTurn, CARDS, aiDecide };
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
