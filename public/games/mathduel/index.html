@@ -57,6 +57,7 @@
       <input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号"
         style="width:100%;padding:13px;font-size:22px;text-align:center;border-radius:12px;border:none;margin-top:10px">
       <button class="big" id="btn-join-go">进入</button>
+      <div id="join-hint" style="color:#fde68a;font-weight:900;min-height:22px;margin-top:8px"></div>
     </div>
   </div>
 
@@ -98,11 +99,20 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function makeOpts(answer, distractors, fmt) {
-  const set = new Set([answer]);
-  distractors.forEach(d => { if (set.size < 4 && d !== answer && isFinite(d)) set.add(d); });
-  let k = 1;
-  while (set.size < 4) set.add(answer + k++);
-  return shuffle([...set]).map(v => ({ text: fmt ? fmt(v) : String(v), ok: v === answer }));
+  const textOf = v => fmt ? fmt(v) : String(v);
+  const seen = new Set([textOf(answer)]); // dedupe by displayed text: 0.7504 and 0.75 both show "0.75"
+  const vals = [answer];
+  const tryAdd = v => {
+    if (vals.length >= 4 || !isFinite(v)) return;
+    if (answer >= 0 && v < 0) return; // no negative options unless the answer itself is negative
+    const t = textOf(v);
+    if (seen.has(t)) return;
+    seen.add(t); vals.push(v);
+  };
+  distractors.forEach(tryAdd);
+  const step = fmt ? 0.05 : 1;
+  for (let k = 1; vals.length < 4 && k < 200; k++) { tryAdd(answer + k * step); tryAdd(answer - k * step); }
+  return shuffle(vals).map(v => ({ text: textOf(v), ok: v === answer }));
 }
 const fmtDec = v => String(Math.round(v * 1000) / 1000);
 const fmtFrac = v => {
@@ -224,7 +234,7 @@ function qContest() {
                ans: (a + b) * h / 2, hint: "(Top + bottom) × height ÷ 2" };
     },
     () => { // rectangle minus triangle corner
-      const a = rnd(8, 16), b = rnd(6, 12), c = rnd(3, 7), d = rnd(3, 7);
+      const a = rnd(8, 16), b = rnd(6, 12), c = rnd(3, Math.min(7, a - 1)), d = rnd(3, Math.min(7, b - 1));
       const s = 150 / Math.max(a, b), W = a * s, H = b * s, ox = 45, oy = 12;
       const svg = svgWrap(
         '<rect x="' + ox + '" y="' + oy + '" width="' + W + '" height="' + H + '" fill="#7dd3fc" stroke="#0369a1" stroke-width="3"/>' +
@@ -275,7 +285,7 @@ function qGeometry() {
                ans: a * a - b * b, hint: a + "×" + a + " − " + b + "×" + b };
     },
     () => { // two overlapping rectangles shaded overlap
-      const a = rnd(6, 14), b = rnd(4, 10), c = rnd(2, 6), d = rnd(2, 6);
+      const a = rnd(6, 14), b = rnd(4, 10), c = rnd(2, Math.min(6, a - 1)), d = rnd(2, Math.min(6, b - 1)); // overlap must fit inside both rectangles
       const s = 130 / (a + 2), w1 = a * s, w2 = (a + 2) * s, h = b * s, ow = c * s, oh = d * s;
       const ox = 45, oy = 26, x2 = ox + w1 - ow, y2 = oy + h - oh;
       const svg = svgWrap(
@@ -285,7 +295,7 @@ function qGeometry() {
         dim(x2 + w2 / 2, y2 + h + 22, a + 2) +
         dim(ox + w1 - ow / 2, oy + h - oh / 2 + 5, c + "×" + d),
         x2 + w2 + 45, y2 + h + 40);
-      return { svg, text: "Two rectangles overlap. Find the total covered area.",
+      return { svg, text: "Two rectangles overlap. Find the total covered area.", meta: { kind: "overlap", a, b, c, d },
                ans: a * b + (a + 2) * b - c * d, hint: "Add both areas, subtract the overlap (counted twice)" };
     },
     () => { // perimeter of L shape = big rectangle perimeter
@@ -326,7 +336,7 @@ function qGeometry() {
     },
   ];
   const q = kinds[rnd(0, kinds.length - 1)]();
-  return { type: "Area (overlap / shaded)", text: q.text, hint: q.hint, svg: q.svg,
+  return { type: "Area (overlap / shaded)", text: q.text, hint: q.hint, svg: q.svg, meta: q.meta,
            opts: makeOpts(q.ans, [q.ans + 2, q.ans - 2, q.ans + 10, q.ans - 5]) };
 }
 
@@ -542,12 +552,15 @@ $("btn-create").onclick = () => {
 $("btn-join").onclick = () => $("join-box").classList.toggle("hidden");
 $("btn-join-go").onclick = () => {
   const room = $("join-code").value.trim();
-  if (room.length === 4) { mode = "room"; isHost = false; showLobby(room); connectRoom(room); }
+  if (/^\d{4}$/.test(room)) { $("join-hint").textContent = ""; mode = "room"; isHost = false; showLobby(room); connectRoom(room); }
+  else $("join-hint").textContent = "房间号是 4 位数字，再检查一下 👀";
 };
+$("join-code").addEventListener("input", () => { $("join-hint").textContent = ""; });
 $("btn-start").onclick = () => { sendMsg({ type: "start" }); startGame(); };
 const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
-window.__ML = { get myStep() { return myStep; }, get current() { return current; } };
+window.__ML = { get myStep() { return myStep; }, get current() { return current; },
+  gen: { fracToDec: qFracToDec, fracAddSub: qFracAddSub, geometry: qGeometry, ratio: qRatio, contest: qContest } };
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
