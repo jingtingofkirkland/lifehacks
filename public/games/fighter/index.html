@@ -45,7 +45,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
 <button class="big" id="btn-join-go">加入</button></div>
 <div id="movelist" style="background:#1e1b4b;color:#fff;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;font-size:15px;line-height:1.7;text-align:left">
-<b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳　·　⬇️⬅️ + 🦶 = 🌀 旋风腿　·　➡️➡️ = 💨 冲刺<br>
+<b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳（耗蓝条能量 10）　·　⬇️⬅️ + 🦶 = 🌀 旋风腿（耗能量 15）　·　➡️➡️ = 💨 冲刺<br>
 ⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防
 </div>
 <p id="hint">电脑：←→移动 ↑跳 ↓蹲 ↓后蹲防 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
@@ -65,7 +65,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="pad-btn atk" data-k="punch">👊</button>
 <button class="pad-btn atk" data-k="kick">🦶</button>
 </div></div>
-<div style="font-size:14px;line-height:1.6;padding:4px">下→前+👊=🔥波动拳 · 下→后+🦶=🌀旋风腿 · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
+<div style="font-size:14px;line-height:1.6;padding:4px">绿条=血量 · 蓝条=能量（满100爆发10秒）<br>下→前+👊=🔥波动拳(耗能量10) · 下→后+🦶=🌀旋风腿(耗15) · 前前=冲刺 · 下+🦶=扫腿 · 下后=蹲防</div>
 <div id="rotate-hint" class="hidden">📱➡️ 把手机横过来玩，画面更大！</div>
 </div>
 <script>
@@ -364,9 +364,9 @@ function draw(){
  bar(496,20,380,right.hp/100,right.hp>30?"#22c55e":"#ef4444",true);
  bar(24,48,250,left.energy/100,"#38bdf8",false);
  bar(626,48,250,right.energy/100,"#38bdf8",true);
- ctx.font="bold 26px sans-serif";ctx.fillStyle="#fff";
- ctx.textAlign="left";ctx.fillText(left.label+"  "+Math.ceil(left.hp),24,94);
- ctx.textAlign="right";ctx.fillText(Math.ceil(right.hp)+"  "+right.label,876,94);
+ ctx.font="bold 22px sans-serif";ctx.fillStyle="#fff";
+ ctx.textAlign="left";ctx.fillText(left.label+" 血量 "+Math.ceil(left.hp)+" · 能量 "+Math.floor(left.energy),24,94);
+ ctx.textAlign="right";ctx.fillText("能量 "+Math.floor(right.energy)+" · 血量 "+Math.ceil(right.hp)+" "+right.label,876,94);
  if(combo.n>=2&&Date.now()-combo.t<1600){
   ctx.textAlign="center";ctx.font="bold 40px sans-serif";ctx.fillStyle="#fbbf24";
   ctx.fillText(combo.who+" "+combo.n+" 连招!",450,145);}
