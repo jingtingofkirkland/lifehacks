@@ -757,5 +757,16 @@
       "country": "United States",
       "info": "Rocket Lab"
     }
+  },
+  {
+    "flight": 70,
+    "time": "24 December 14:27:00",
+    "rocket": "Long March 2C",
+    "mission": "",
+    "site": "Xichang LC-3",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
   }
 ]
