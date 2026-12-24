@@ -21,6 +21,21 @@ interface ToolItem {
 
 const handyTools: ToolItem[] = [
   {
+    title: '2027 Calendar',
+    desc: 'Printable calendar with US holidays, BSD school days, cute stickers, month & year views.',
+    href: '/tools/calendar/2027',
+    icon: (
+      <svg width="48" height="48" viewBox="0 0 64 64" fill="none">
+        <rect x="8" y="14" width="48" height="42" rx="4" fill="#FEF3C7" stroke="#D97706" strokeWidth="2"/>
+        <rect x="8" y="14" width="48" height="12" rx="4" fill="#F59E0B"/>
+        <rect x="14" y="10" width="4" height="10" rx="2" fill="#92400E"/>
+        <rect x="46" y="10" width="4" height="10" rx="2" fill="#92400E"/>
+        <text x="32" y="46" textAnchor="middle" fontSize="18" fontWeight="bold" fill="#92400E">27</text>
+      </svg>
+    ),
+    tag: 'Printable',
+  },
+  {
     title: '2026 Calendar',
     desc: 'Printable calendar with US holidays, BSD school days, cute stickers, month & year views.',
     href: '/tools/calendar/2026',
