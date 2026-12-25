@@ -985,7 +985,7 @@ function render() {
 let view3d = true, isoCanvas = null, isoCtx = null;
 const PAWN_COLORS3 = ["#3b82f6", "#ec4899", "#22c55e", "#f97316"];
 const isoCam = { x: 0, y: 0, zoom: 1, panning: false, panUntil: 0 };
-const isoPawns = [0,1,2,3].map(() => ({ x: null, y: null, tx: 0, ty: 0, lastPos: undefined }));
+const isoPawns = [0,1,2,3].map(() => ({ x: null, y: null, tx: 0, ty: 0, lastPos: undefined, queue: [], speed: 110, phase: 0 }));
 const TW = 62, TH = 31; // tile diamond size at zoom 1
 function isoXY(col, row) { return { x: (col - row) * TW / 2, y: (col + row) * TH / 2 }; }
 function outsideXY(tile) { // jail/hospital buildings sit outside the ring
@@ -1050,10 +1050,15 @@ function sync3d() {
     const t = TILES[p.pos];
     const c = (p.jail > 0 && (t.type === "jail" || t.type === "hospital"))
       ? outsideXY(t) : isoXY(t.col, t.row);
-    const off = { x: (i % 2) * 16 - 8, y: Math.floor(i / 2) * 8 - 4 };
     const pw = isoPawns[i];
-    pw.tx = c.x + off.x; pw.ty = c.y + off.y;
-    if (pw.x === null) { pw.x = pw.tx; pw.y = pw.ty; }
+    pw.speed = p.human ? 105 : 165; // px/sec, matches step cadence
+    if (pw.x === null) { pw.x = c.x; pw.y = c.y; pw.tx = c.x; pw.ty = c.y; }
+    else if (c.x !== pw.tx || c.y !== pw.ty) {
+      // walk tile by tile along the road; teleport only for jail/hospital jumps
+      if (Math.hypot(c.x - pw.tx, c.y - pw.ty) <= 42) pw.queue.push({ x: c.x, y: c.y });
+      else { pw.queue = []; pw.x = c.x; pw.y = c.y; }
+      pw.tx = c.x; pw.ty = c.y;
+    }
     pw.lastPos = p.pos;
   });
 }
@@ -1103,6 +1108,7 @@ function plotXY(tile) { // land plot beside the road, toward the block; de-overl
       let dc = 0, dr = 0;
       if (tl.row === 0) dr = -1.2; else if (tl.row === GRID - 1) dr = 1.2;
       else if (tl.col === 0) dc = -1.2; else if (tl.col === GRID - 1) dc = 1.2;
+      else if (tl.col === MID && tl.row === MID) { dc = -1.2; dr = -1.2; } // center: NW block, clear of both avenues
       else if (tl.row === MID) dr = 1.2; else if (tl.col === MID) dc = 1.2;
       const p = isoXY(tl.col + dc, tl.row + dr); return { x: p.x, y: p.y, land: tl.type === "land" };
     });
@@ -1162,21 +1168,26 @@ function drawIso() {
   const sky = g.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#7dd3fc"); sky.addColorStop(1, "#e0f2fe");
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  // pawn easing + camera follow
+  // constant-speed walk along queued tile waypoints (no easing stutter)
+  const nowMs = Date.now(), dt = Math.min(50, nowMs - (drawIso.lastMs || nowMs)) / 1000;
+  drawIso.lastMs = nowMs;
   let walking = null;
-  isoPawns.forEach((pw, i) => {
+  isoPawns.forEach(pw => {
     if (pw.x === null) return;
-    const dx = pw.tx - pw.x, dy = pw.ty - pw.y;
-    if (Math.abs(dx) + Math.abs(dy) > 1) {
-      pw.x += dx * 0.14; pw.y += dy * 0.14; pw.hop = Math.abs(Math.sin(Date.now() / 90)) * 7;
-      if (!walking) walking = pw;
-    } else pw.hop = 0;
+    let budget = pw.speed * dt;
+    while (budget > 0 && pw.queue.length) {
+      const wp = pw.queue[0], dx = wp.x - pw.x, dy = wp.y - pw.y, d = Math.hypot(dx, dy);
+      if (d <= budget) { pw.x = wp.x; pw.y = wp.y; pw.phase += d; budget -= d; pw.queue.shift(); }
+      else { pw.x += dx / d * budget; pw.y += dy / d * budget; pw.phase += budget; budget = 0; }
+    }
+    if (pw.queue.length) { pw.hop = Math.abs(Math.sin(pw.phase / 34.6 * Math.PI)) * 3; if (!walking) walking = pw; }
+    else pw.hop = 0;
   });
   if (state && Date.now() > isoCam.panUntil) {
     const cur = walking || isoPawns[state.turn];
     if (cur && cur.x !== null) {
-      isoCam.x += (cur.x - isoCam.x) * 0.06;
-      isoCam.y += (cur.y - isoCam.y) * 0.06;
+      isoCam.x += (cur.x - isoCam.x) * 0.12;
+      isoCam.y += (cur.y - isoCam.y) * 0.12;
     }
   }
   g.translate(W / 2, H / 2);
@@ -1420,10 +1431,7 @@ function drawIso() {
       const same = state.players.filter(q => !q.bankrupt && q.pos === p.pos);
       const si = same.findIndex(q => q.seat === i);
       const off = same.length > 1 ? (si - (same.length - 1) / 2) * 16 : 0;
-      const tile0 = TILES[p.pos];
-      const vert = tile0 && (tile0.col === 0 || tile0.col === GRID - 1 || tile0.col === MID) && tile0.row !== 0 && tile0.row !== GRID - 1 && tile0.row !== MID;
-      const cal = vert ? { x: 6, y: -1 } : { x: -3, y: 2 }; // per-street calibration, feet on center line
-      const x = pw.x + off + cal.x, y = pw.y + cal.y - (pw.hop || 0); + (same.length > 1 ? (si % 2) * 5 : 0);
+      const x = pw.x + off, y = pw.y - (pw.hop || 0);
       g.beginPath(); g.ellipse(pw.x, pw.y + 16, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
       // possessed by a god: the pawn becomes the god, at normal pawn size
