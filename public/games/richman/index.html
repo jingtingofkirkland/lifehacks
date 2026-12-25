@@ -53,36 +53,66 @@
   .choice .big { flex:1; }
 
   * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
+
+  /* unified home UI */
+  #screen-home.card, #screen-lobby.card { max-width:560px; margin:14px auto; }
+  .card { background:rgba(15,23,42,.55); border:1px solid rgba(255,255,255,.22);
+          border-radius:20px; padding:22px 20px; text-align:center; color:#fff;
+          box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .home-emoji { font-size:52px; line-height:1.15; text-align:center; }
+  .home-title { font-size:30px; font-weight:900; margin:6px 0 4px; text-align:center; color:#fff; }
+  .home-desc { font-size:15px; line-height:1.55; color:rgba(255,255,255,.88);
+               text-align:center; margin:0 0 16px; }
+  #screen-home .big, #screen-lobby .big, #screen-end .big {
+    display:block; width:100%; padding:15px 12px; margin:0 0 12px;
+    font-size:19px; font-weight:800; border:none; border-radius:16px; cursor:pointer;
+    background:linear-gradient(180deg,#fbbf24,#f59e0b); color:#451a03;
+    box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  #screen-home .big:active, #screen-lobby .big:active, #screen-end .big:active { transform:scale(.98); }
+  #screen-home .big.ghost, #screen-lobby .big.ghost, #screen-end .big.ghost {
+    background:rgba(255,255,255,.16); color:#fff; box-shadow:none;
+    border:1px solid rgba(255,255,255,.3); }
+  #screen-home .big:disabled, #screen-lobby .big:disabled { opacity:.45; }
+  #screen-home input { width:100%; padding:13px; margin:0 0 12px; font-size:22px;
+    text-align:center; letter-spacing:6px; border-radius:14px;
+    border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.3); color:#fff; }
+  #screen-home input::placeholder { color:rgba(255,255,255,.55); letter-spacing:2px; font-size:17px; }
+  .lobby-label { font-size:14px; color:rgba(255,255,255,.8); text-align:center; }
+  .roomcode { font-size:48px; font-weight:900; letter-spacing:10px; text-align:center;
+              color:#fff; margin:2px 0 6px; text-indent:10px; }
+  #qr { display:flex; justify-content:center; margin:10px auto; }
+  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
+  .lobby-note { font-size:14px; color:rgba(255,255,255,.85); text-align:center; margin:8px 0; }
+  #lobby-status { font-size:16px; font-weight:800; text-align:center; color:#fde68a;
+                  min-height:24px; margin:8px 0 14px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🎲 大富翁</h1>
-
   <div id="screen-home" class="card">
-    <div style="font-size:52px">🏠💰🎲</div>
-    <p>掷骰子绕圈买地盖房，收过路费让对手破产！<br>4 人局：真人 + AI 补齐</p>
-    <button class="big" id="btn-solo">🤖 单人 vs AI（3个）</button>
+    <div class="home-emoji">🏠💰🎲</div>
+    <h1 class="home-title">大富翁</h1>
+    <p class="home-desc">掷骰子绕圈买地盖房，收过路费让对手破产！<br>4 人局：真人 + AI 补齐</p>
+    <button class="big" id="btn-solo">🤖 单人 vs AI</button>
     <button class="big ghost hidden" id="btn-continue">💾 继续上次的局（单人）</button>
     <button class="big ghost hidden" id="btn-rejoin">🔁 回到上次的双人房间</button>
-    <button class="big" id="btn-create">👥 创建房间（双人+AI）</button>
+    <button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
     <div style="margin-top:10px;font-size:14px;opacity:.85">或用自己的房间 ID（4-8 位字母/数字，下次用同一个 ID 还能进同一房间）</div>
-    <input id="custom-room" maxlength="8" placeholder="例如 STREAM1"
-      style="width:100%;padding:13px;font-size:20px;text-align:center;border-radius:12px;border:none;margin-top:8px;text-transform:uppercase">
+    <input id="custom-room" maxlength="8" placeholder="例如 STREAM1" style="text-transform:uppercase">
     <div style="display:flex;gap:8px"><button class="big" id="btn-custom-host" style="flex:1">用此 ID 建房</button>
     <button class="big ghost" id="btn-custom-join" style="flex:1">用此 ID 加入</button></div>
-    <button class="big ghost" id="btn-join">加入房间</button>
+    <button class="big ghost" id="btn-join">🔑 加入房间</button>
     <div id="join-box" class="hidden">
-      <input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号"
-        style="width:100%;padding:13px;font-size:22px;text-align:center;border-radius:12px;border:none;margin-top:10px">
+      <input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
       <button class="big" id="btn-join-go">进入</button>
     </div>
   </div>
 
   <div id="screen-lobby" class="card hidden">
-    <div>房间号</div>
+    <div class="lobby-label">房间号</div>
     <div class="roomcode" id="room-code">----</div>
     <div id="qr"></div>
+    <div class="lobby-note">让朋友扫码加入，或输入上面的房间号</div>
     <div id="lobby-status">连接中…</div>
     <button class="big hidden" id="btn-start">▶️ 开始游戏</button>
   </div>
@@ -175,10 +205,10 @@ for (let y = GRID - 2; y >= 1; y--) COORDS.push([0, y]);       // left
 for (let y = 1; y < GRID - 1; y++) if (y !== MID) COORDS.push([MID, y]); // vertical avenue
 for (let x = 1; x < GRID - 1; x++) COORDS.push([x, MID]);     // horizontal avenue (incl center)
 const SPECIALS = { 0:["start","起点","🏁"], 17:["jail","监狱","🚔"],
-  34:["hospital","医院","🏥"], 51:["tax","缴税","💸"], 92:["shop","道具屋","🏪"],
+  34:["hospital","医院","🏥"], 51:["tax","缴税","💸"],
   8:["coupon","点券","🎟️",30], 26:["coupon","点券","🎟️",40],
   43:["coupon","点券","🎟️",50], 60:["coupon","点券","🎟️",60],
-  13:["star","星星","⭐"], 30:["star","星星","⭐"], 47:["star","星星","⭐"], 75:["star","星星","⭐"],
+  13:["star","星星","⭐"], 30:["star","星星","⭐"], 47:["star","星星","⭐"], 90:["shop","星星道具屋","🏪"], // 90 = center intersection stall, shared by both avenues
   5:["road","马路","🛣️"], 22:["road","马路","🛣️"], 39:["road","马路","🛣️"], 56:["road","马路","🛣️"],
   10:["chance","机会","❓"], 37:["chance","机会","❓"], 65:["chance","机会","❓"], 85:["chance","机会","❓"] };
 /* One street = one name + one prosperity tier. Houses on a street
@@ -494,10 +524,19 @@ function landOn(p) {
     logLine("⭐ " + p.name + " 拿到随机道具卡：" + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, CARDS[id].name, p.name + " 拿到道具卡");
     broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
-  if (tile.type === "shop") {
-    state.phase = "shop"; state.pending = { seat: p.seat, tile: p.pos };
-    logLine("🏪 " + p.name + " 到达道具屋（点券 " + (p.coupons || 0) + "）");
-    broadcast(); maybeAi(); return;
+  if (tile.type === "shop") { // center stall: star gift first, then shop
+    const ids = Object.keys(CARDS);
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    p.cards.push(id);
+    logLine("⭐ " + p.name + " 在十字路口摊子拿到 " + CARDS[id].icon + CARDS[id].name);
+    setEvent(CARDS[id].icon, CARDS[id].name, p.name + " 拿到道具卡，还能买卡！");
+    state.phase = "moving"; broadcast();
+    setTimeout(() => {
+      state.phase = "shop"; state.pending = { seat: p.seat, tile: p.pos };
+      logLine("🏪 " + p.name + " 在道具屋摊子买卡（点券 " + (p.coupons || 0) + "）");
+      broadcast(); maybeAi();
+    }, 1700);
+    return;
   }
   if (tile.type === "road") {
     logLine("🛣️ " + p.name + " 在马路上，什么都没发生");
@@ -1353,14 +1392,20 @@ function drawIso() {
       if (state && state.roadblocks[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("🚧", x, y + 4); }
       if (state && state.mines[cell.idx]) { g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("💣", x, y + 4); }
     } else if (tile.type === "shop") {
-      const pp = plotXY(tile); // building beside the road, not on it
+      const pp = plotXY(tile); // shop house on the park corner, stall in the intersection
       octagon(g, pp.x, pp.y + 4, 54, 30); g.fillStyle = "#c2410c"; g.fill();
       octagon(g, pp.x, pp.y, 54, 30); g.fillStyle = "#ffedd5"; g.fill();
       g.lineWidth = 2.5; g.strokeStyle = "#ea580c"; g.stroke(); g.lineWidth = 1;
       if (!drawSprite(g, buildImgs[3], pp.x, pp.y + 10, 58))
         drawBuilding(g, pp.x, pp.y - 2, 46, 34, "#ffedd5", "#ea580c", "🏪 道具屋");
-      g.font = "bold 11px sans-serif"; g.fillStyle = "#9a3412"; g.textAlign = "center";
-      g.fillText("🏪 道具屋", pp.x, pp.y + 16);
+      // market stall right in the middle of the crossroads
+      octagon(g, x, y + 3, 44, 26); g.fillStyle = "#b45309"; g.fill();
+      octagon(g, x, y, 44, 26); g.fillStyle = "#fef3c7"; g.fill();
+      g.lineWidth = 2; g.strokeStyle = "#f59e0b"; g.stroke(); g.lineWidth = 1;
+      g.font = "20px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("⛺", x, y - 8);
+      g.font = "bold 10px sans-serif"; g.fillStyle = "#92400e";
+      g.fillText("⭐道具屋", x, y + 9);
     } else if (tile.type === "jail" || tile.type === "hospital") {
       const o = outsideXY(tile);
       // no ground pad: building sits on the grass
@@ -1404,44 +1449,44 @@ function drawIso() {
   // roaming tax man standing on his tile
   if (state && state.taxMan !== undefined && TILES[state.taxMan]) {
     const tt = TILES[state.taxMan], tp = isoXY(tt.col, tt.row);
-    g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
+    g.beginPath(); g.ellipse(tp.x, tp.y + 2, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 6, 46)) {
+    if (!drawSprite(g, taxmanImg, tp.x, tp.y + 2, 34)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("👮", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#1e3a8a"; g.textAlign = "center";
-    g.fillText("查税", tp.x, tp.y + 18);
+    g.fillText("查税", tp.x, tp.y + 14);
   }
   // roaming thief standing centered on his tile
   if (state && state.thief !== undefined && TILES[state.thief]) {
     const tt = TILES[state.thief], tp = isoXY(tt.col, tt.row);
-    g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
+    g.beginPath(); g.ellipse(tp.x, tp.y + 2, 13, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, thiefImg, tp.x, tp.y + 6, 46)) {
+    if (!drawSprite(g, thiefImg, tp.x, tp.y + 2, 34)) {
       g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText("🥷", tp.x, tp.y - 6);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#374151"; g.textAlign = "center";
-    g.fillText("小偷", tp.x, tp.y + 18);
+    g.fillText("小偷", tp.x, tp.y + 14);
   }
   // roaming puppy sitting centered on his tile
   if (state && state.dog !== undefined && TILES[state.dog]) {
     const tt = TILES[state.dog], tp = isoXY(tt.col, tt.row);
-    g.beginPath(); g.ellipse(tp.x, tp.y + 16, 12, 5, 0, 0, 7);
+    g.beginPath(); g.ellipse(tp.x, tp.y + 2, 12, 5, 0, 0, 7);
     g.fillStyle = "rgba(0,0,0,0.25)"; g.fill();
-    if (!drawSprite(g, dogImg, tp.x, tp.y + 6, 38)) {
+    if (!drawSprite(g, dogImg, tp.x, tp.y + 2, 30)) {
       g.font = "26px sans-serif"; g.textAlign = "center"; g.fillText("🐶", tp.x, tp.y);
     }
     g.font = "bold 10px sans-serif"; g.fillStyle = "#92400e"; g.textAlign = "center";
-    g.fillText("小狗", tp.x, tp.y + 28);
+    g.fillText("小狗", tp.x, tp.y + 14);
   }
   [["landGod","🙏","土地公","#92400e",landGodImg,"land"],["wealthGod","🧧","福神","#b91c1c",wealthGodImg,"wealth"]].forEach(([k,ic,nm,col,im,gk]) => {
     const possessed = state && state.players.some(pl => pl.god === gk);
     if (state && !possessed && state[k] !== undefined && state[k] !== null && TILES[state[k]]) {
       const tp = isoXY(TILES[state[k]].col, TILES[state[k]].row);
-      g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
+      g.beginPath(); g.ellipse(tp.x, tp.y + 2, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(250,204,21,0.45)"; g.fill();
       // roaming god token: small, like an item on the board
-      if (!drawSprite(g, im, tp.x, tp.y + 6, 34)) {
+      if (!drawSprite(g, im, tp.x, tp.y + 2, 34)) {
         g.font = "30px sans-serif"; g.textAlign = "center"; g.fillText(ic, tp.x, tp.y);
       }
       g.font = "bold 10px sans-serif"; g.fillStyle = col; g.textAlign = "center";
@@ -1459,12 +1504,12 @@ function drawIso() {
       const si = same.findIndex(q => q.seat === i);
       const off = same.length > 1 ? (si - (same.length - 1) / 2) * 16 : 0;
       const x = pw.x + off, y = pw.y - (pw.hop || 0);
-      g.beginPath(); g.ellipse(pw.x, pw.y + 16, 13, 5, 0, 0, 7);
+      g.beginPath(); g.ellipse(x, pw.y + 2, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(0,0,0,0.2)"; g.fill();
       // possessed by a god: the pawn becomes the god, at normal pawn size
       const pim = p.god === "land" ? landGodImg : p.god === "wealth" ? wealthGodImg : pawnImgs[i];
       if (p.god === "land" || p.god === "wealth") {
-        g.beginPath(); g.ellipse(pw.x, pw.y + 16, 15, 6, 0, 0, 7);
+        g.beginPath(); g.ellipse(x, pw.y + 2, 15, 6, 0, 0, 7);
         g.strokeStyle = PAWN_COLORS3[i]; g.lineWidth = 2.5; g.stroke();
       }
       if (pim && pim.complete && pim.naturalWidth) {
@@ -1472,7 +1517,7 @@ function drawIso() {
         const boxW = 38, boxH = 52;
         const sc = Math.min(boxW / pim.naturalWidth, boxH / pim.naturalHeight);
         const pw2 = pim.naturalWidth * sc, ph = pim.naturalHeight * sc;
-        g.drawImage(pim, x - pw2 / 2, y - ph + 6, pw2, ph);
+        g.drawImage(pim, x - pw2 / 2, y - ph + 2, pw2, ph); // feet on iso ground point
       } else {
         g.font = "26px sans-serif"; g.textAlign = "center";
         g.fillText(PAWNS[i], x, y - 20);
