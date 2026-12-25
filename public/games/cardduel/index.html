@@ -128,31 +128,65 @@
   .small { font-size:13px; color:#86efac; text-align:center; }
 
   * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
+
+  /* unified home UI */
+  #screen-home.card, #screen-lobby.card { max-width:560px; margin:14px auto; }
+  .card { background:rgba(15,23,42,.55); border:1px solid rgba(255,255,255,.22);
+          border-radius:20px; padding:22px 20px; text-align:center; color:#fff;
+          box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .home-emoji { font-size:52px; line-height:1.15; text-align:center; }
+  .home-title { font-size:30px; font-weight:900; margin:6px 0 4px; text-align:center; color:#fff; }
+  .home-desc { font-size:15px; line-height:1.55; color:rgba(255,255,255,.88);
+               text-align:center; margin:0 0 16px; }
+  #screen-home .big, #screen-lobby .big, #screen-end .big {
+    display:block; width:100%; padding:15px 12px; margin:0 0 12px;
+    font-size:19px; font-weight:800; border:none; border-radius:16px; cursor:pointer;
+    background:linear-gradient(180deg,#fbbf24,#f59e0b); color:#451a03;
+    box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  #screen-home .big:active, #screen-lobby .big:active, #screen-end .big:active { transform:scale(.98); }
+  #screen-home .big.ghost, #screen-lobby .big.ghost, #screen-end .big.ghost {
+    background:rgba(255,255,255,.16); color:#fff; box-shadow:none;
+    border:1px solid rgba(255,255,255,.3); }
+  #screen-home .big:disabled, #screen-lobby .big:disabled { opacity:.45; }
+  #screen-home input { width:100%; padding:13px; margin:0 0 12px; font-size:22px;
+    text-align:center; letter-spacing:6px; border-radius:14px;
+    border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.3); color:#fff; }
+  #screen-home input::placeholder { color:rgba(255,255,255,.55); letter-spacing:2px; font-size:17px; }
+  .lobby-label { font-size:14px; color:rgba(255,255,255,.8); text-align:center; }
+  .roomcode { font-size:48px; font-weight:900; letter-spacing:10px; text-align:center;
+              color:#fff; margin:2px 0 6px; text-indent:10px; }
+  #qr { display:flex; justify-content:center; margin:10px auto; }
+  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
+  .lobby-note { font-size:14px; color:rgba(255,255,255,.85); text-align:center; margin:8px 0; }
+  #lobby-status { font-size:16px; font-weight:800; text-align:center; color:#fde68a;
+                  min-height:24px; margin:8px 0 14px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🃏 Card Duel</h1>
-  <div class="sub">简化版炉石 · 英雄可攻击 · 武器/法术/随从</div>
-
   <div id="screen-home" class="card">
-    <button class="big" id="btn-create">🏠 创建房间</button>
-    <input id="input-code" inputmode="numeric" maxlength="4" placeholder="----">
-    <button class="big ghost" id="btn-join">🚪 输入房间号加入</button>
-    <div class="small">房主创建，另一台手机扫码加入 📷</div>
-    <div style="height:14px"></div>
-    <div style="display:flex;gap:8px;margin-bottom:10px">
+    <div class="home-emoji">🃏⚔️🛡️</div>
+    <h1 class="home-title">Card Duel 卡牌对决</h1>
+    <p class="home-desc">简化版炉石 · 英雄可攻击 · 武器/法术/随从<br>先选职业（单人时对方用另一职业）</p>
+    <div style="display:flex;gap:10px">
       <button class="big" id="btn-class-mage" style="flex:1">🧙 法师</button>
       <button class="big ghost" id="btn-class-priest" style="flex:1">🙏 牧师</button>
     </div>
-    <button class="big ghost" id="btn-solo-ai">🤖 单人 vs AI（对方用另一职业）</button>
+    <button class="big" id="btn-solo-ai">🤖 单人 vs AI</button>
+    <button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
+    <button class="big ghost" id="btn-join-toggle">🔑 加入房间</button>
+    <div id="join-box" class="hidden">
+      <input id="input-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
+      <button class="big" id="btn-join">进入</button>
+    </div>
   </div>
 
   <div id="screen-lobby" class="card hidden">
-    <div class="status">房间号</div>
+    <div class="lobby-label">房间号</div>
     <div class="roomcode" id="room-code">----</div>
     <div id="qr"></div>
-    <div class="status" id="lobby-status">连接中…</div>
+    <div class="lobby-note">让朋友扫码加入，或输入上面的房间号</div>
+    <div id="lobby-status">连接中…</div>
     <button class="big hidden" id="btn-start">▶️ 开始游戏</button>
   </div>
 
@@ -1268,6 +1302,7 @@ function aiDecide() {
 }
 
 /* ---------- buttons ---------- */
+$("btn-join-toggle").onclick = () => $("join-box").classList.toggle("hidden");
 $("btn-create").onclick = () =>
   enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true);
 $("btn-join").onclick = () => {
