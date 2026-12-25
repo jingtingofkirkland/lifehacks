@@ -34,26 +34,62 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
  #rotate-hint{display:none}
 }
 
+
+  /* unified home UI */
+  #screen-home.card, #screen-lobby.card { max-width:560px; margin:14px auto; }
+  .card { background:rgba(15,23,42,.55); border:1px solid rgba(255,255,255,.22);
+          border-radius:20px; padding:22px 20px; text-align:center; color:#fff;
+          box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .home-emoji { font-size:52px; line-height:1.15; text-align:center; }
+  .home-title { font-size:30px; font-weight:900; margin:6px 0 4px; text-align:center; color:#fff; }
+  .home-desc { font-size:15px; line-height:1.55; color:rgba(255,255,255,.88);
+               text-align:center; margin:0 0 16px; }
+  #screen-home .big, #screen-lobby .big, #screen-end .big {
+    display:block; width:100%; padding:15px 12px; margin:0 0 12px;
+    font-size:19px; font-weight:800; border:none; border-radius:16px; cursor:pointer;
+    background:linear-gradient(180deg,#fbbf24,#f59e0b); color:#451a03;
+    box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  #screen-home .big:active, #screen-lobby .big:active, #screen-end .big:active { transform:scale(.98); }
+  #screen-home .big.ghost, #screen-lobby .big.ghost, #screen-end .big.ghost {
+    background:rgba(255,255,255,.16); color:#fff; box-shadow:none;
+    border:1px solid rgba(255,255,255,.3); }
+  #screen-home .big:disabled, #screen-lobby .big:disabled { opacity:.45; }
+  #screen-home input { width:100%; padding:13px; margin:0 0 12px; font-size:22px;
+    text-align:center; letter-spacing:6px; border-radius:14px;
+    border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.3); color:#fff; }
+  #screen-home input::placeholder { color:rgba(255,255,255,.55); letter-spacing:2px; font-size:17px; }
+  .lobby-label { font-size:14px; color:rgba(255,255,255,.8); text-align:center; }
+  .roomcode { font-size:48px; font-weight:900; letter-spacing:10px; text-align:center;
+              color:#fff; margin:2px 0 6px; text-indent:10px; }
+  #qr { display:flex; justify-content:center; margin:10px auto; }
+  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
+  .lobby-note { font-size:14px; color:rgba(255,255,255,.85); text-align:center; margin:8px 0; }
+  #lobby-status { font-size:16px; font-weight:800; text-align:center; color:#fde68a;
+                  min-height:24px; margin:8px 0 14px; }
 </style></head><body>
-<div id="screen-home">
-<h1>🥊 Z vs A 格斗</h1>
-<p>拳皇式对打：出拳、踢腿、发波、格挡、连招、跳起来出招！</p>
-<button class="big" id="btn-land" style="background:#f59e0b">📱 点我横屏全屏</button><br>
-<button class="big" id="btn-solo">🤖 单人打 AI</button><br>
-<button class="big" id="btn-create">🏠 创建房间</button>
+<div id="screen-home" class="card">
+<div class="home-emoji">🥊⚡👊</div>
+<h1 class="home-title">Z vs A 格斗</h1>
+<p class="home-desc">拳皇式对打：出拳、踢腿、发波、格挡、连招、跳起来出招！</p>
+<button class="big ghost" id="btn-land">📱 点我横屏全屏</button>
+<button class="big" id="btn-solo">🤖 单人 vs AI</button>
+<button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
 <button class="big ghost" id="btn-join">🔑 加入房间</button>
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
-<button class="big" id="btn-join-go">加入</button></div>
+<button class="big" id="btn-join-go">进入</button></div>
 <div id="movelist" style="background:#1e1b4b;color:#fff;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;font-size:15px;line-height:1.7;text-align:left">
 <b>招式表</b>　⬇️➡️ + 👊 = 🔥 波动拳（耗蓝条能量 10）　·　⬇️⬅️ + 🦶 = 🌀 旋风腿（耗能量 15）　·　➡️➡️ = 💨 冲刺<br>
 ⬇️ + 🦶 = 扫腿　·　⬇️ + 👊 = 低拳　·　⬇️⬅️ = 🛡️ 蹲防
 </div>
 <p id="hint">电脑：←→移动 ↑跳 ↓蹲 ↓后蹲防 J拳 K脚；搓招：↓→+拳=波动拳，↓←+脚=旋风腿，→→=冲刺<br>手机：摇杆+拳脚；搓招：摇杆下→前+拳=波动拳，下→后+脚=旋风腿。横屏最佳！</p>
 </div>
-<div id="screen-lobby" class="hidden">
-<h2>房间号 <span id="room-code"></span></h2><div id="qr" style="display:inline-block;background:#fff;padding:8px"></div>
-<p id="lobby-status">等朋友加入…</p>
-<button class="big hidden" id="btn-start">▶ 开始对打</button>
+<div id="screen-lobby" class="card hidden">
+<div class="lobby-label">房间号</div>
+<div class="roomcode" id="room-code">----</div>
+<div id="qr"></div>
+<div class="lobby-note">让朋友扫码加入，或输入上面的房间号</div>
+<div id="lobby-status">等朋友加入…</div>
+<button class="big hidden" id="btn-start">▶️ 开始游戏</button>
 </div>
 <div id="screen-game" class="hidden">
 <div id="wrap"><canvas id="cv" width="900" height="450"></canvas>
