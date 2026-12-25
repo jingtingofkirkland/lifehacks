@@ -414,7 +414,12 @@ function hostRoll(seat, diceCount) {
   }
   if (p.god === "wealth") { p.money += 500; logLine("🧧 财神给 " + p.name + " $500"); }
   if (p.god === "poor") { pay(p, 500, null); logLine("👹 衰神拿走 " + p.name + " $500"); }
-  if (p.god && --p.godTurns <= 0) { logLine(p.name + " 的神仙离开了"); p.god = null; }
+  if (p.god && --p.godTurns <= 0) {
+    logLine(p.name + " 的神仙离开了");
+    if (p.god === "land" && state.landGod === null) { state.landGod = randomTaxTile(); logLine("🙏 土地公又出现在棋盘上了"); }
+    if (p.god === "wealth" && state.wealthGod === null) { state.wealthGod = randomTaxTile(); logLine("🧧 福神又出现在棋盘上了"); }
+    p.god = null;
+  }
   if (p.motor && diceCount === 2 && !p.remoteDice && !p.turtle) {
     // motorbike: choose BEFORE rolling - 1 die, or 2 dice added together
     const d1 = 1 + Math.floor(Math.random() * 6);
@@ -461,20 +466,20 @@ function landOn(p) {
     logLine("👮 查税警察换了个地方蹲点");
     broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
   }
-  if (state.landGod === p.pos) {
+  if (state.landGod === p.pos && !state.players.some(pl => pl.god === "land")) {
     p.god = "land"; p.godTurns = 5;
     logLine("🙏 土地公上身 " + p.name + "（5回合免过路费）"); setEvent("🙏", "土地公上身", p.name + " 5回合免过路费");
-    state.landGod = randomTaxTile();
+    state.landGod = null; // only one land god: next spawns after this possession ends
     broadcast(); setTimeout(nextTurn, 1700); return;
   }
-  if (state.wealthGod === p.pos) {
+  if (state.wealthGod === p.pos && !state.players.some(pl => pl.god === "wealth")) {
     p.god = "wealth"; p.godTurns = 5;
     const giftIds = Object.keys(CARDS);
     const gift = giftIds[Math.floor(Math.random() * giftIds.length)];
     p.cards.push(gift);
     logLine("🧧 福神上身 " + p.name + "，送随机卡 " + CARDS[gift].icon + CARDS[gift].name + "，盖房免费（5回合）");
     setEvent("🧧", "福神上身", "送 " + CARDS[gift].name + "，盖房免费");
-    state.wealthGod = randomTaxTile();
+    state.wealthGod = null; // only one wealth god at a time
     broadcast(); setTimeout(nextTurn, 1700); return;
   }
   if (tile.type === "coupon") {
@@ -558,8 +563,12 @@ function landOn(p) {
       p.cards.push(id);
       logLine("❓ " + p.name + " 得到 " + CARDS[id].icon + CARDS[id].name); setEvent(CARDS[id].icon, "机会", p.name + " 得到 " + CARDS[id].name);
     } else if (roll < 0.5) {
-      const gods = [["land","土地公"],["wealth","福神"],["poor","衰神"]];
+      const taken = state.players.map(pl => pl.god);
+      const gods = [["land","土地公"],["wealth","福神"],["poor","衰神"]]
+        .filter(([k]) => k === "poor" || !taken.includes(k));
       const g = gods[Math.floor(Math.random() * gods.length)];
+      if (g[0] === "land") state.landGod = null;
+      if (g[0] === "wealth") state.wealthGod = null;
       p.god = g[0]; p.godTurns = 3;
       logLine("🙏 " + p.name + " 请到" + g[1] + "（3回合）"); setEvent("🙏", g[1], p.name + " 请到" + g[1] + "（3回合）");
     } else {
@@ -696,7 +705,24 @@ function maybeAi() {
     }, 900);
   }
 }
+let lastProgressAt = Date.now();
+function hostRecover() { // after refresh/reconnect: revive lost timers
+  if (!state || (!localMode && !isHost)) return;
+  lastProgressAt = Date.now();
+  if (state.phase === "moving") { // walk timer died mid-move: settle on current tile
+    const p = state.players[state.turn];
+    if (p && !p.bankrupt) { logLine("🔁 断线重连，恢复对局"); landOn(p); return; }
+  }
+  broadcast(); maybeAi();
+}
+setInterval(() => { // watchdog: no progress for 9s while moving/AI turn = stuck
+  if (!state || (!localMode && !isHost) || state.winner !== null) return;
+  const p = state.players[state.turn];
+  const aiTurn = p && !p.human && !p.bankrupt;
+  if (Date.now() - lastProgressAt > 9000 && (state.phase === "moving" || aiTurn)) hostRecover();
+}, 3000);
 function broadcast() {
+  lastProgressAt = Date.now();
   try { if (state && (localMode || isHost)) localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
   if (!localMode) transport.send({ type: "state", state });
   render();
@@ -1408,8 +1434,9 @@ function drawIso() {
     g.font = "bold 10px sans-serif"; g.fillStyle = "#92400e"; g.textAlign = "center";
     g.fillText("小狗", tp.x, tp.y + 28);
   }
-  [["landGod","🙏","土地公","#92400e",landGodImg],["wealthGod","🧧","福神","#b91c1c",wealthGodImg]].forEach(([k,ic,nm,col,im]) => {
-    if (state && state[k] !== undefined && TILES[state[k]]) {
+  [["landGod","🙏","土地公","#92400e",landGodImg,"land"],["wealthGod","🧧","福神","#b91c1c",wealthGodImg,"wealth"]].forEach(([k,ic,nm,col,im,gk]) => {
+    const possessed = state && state.players.some(pl => pl.god === gk);
+    if (state && !possessed && state[k] !== undefined && state[k] !== null && TILES[state[k]]) {
       const tp = isoXY(TILES[state[k]].col, TILES[state[k]].row);
       g.beginPath(); g.ellipse(tp.x, tp.y + 6, 13, 5, 0, 0, 7);
       g.fillStyle = "rgba(250,204,21,0.45)"; g.fill();
@@ -1473,7 +1500,7 @@ try { const rr = JSON.parse(localStorage.getItem("richmanRoom") || "null");
     b.onclick = () => { if (rr.host) { isHost = true; mySeat = 0;
         try { state = JSON.parse(localStorage.getItem("richmanSave")); } catch (e) {}
         showLobby(rr.room); transport.connect(rr.room);
-        if (state) { $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden"); render(); }
+        if (state) { $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden"); render(); hostRecover(); }
       } else joinRoom(rr.room); };
   } } catch (e) {}
 $("btn-continue").onclick = () => {
@@ -1502,6 +1529,13 @@ $("btn-join-go").onclick = () => {
 function joinRoom(room) {
   isHost = false; mySeat = 1;
   showLobby(room);
+  try { const saved = JSON.parse(localStorage.getItem("richmanSave") || "null");
+    if (saved && saved.players && saved.players[1] && saved.players[1].human) {
+      state = saved; // rejoin mid-game: show board now, host state will overwrite
+      $("screen-lobby").classList.add("hidden");
+      $("screen-game").classList.remove("hidden");
+      render();
+    } } catch (e) {}
   transport.connect(room);
   const helloTimer = setInterval(() => {
     if (state) { clearInterval(helloTimer); return; }
@@ -1522,9 +1556,11 @@ function showLobby(room) {
 }
 $("btn-start").onclick = () => { if (isHost) { newGame(guestJoined ? [0, 1] : [0]); maybeAi(); } };
 transport.onStatus = s => {
-  if (s !== "connected") return;
-  if (isHost) { if (state) broadcast(); }
-  else transport.send({ type: "hello" });
+  const el = $("lobby-status");
+  if (s !== "connected") { if (el) el.textContent = "📡 连接断了，自动重连中…"; return; }
+  if (el) el.textContent = isHost ? "已连接，等朋友加入…" : "已连接！";
+  if (isHost) { if (state) { broadcast(); maybeAi(); } }
+  else transport.send({ type: "hello" }); // ask host to resync full state
 };
 transport.onMessage = msg => {
   if (msg.type === "hello" && isHost) {
