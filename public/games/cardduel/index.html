@@ -331,6 +331,18 @@ const CARDS = {
   loot:     { name:"战利品贮藏者", icon:"💰", desc:"随从 2/1 亡语摸1", count:0, cost:2, kind:"minion", atk:2, hp:1 },
   acolyte:  { name:"苦痛侍僧", icon:"🩸", desc:"随从 1/3 受伤摸1", count:0, cost:3, kind:"minion", atk:1, hp:3 },
   azure:    { name:"碧蓝幼龙", icon:"🐉", desc:"随从 4/4 法强+1 战吼摸1", count:0, cost:5, kind:"minion", atk:4, hp:4, battlecry:"draw" },
+  pyroblast:{ name:"炎爆术", icon:"☄️", desc:"任意目标 10点", count:0, cost:8, kind:"spell", target:"any", dmg:10 },
+  blizzard: { name:"暴风雪", icon:"🌨️", desc:"对方随从 各-3血", count:0, cost:6, kind:"aoe", dmg:3 },
+  deathwing:{ name:"死亡之翼", icon:"🐲", desc:"随从 12/12", count:0, cost:10, kind:"minion", atk:12, hp:12 },
+  ragnaros: { name:"拉格纳罗斯", icon:"🔥", desc:"随从 8/8", count:0, cost:8, kind:"minion", atk:8, hp:8 },
+  antonidas:{ name:"安东尼达斯", icon:"🧙‍♂️", desc:"随从 5/7 战吼摸1", count:0, cost:7, kind:"minion", atk:5, hp:7, battlecry:"draw" },
+  holyfire: { name:"神圣之火", icon:"🌞", desc:"任意目标 5点", count:0, cost:6, kind:"spell", target:"any", dmg:5 },
+  velen:    { name:"先知维伦", icon:"🔮", desc:"随从 7/7 战吼摸1", count:0, cost:7, kind:"minion", atk:7, hp:7, battlecry:"draw" },
+  tirion:   { name:"提里奥", icon:"🛡️", desc:"随从 6/6 嘲讽", count:0, cost:8, kind:"minion", atk:6, hp:6, taunt:true },
+  reward_summon:{ name:"⭐援军降临", icon:"🌟", desc:"奖励：随机召唤3个强力随从", count:0, cost:3, kind:"reward_summon" },
+  reward_blast:{ name:"⭐天罚", icon:"⚡", desc:"奖励：魔王随从各-6，魔王-8", count:0, cost:3, kind:"reward_blast" },
+  reward_heal:{ name:"⭐生命之泉", icon:"💚", desc:"奖励：两人各回10血摸2张", count:0, cost:2, kind:"reward_heal" },
+  reward_giant:{ name:"⭐巨人伙伴", icon:"🦖", desc:"随从 10/10 嘲讽", count:0, cost:5, kind:"minion", atk:10, hp:10, taunt:true },
 };
 
 /* ============================================================
@@ -377,7 +389,17 @@ const DECKS = {
 };
 let myClass = "mage", peerClass = "mage";
 function buildDeck(cls) {
-  return shuffle((DECKS[cls] || DECKS.mage).slice());
+  const base = (DECKS[cls] || DECKS.mage).slice();
+  if (pveMode) { // co-op boss: swap weakest minions for stronger ones
+    const swap = { soldier: "knight", scout: "archer", engineer: "azure", loot: "yeti" };
+    for (let i = 0; i < base.length; i++) if (swap[base[i]]) base[i] = swap[base[i]];
+    // both players get a powered-up deck
+    base.push("pyroblast", "blizzard", "deathwing", "ragnaros", "antonidas",
+              "fireball", "azure", "yeti", "ogre");
+    if (cls === "priest") base.push("holyfire", "velen", "tirion", "nova", "mindblast");
+    else base.push("pyroblast", "flame", "wisdom");
+  }
+  return shuffle(base);
 }
 const HAND_LIMIT = 10;
 function addToHand(role, cardId) {
@@ -462,11 +484,11 @@ function hostStartGame() {
             energyMax: { host: 0, guest: 0 },
             turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null,
             pve: !!pveMode, round: 1 };
-  if (state.pve) { state.hp.boss = 60; state.shield.boss = 0;
-    state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; }
+  if (state.pve) { state.hp.boss = 120; state.shield.host = 5; state.shield.guest = 5; state.shield.boss = 0;
+    state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; state.bossMana = 1; }
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
-  logLine("host", state.pve ? "👹 双人打魔王！魔王 60 血，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
+  logLine("host", state.pve ? "👹 双人打魔王！魔王 120 血，你们各有 5 护盾，你们是强力卡组，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
   beginTurn("host");
   broadcast();
 }
@@ -506,7 +528,7 @@ function damageHero(role, dmg) {
     else { state.winner = other(role); logLine(state.winner, "🏆 获胜！"); }
   }
 }
-function damageMinion(role, idx, dmg) {
+function damageMinion(role, idx, dmg, actor) {
   const m = state.board[role][idx];
   if (!m) return;
   m.hp -= dmg;
@@ -515,12 +537,18 @@ function damageMinion(role, idx, dmg) {
     logLine(role, CARDS[m.cardId].name + " 阵亡");
     state.board[role][idx] = null; // fixed slot stays empty
     if (m.cardId === "loot") { drawCards(role, 1); logLine(role, "💰 战利品贮藏者亡语：摸1张"); }
+    if (state.pve && role === "boss" && m.elite && actor && actor !== "boss") {
+      const pool = ["reward_summon", "reward_blast", "reward_heal", "reward_giant", "pyroblast", "deathwing"];
+      const gift = pool[Math.floor(Math.random() * pool.length)];
+      addToHand(actor, gift);
+      logLine(actor, "⭐ 打倒精英怪！奖励卡 " + CARDS[gift].icon + CARDS[gift].name + " 进入手牌");
+    }
   }
 }
 // target: {side:'hero'|'minion', role, index?}
 function applyTargetDamage(actor, target, dmg) {
   if (target.side === "hero") damageHero(target.role, dmg);
-  else damageMinion(target.role, target.index, dmg);
+  else damageMinion(target.role, target.index, dmg, actor);
 }
 function spellBonus(role) { return state.board[role].filter(m => m && m.cardId === "azure").length; }
 function hostPlayCard(role, handIndex, target) { sfx("play");
@@ -538,7 +566,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     broadcast(); return;
   }
   // Validate target BEFORE consuming card/energy: invalid target = nothing spent.
-  const opp0 = other(role);
+  const opp0 = state.pve ? "boss" : other(role);
   const tgtMinion = target && target.side === "minion" ? state.board[target.role] && state.board[target.role][target.index] : null;
   let targetOk = true;
   if (def.kind === "destroy" || def.poly) {
@@ -641,7 +669,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
       else logLine(role, def.icon + def.name + " 对它无效");
     }
   } else if (def.kind === "nova") {
-    for (let i = state.board[opp].length - 1; i >= 0; i--) damageMinion(opp, i, def.dmg + spellBonus(role));
+    for (let i = state.board[opp].length - 1; i >= 0; i--) damageMinion(opp, i, def.dmg + spellBonus(role), role);
     state.board[role].forEach((m, i) => { if (m) healMinion(role, i, 2); });
     state.hp[role] = Math.min(30, state.hp[role] + 2);
     logLine(role, "🌟 神圣新星：敌方各-" + (2 + spellBonus(role)) + "，己方各回2");
@@ -660,7 +688,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
   } else if (def.kind === "aoe") {
     const hits = state.board[opp].filter(m => m).length;
     for (let i = state.board[opp].length - 1; i >= 0; i--) {
-      damageMinion(opp, i, def.dmg + spellBonus(role));
+      damageMinion(opp, i, def.dmg + spellBonus(role), role);
     }
     logLine(role, def.icon + def.name + " 对方 " + hits + " 个随从各掉 " + (def.dmg + spellBonus(role)) + " 血");
   } else if (def.kind === "draw") {
@@ -681,6 +709,21 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
       addToHand(role, copied);
       logLine(role, def.icon + def.name + " 复制了对方一张手牌");
     } else logLine(role, def.icon + def.name + "（对方没手牌）");
+  }
+  else if (def.kind === "reward_summon") {
+    const pool = [["ogre",6,7],["yeti",4,6],["knight",4,5],["azure",4,5],["ragnaros",8,8]];
+    let n = 0;
+    for (let k = 0; k < 3; k++) { const e = state.board[role].findIndex(m => !m); if (e < 0) break;
+      const c = pool[Math.floor(Math.random() * pool.length)];
+      state.board[role][e] = { cardId: c[0], atk: c[1], hp: c[2], maxHp: c[2], canAttack: true, taunt: false }; n++; }
+    logLine(role, "🌟 援军降临！召唤 " + n + " 个强力随从（可立即攻击）");
+  } else if (def.kind === "reward_blast") {
+    for (let i = 3; i >= 0; i--) if (state.board.boss[i]) damageMinion("boss", i, 6, role);
+    damageHero("boss", 8);
+    logLine(role, "⚡ 天罚！魔王随从各-6，魔王-8");
+  } else if (def.kind === "reward_heal") {
+    ["host", "guest"].forEach(r => { if (state.hp[r] > 0) { state.hp[r] = Math.min(30, state.hp[r] + 10); drawCards(r, 2); } });
+    logLine(role, "💚 生命之泉：两人各回10血摸2张");
   }
   state.discards[role].push(cardId); // enters discard only after resolving
   broadcast();
@@ -719,7 +762,7 @@ function hostHeroPower(role, target) { sfx("power"); // mage fireblast: 2 mana, 
 }
 function hostAttack(role, attacker, target) {
   if (!state || state.turn !== role || state.winner) return;
-  const opp = other(role);
+  const opp = state.pve ? "boss" : other(role);
   if (!target || target.role !== opp) return;
   if (target.side === "minion" && !state.board[opp][target.index]) return; // empty slot: no attack/durability spent
   // Taunt: attacks must go into a taunt minion first (spells bypass)
@@ -797,7 +840,7 @@ function hostEndTurn(role) {
 function bossAct() {
   if (!state.pve || state.winner) return;
   const R = Math.random;
-  logLine("host", "👹 魔王回合（第" + state.round + "轮）");
+  logLine("host", "👹 魔王回合（第" + state.round + "轮）" + (state.round >= 9 ? " 🔥狂暴！" : ""));
   // boss minions attack first
   state.board.boss.forEach(m => {
     if (!m || state.winner) return;
@@ -807,7 +850,7 @@ function bossAct() {
     const taunts = mins.filter(x => x.m.taunt);
     let tgt;
     if (taunts.length) { const x = taunts[Math.floor(R() * taunts.length)]; tgt = { side: "minion", role: x.role, index: x.index }; }
-    else if (mins.length && R() < 0.55) { const x = mins[Math.floor(R() * mins.length)]; tgt = { side: "minion", role: x.role, index: x.index }; }
+    else if (mins.length && R() < 0.4) { const x = mins[Math.floor(R() * mins.length)]; tgt = { side: "minion", role: x.role, index: x.index }; }
     else tgt = { side: "hero", role: heroes[Math.floor(R() * heroes.length)] };
     state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "minion",
       fromIndex: state.board.boss.indexOf(m), toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index, dmg: m.atk };
@@ -816,38 +859,46 @@ function bossAct() {
     logLine("host", "👹 " + CARDS[m.cardId].name + " 攻击造成 " + m.atk + " 点");
   });
   if (state.winner) return;
+  state.bossMana = Math.min(10, (state.bossMana || 1) + 1); // boss crystals grow like players
+  let mana = state.bossMana;
   const roll = R();
   const empty = state.board.boss.findIndex(m => !m);
-  if (roll < 0.38 && empty >= 0) {
-    const pool = [["ogre", 6, 7], ["yeti", 4, 6], ["knight", 4, 5], ["azure", 4, 5], ["cleric", 3, 5]];
-    const n = state.round >= 4 && R() < 0.5 ? 2 : 1;
+  if (roll < 0.38 && empty >= 0 && mana >= 4) { mana -= 4;
+    const pool = [["ogre", 5, 6], ["yeti", 4, 5], ["knight", 3, 5], ["azure", 4, 4], ["cleric", 3, 4]];
+    const n = state.round >= 3 && R() < 0.65 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const e = state.board.boss.findIndex(m => !m); if (e < 0) break;
       const c = pool[Math.floor(R() * pool.length)];
-      state.board.boss[e] = { cardId: c[0], atk: c[1], hp: c[2], maxHp: c[2], canAttack: false, taunt: c[0] === "cleric" };
-      logLine("host", "👹 魔王召唤 " + CARDS[c[0]].icon + CARDS[c[0]].name + " " + c[1] + "/" + c[2]);
+      const elite = Math.random() < 0.45;
+      state.board.boss[e] = { cardId: c[0], atk: c[1] + (elite ? 1 : 0), hp: c[2] + (elite ? 2 : 0),
+        maxHp: c[2] + (elite ? 2 : 0), canAttack: false, taunt: c[0] === "cleric", elite };
+      logLine("host", "👹 魔王召唤 " + (elite ? "⭐精英" : "") + CARDS[c[0]].icon + CARDS[c[0]].name +
+        " " + state.board.boss[e].atk + "/" + state.board.boss[e].hp + (elite ? "（打倒有奖励卡！）" : ""));
     }
-  } else if (roll < 0.62) {
+  } else if (roll < 0.62 && mana >= 5) { mana -= 5;
     const dmg = 2 + Math.floor(R() * 3) + (state.round >= 6 ? 1 : 0);
     ["host", "guest"].forEach(r => { if (state.hp[r] > 0) {
       for (let i = 3; i >= 0; i--) if (state.board[r][i]) damageMinion(r, i, dmg);
       damageHero(r, Math.ceil(dmg / 2)); } });
     logLine("host", "🌋 魔王全屏 AOE！随从各掉 " + dmg + " 血，英雄各掉 " + Math.ceil(dmg / 2));
-  } else if (roll < 0.82) {
+  } else if (roll < 0.82 && mana >= 4) { mana -= 4;
     const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
     const tgt = heroes[Math.floor(R() * heroes.length)];
-    const dmg = 4 + Math.floor(R() * 4) + (state.round >= 6 ? 2 : 0);
+    const dmg = 5 + Math.floor(R() * 4) + (state.round >= 6 ? 2 : 0) + (state.round >= 9 ? 3 : 0);
     state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "hero",
       toRole: tgt, toSide: "hero", dmg };
     damageHero(tgt, dmg);
     logLine("host", "💥 魔王重击" + (tgt === "host" ? "房主" : "客人") + " " + dmg + " 点！");
-  } else if (roll < 0.92) {
-    state.hp.boss = Math.min(60, state.hp.boss + 5); state.shield.boss += 3;
+  } else if (roll < 0.92 && mana >= 3) { mana -= 3;
+    state.hp.boss = Math.min(120, state.hp.boss + 4); state.shield.boss += 3;
     logLine("host", "👹 魔王回血 5 并获得 3 护盾");
-  } else {
+  } else if (mana >= 3 && state.board.boss.some(m => m)) { mana -= 3;
     state.board.boss.forEach(m => { if (m) { m.atk += 1; m.hp += 1; m.maxHp += 1; } });
     logLine("host", "👹 魔王怒吼：全部随从 +1/+1");
+  } else {
+    logLine("host", "👹 魔王水晶不够（💎" + mana + "），这回合放不出技能");
   }
+  state.bossMana = mana; // unspent crystals carry over, capped by growth
 }
 function broadcast() {
   send("state", { state });
@@ -1112,6 +1163,7 @@ function renderBoard(el, role) {
       (def.kind === "minion" ? "#16a34a" : def.kind === "weapon" ? "#b45309" : "#7c3aed") + '">' +
       (def.kind === "minion" ? "随从" : def.kind === "weapon" ? "武器" : "法术") + '</div>' +
       '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
+      (m.elite ? '<div style="font-size:11px;font-weight:900;color:#d97706">⭐精英·有奖励</div>' : '') +
       (m.cardId === "azure" ? '<div style="font-size:11px;font-weight:900;color:#7c3aed">🔮+1法伤</div>' : '') +
       (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '') +
       (m.frozen ? '<div style="font-size:11px;font-weight:800;color:#0284c7">❄️冻结</div>' : '') +
@@ -1165,9 +1217,10 @@ function render() {
   renderBoard($("board-opp"), opp);
   const bp2 = $("boss-panel"), bb = $("board-boss");
   if (state.pve) { bp2.classList.remove("hidden"); bb.classList.remove("hidden");
-    $("boss-hp").textContent = "❤️" + Math.max(0, state.hp.boss) + "/60" +
-      (state.shield.boss ? " 🛡️" + state.shield.boss : "") + " · 第" + state.round + "轮";
-    $("boss-bar").style.width = Math.max(0, state.hp.boss / 60 * 100) + "%";
+    $("boss-hp").textContent = "❤️" + Math.max(0, state.hp.boss) + "/120" +
+      (state.shield.boss ? " 🛡️" + state.shield.boss : "") +
+      " · 💎" + (state.bossMana || 0) + " · 第" + state.round + "轮";
+    $("boss-bar").style.width = Math.max(0, state.hp.boss / 120 * 100) + "%";
     bp2.style.outline = isTargetable({ side: "hero", role: "boss" }) ? "3px solid #ef4444" : "none";
     bp2.onclick = () => { if (state.turn === me && isTargetable({ side: "hero", role: "boss" }))
       onTargetClick({ side: "hero", role: "boss" }); };
