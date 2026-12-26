@@ -127,7 +127,7 @@
       <div id="event-overlay" style="display:none;position:absolute;inset:0;z-index:51;pointer-events:none;align-items:center;justify-content:center"><div id="event-card" style="background:#fff;border-radius:24px;box-shadow:0 16px 36px rgba(0,0,0,.5);padding:18px 26px;text-align:center;color:#1e293b;max-width:80%"></div></div>
       <div id="hud">
         <div class="players" id="players"></div>
-        <div class="status" id="status"></div>
+        <div style="display:flex;gap:8px;align-items:center"><div class="status" id="status" style="flex:1"></div><button id="btn-auto" style="flex:0 0 auto;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer">🤖 托管</button></div>
       </div>
     </div>
     <div style="display:flex;gap:10px;align-items:stretch">
@@ -720,17 +720,20 @@ function maybeAi() {
   if (!localMode && !isHost) return;
   if (!state || state.winner !== null) return;
   const p = state.players[state.turn];
-  if (guestJoined && state.players[1]) state.players[1].human = true; // joined friend is never AI
-  if (p.human || p.bankrupt) return;
+  if (!localMode && state.players[1]) state.players[1].human = true; // room game: seat1 is the friend, never AI
+  if ((p.human && !p.auto) || p.bankrupt) return; // human waits unless托管 (auto) is on
   if (state.phase === "roll") setTimeout(() => {
+    if (!localMode && p.seat === 1 && !p.auto) return; // friend joined meanwhile
+    if (state.turn !== p.seat || state.phase !== "roll") return;
     if (p.cards.length && Math.random() < 0.35) hostUseCard(p.seat, 0, 6);
     hostRoll(p.seat, p.motor && Math.random() < 0.5 ? 2 : 1);
   }, 900);
   else if (state.phase === "dice") {
-    setTimeout(() => hostDecide(p.seat, Math.random() < 0.5), 800);
+    setTimeout(() => { if (!localMode && p.seat === 1 && !p.auto) return; hostDecide(p.seat, Math.random() < 0.5); }, 800);
   }
   else if (state.phase === "shop") {
     setTimeout(() => {
+      if (!localMode && p.seat === 1 && !p.auto) return;
       const affordable = Object.keys(SHOP_PRICES).filter(id => (p.coupons || 0) >= SHOP_PRICES[id]);
       hostShopBuy(p.seat, affordable.length && Math.random() < 0.8
         ? affordable[Math.floor(Math.random() * affordable.length)] : null);
@@ -738,6 +741,7 @@ function maybeAi() {
   }
   else if (state.phase === "buy" || state.phase === "build" || state.phase === "fork") {
     setTimeout(() => {
+      if (!localMode && p.seat === 1 && !p.auto) return;
       if (!state.pending) return;
       const tile = TILES[state.pending.tile];
       const cost = state.phase === "buy" ? tile.price : houseCost(tile);
@@ -977,7 +981,10 @@ function render() {
   });
   $("dice").textContent = ["🎲","⚀","⚁","⚂","⚃","⚄","⚅"][state.dice] || "🎲";
   const myTurn = state.turn === mySeat && state.winner === null;
-  $("btn-roll").disabled = !(myTurn && state.phase === "roll");
+  $("btn-roll").disabled = !(myTurn && state.phase === "roll" && !(state.players[mySeat] && state.players[mySeat].auto));
+  const ab = $("btn-auto");
+  if (ab && state.players[mySeat]) { ab.textContent = state.players[mySeat].auto ? "🤖 托管中（点取消）" : "🤖 托管";
+    ab.style.background = state.players[mySeat].auto ? "#f59e0b" : "rgba(255,255,255,.18)"; }
   $("btn-roll").style.opacity = $("btn-roll").disabled ? 0.45 : 1;
   const meP = state.players[mySeat];
   // split GO button with motorbike: top half = 2 dice, bottom half = 1 die
@@ -1389,11 +1396,16 @@ function drawIso() {
       const owned = owner !== null && owner !== undefined;
       top = owned ? PAWN_COLORS3[owner] : "#ffffff";
       const pp = plotXY(tile);
+      const nearCenter = (tile.col === MID || tile.row === MID) &&
+        Math.abs(tile.col - MID) + Math.abs(tile.row - MID) <= 2;
+      if (nearCenter && !owned) { /* crowded center plots removed: plain grass */ }
+      else {
       octagon(g, pp.x, pp.y + 4, 46, 25);
       g.fillStyle = shade(top, 0.6); g.fill();
       octagon(g, pp.x, pp.y, 46, 25);
       g.fillStyle = owned ? shade(top, 1.25) : "#ffffff"; g.fill();
       g.lineWidth = 3; g.strokeStyle = owned ? top : "#cbd5e1"; g.stroke(); g.lineWidth = 1;
+      }
     } else if (!["shop","jail","hospital","tax","start","road"].includes(tile.type)) {
       top = specialColor[tile.type] || "#e2e8f0";
       octagon(g, x, y + 4, 46, 28);
@@ -1405,7 +1417,9 @@ function drawIso() {
     if (tile.type === "land") {
       const pp = plotXY(tile);
       const houses = state ? (state.houses[cell.idx] || 0) : 0;
-      if (!houses) {
+      const nearCenter2 = (tile.col === MID || tile.row === MID) &&
+        Math.abs(tile.col - MID) + Math.abs(tile.row - MID) <= 2;
+      if (!houses && !nearCenter2) {
         g.font = "13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText("🌱", pp.x, pp.y - 2);
       }
@@ -1565,6 +1579,13 @@ $("btn-roll").onclick = e => {
     doRoll(e.clientY - r.top < r.height / 2 ? 2 : 1); // split button: top=2 dice, bottom=1
   } else doRoll(1);
 };
+$("btn-auto").onclick = () => {
+  if (!state) return;
+  if (localMode || isHost) { const me = state.players[mySeat]; me.auto = !me.auto;
+    logLine(me.name + (me.auto ? " 开启托管，AI 临时接管" : " 取消托管，自己操作"));
+    broadcast(); render(); maybeAi(); }
+  else transport.send({ type: "auto", seat: mySeat });
+};
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
 try { if (localStorage.getItem("richmanSave")) $("btn-continue").classList.remove("hidden"); } catch (e) {}
 try { const rr = JSON.parse(localStorage.getItem("richmanRoom") || "null");
@@ -1631,6 +1652,8 @@ function showLobby(room) {
                           width: 170, height: 170 });
   } catch (e) {}
   if (isHost) $("btn-start").classList.remove("hidden");
+  else { $("btn-start").classList.add("hidden"); // guest: no start button, wait for host
+    $("lobby-status").textContent = "已加入，等房主开始…"; }
 }
 $("btn-start").onclick = () => { if (!isHost) return;
   // resume yesterday's game if there is progress; never silently restart
@@ -1639,7 +1662,7 @@ $("btn-start").onclick = () => { if (!isHost) return;
     if (guestJoined) state.players[1].human = true;
     $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden");
     render(); broadcast(); hostRecover(); maybeAi();
-  } else { newGame(guestJoined ? [0, 1] : [0]); maybeAi(); }
+  } else { newGame([0, 1]); maybeAi(); }
 };
 transport.onStatus = s => {
   const el = $("lobby-status");
@@ -1655,8 +1678,12 @@ transport.onMessage = msg => {
     $("lobby-status").textContent = "朋友已加入！点开始";
     if (state) { broadcast(); render(); }
   } else if (msg.type === "state" && !isHost) {
-    state = msg.state; try { localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {} render();
-  } else if (msg.type === "roll" && isHost) hostRoll(msg.seat, msg.diceCount);
+    state = msg.state; try { localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
+    if (state.players && state.players[1] && !state.players[1].human) transport.send({ type: "hello" });
+    render();
+  } else if (msg.type === "auto" && isHost) { const pl = state && state.players[msg.seat];
+    if (pl) { pl.auto = !pl.auto; logLine(pl.name + (pl.auto ? " 开启托管，AI 临时接管" : " 取消托管，自己操作")); broadcast(); render(); maybeAi(); } }
+  else if (msg.type === "roll" && isHost) hostRoll(msg.seat, msg.diceCount);
   else if (msg.type === "decide" && isHost) hostDecide(msg.seat, msg.yes);
   else if (msg.type === "shopbuy" && isHost) hostShopBuy(msg.seat, msg.cardId);
   else if (msg.type === "choosedir" && isHost) hostChooseDir(msg.seat, msg.node);
