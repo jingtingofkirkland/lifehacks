@@ -977,6 +977,7 @@ function renderBoard(el, role) {
       (def.kind === "minion" ? "#16a34a" : def.kind === "weapon" ? "#b45309" : "#7c3aed") + '">' +
       (def.kind === "minion" ? "随从" : def.kind === "weapon" ? "武器" : "法术") + '</div>' +
       '<div class="stats">⚔️' + m.atk + ' ❤️' + m.hp + '</div>' +
+      (m.cardId === "azure" ? '<div style="font-size:11px;font-weight:900;color:#7c3aed">🔮+1法伤</div>' : '') +
       (m.taunt ? '<div style="font-size:11px;font-weight:800;color:#b45309">🛡️嘲讽</div>' : '') +
       (m.frozen ? '<div style="font-size:11px;font-weight:800;color:#0284c7">❄️冻结</div>' : '') +
       '';
@@ -999,7 +1000,8 @@ function render() {
   const me = myRole(), opp = oppRole();
   const fillHero = (el, role) => {
     el.querySelector(".hp-num").textContent =
-      state.hp[role] + (state.shield[role] ? " 🛡️" + state.shield[role] : "");
+      state.hp[role] + (state.shield[role] ? " 🛡️" + state.shield[role] : "") +
+      (spellBonus(role) ? " 🔮+" + spellBonus(role) + "法伤" : "");
     el.querySelector(".hand-num").textContent = state.hands[role].length;
     const w = state.weapons[role];
     el.querySelector(".weapon-tag").textContent =
@@ -1059,7 +1061,10 @@ function render() {
       (def.cost || 0) + '</div>' +
       '<div class="icon">' + iconHtml(cardId) + '</div>' +
       '<div class="name">' + def.name + '</div>' +
-      '<div class="desc">' + (def.kind === "minion" ? (def.taunt ? "🛡️嘲讽" : "") : def.desc) + '</div>' +
+      '<div class="desc">' + (def.kind === "minion"
+        ? ((def.taunt ? "🛡️嘲讽" : "") + (cardId === "azure" ? "🔮+1法伤" : ""))
+        : def.desc + (def.dmg && spellBonus(me)
+            ? ' <b style="color:#c084fc">🔮+' + spellBonus(me) + "→" + (def.dmg + spellBonus(me)) + "点</b>" : "")) + '</div>' +
       (def.kind === "minion"
         ? '<div class="badge atk">⚔️' + def.atk + '</div><div class="badge hp">❤️' + def.hp + '</div>'
         : def.kind === "weapon"
