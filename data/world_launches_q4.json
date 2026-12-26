@@ -768,5 +768,27 @@
       "country": "China",
       "info": "CASC"
     }
+  },
+  {
+    "flight": 71,
+    "time": "26 December 05:30:00",
+    "rocket": "Soyuz 2.1b/Fregat-M",
+    "mission": "",
+    "site": "Plesetsk Site 43/4",
+    "org": {
+      "country": "Russia",
+      "info": "RVSN RF"
+    }
+  },
+  {
+    "flight": 72,
+    "time": "26 December 11:40:00",
+    "rocket": "Long March 4B",
+    "mission": "",
+    "site": "Jiuquan Site 94",
+    "org": {
+      "country": "China",
+      "info": "CASC"
+    }
   }
 ]
