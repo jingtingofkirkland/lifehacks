@@ -410,6 +410,27 @@ function sfx(kind) {
   } catch (e) {}
 }
 
+function thud(dmg) { // big face hit: deep boom, heavier with more attack
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime, k = Math.min(1, (dmg - 4) / 6); // 5 atk -> light, 10+ -> max
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(130 - 40 * k, t0);
+    o.frequency.exponentialRampToValueAtTime(38, t0 + 0.28 + 0.25 * k);
+    g.gain.setValueAtTime(0.35 + 0.45 * k, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35 + 0.35 * k);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + 0.8);
+    const n = audioCtx.createBufferSource(), ng = audioCtx.createGain();
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.12, audioCtx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+    n.buffer = buf; ng.gain.value = 0.12 + 0.2 * k;
+    const f = audioCtx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 500;
+    n.connect(f).connect(ng).connect(audioCtx.destination); n.start(t0);
+  } catch (e) {}
+}
 function submitScore(game, score) {
   try {
     let name = localStorage.getItem("playerName"); if (name === "Austin") { name = "Stream"; localStorage.setItem("playerName", name); }
@@ -529,6 +550,8 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
   state.lastPlay = { seq: Date.now() + Math.random(), role, cardId };
   if (def.kind !== "minion" && def.kind !== "weapon") {
     const tgt = target || (def.kind === "aoe" ? { side: "board", role: other(role) }
+      : (def.kind === "draw" || def.kind === "copy_hand" || def.kind === "copy_deck" || def.kind === "copy")
+      ? { side: "hand", role }
       : { side: "hero", role: def.target === "friendly" ? role : other(role) });
     state.lastFx = { seq: Date.now() + Math.random(), role, cardId,
                      toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index };
@@ -818,6 +841,26 @@ function playSpellFx(me) {
   }
   const style = FX_STYLE[fx.cardId];
   if (!style) return;
+  if (fx.toSide === "hand") { // draw spell: cards float into the hand, no impact
+    const handEl = fx.role === me ? $("hand") : $("hero-opp");
+    if (!handEl) return;
+    const b = handEl.getBoundingClientRect();
+    for (let k = 0; k < 2; k++) {
+      const c = document.createElement("div");
+      c.className = "proj"; c.textContent = "🎴";
+      c.style.left = (b.left + b.width / 2) + "px"; c.style.top = (b.top - 30) + "px";
+      document.body.appendChild(c);
+      c.animate([
+        { transform: "translate(-50%,-50%) scale(.8) rotate(-8deg)", opacity: 0,
+          left: (b.left + b.width / 2 - 30 + k * 60) + "px", top: (b.top - 90) + "px" },
+        { transform: "translate(-50%,-50%) scale(1.15) rotate(0deg)", opacity: 1, offset: 0.45 },
+        { transform: "translate(-50%,-50%) scale(1) rotate(4deg)", opacity: 0.9,
+          left: (b.left + b.width / 2 - 15 + k * 30) + "px", top: (b.top + b.height / 2) + "px" },
+      ], { duration: 750, delay: k * 220, easing: "ease-out", fill: "backwards" })
+       .onfinish = () => c.remove();
+    }
+    return;
+  }
   const fromEl = elFor(fx.role, "hero", null, me);
   let toEl = fx.toSide === "board"
     ? $(fx.toRole === me ? "board-me" : "board-opp")
@@ -885,8 +928,27 @@ function playHitFx(me) {
     '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
     '" stroke="#ef4444" stroke-width="5" stroke-linecap="round" marker-end="url(#ah)"/>';
   toEl.classList.add("shake");
+  const bigFace = hit.toSide === "hero" && hit.dmg >= 5;
+  if (bigFace) {
+    thud(hit.dmg);
+    const k = Math.min(1, (hit.dmg - 4) / 6);
+    document.body.animate([
+      { transform: "translate(0,0)" },
+      { transform: "translate(" + (6 + 14 * k) + "px," + (4 + 8 * k) + "px)" },
+      { transform: "translate(" + (-6 - 12 * k) + "px," + (-3 - 6 * k) + "px)" },
+      { transform: "translate(" + (4 + 8 * k) + "px,2px)" },
+      { transform: "translate(0,0)" },
+    ], { duration: 320 + 200 * k, easing: "ease-out" });
+    const flash = document.createElement("div");
+    flash.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:60;" +
+      "background:radial-gradient(ellipse at center,transparent 45%,rgba(220,38,38," + (0.35 + 0.4 * k) + ") 100%)";
+    document.body.appendChild(flash);
+    flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450 + 300 * k })
+      .onfinish = () => flash.remove();
+  }
   const d = document.createElement("div");
   d.className = "dmg-float"; d.textContent = "-" + hit.dmg;
+  if (bigFace) d.style.fontSize = (44 + Math.min(36, (hit.dmg - 5) * 7)) + "px";
   d.style.left = x2 + "px"; d.style.top = (y2 - 20) + "px";
   document.body.appendChild(d);
   setTimeout(() => { fx.innerHTML = ""; d.remove(); toEl.classList.remove("shake"); }, 900);
@@ -1064,7 +1126,7 @@ function render() {
       '<div class="desc">' + (def.kind === "minion"
         ? ((def.taunt ? "🛡️嘲讽" : "") + (cardId === "azure" ? "🔮+1法伤" : ""))
         : def.desc + (def.dmg && spellBonus(me)
-            ? ' <b style="color:#c084fc">🔮+' + spellBonus(me) + "→" + (def.dmg + spellBonus(me)) + "点</b>" : "")) + '</div>' +
+            ? ' <span style="color:#4ade80;font-weight:900;font-size:15px;text-shadow:0 0 6px #22c55e,0 0 2px #22c55e">🔮' + (def.dmg + spellBonus(me)) + "点</span>" : "")) + '</div>' +
       (def.kind === "minion"
         ? '<div class="badge atk">⚔️' + def.atk + '</div><div class="badge hp">❤️' + def.hp + '</div>'
         : def.kind === "weapon"
