@@ -484,11 +484,11 @@ function hostStartGame() {
             energyMax: { host: 0, guest: 0 },
             turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null,
             pve: !!pveMode, round: 1 };
-  if (state.pve) { state.hp.boss = 120; state.shield.host = 5; state.shield.guest = 5; state.shield.boss = 0;
+  if (state.pve) { state.hp.boss = 100; state.shield.host = 5; state.shield.guest = 5; state.shield.boss = 0;
     state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; state.bossMana = 1; }
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
-  logLine("host", state.pve ? "👹 双人打魔王！魔王 120 血，你们各有 5 护盾，你们是强力卡组，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
+  logLine("host", state.pve ? "👹 双人打魔王！魔王 100 血，你们各有 5 护盾，你们是强力卡组，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
   beginTurn("host");
   broadcast();
 }
@@ -890,7 +890,7 @@ function bossAct() {
     damageHero(tgt, dmg);
     logLine("host", "💥 魔王重击" + (tgt === "host" ? "房主" : "客人") + " " + dmg + " 点！");
   } else if (roll < 0.92 && mana >= 3) { mana -= 3;
-    state.hp.boss = Math.min(120, state.hp.boss + 4); state.shield.boss += 3;
+    state.hp.boss = Math.min(100, state.hp.boss + 4); state.shield.boss += 3;
     logLine("host", "👹 魔王回血 5 并获得 3 护盾");
   } else if (mana >= 3 && state.board.boss.some(m => m)) { mana -= 3;
     state.board.boss.forEach(m => { if (m) { m.atk += 1; m.hp += 1; m.maxHp += 1; } });
@@ -1217,10 +1217,10 @@ function render() {
   renderBoard($("board-opp"), opp);
   const bp2 = $("boss-panel"), bb = $("board-boss");
   if (state.pve) { bp2.classList.remove("hidden"); bb.classList.remove("hidden");
-    $("boss-hp").textContent = "❤️" + Math.max(0, state.hp.boss) + "/120" +
+    $("boss-hp").textContent = "❤️" + Math.max(0, state.hp.boss) + "/100" +
       (state.shield.boss ? " 🛡️" + state.shield.boss : "") +
       " · 💎" + (state.bossMana || 0) + " · 第" + state.round + "轮";
-    $("boss-bar").style.width = Math.max(0, state.hp.boss / 120 * 100) + "%";
+    $("boss-bar").style.width = Math.max(0, state.hp.boss / 100 * 100) + "%";
     bp2.style.outline = isTargetable({ side: "hero", role: "boss" }) ? "3px solid #ef4444" : "none";
     bp2.onclick = () => { if (state.turn === me && isTargetable({ side: "hero", role: "boss" }))
       onTargetClick({ side: "hero", role: "boss" }); };
