@@ -174,6 +174,7 @@
     </div>
     <button class="big" id="btn-solo-ai">🤖 单人 vs AI</button>
     <button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
+    <button class="big" id="btn-pve" style="background:linear-gradient(180deg,#a855f7,#7c3aed)">👹 双人打魔王 PvE（合作）</button>
     <button class="big ghost" id="btn-join-toggle">🔑 加入房间</button>
     <div id="join-box" class="hidden">
       <input id="input-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
@@ -204,6 +205,11 @@
       <div class="meta">🃏<span class="hand-num">0</span> <span class="weapon-tag"></span></div></div>
       <div class="turn-tag"></div>
     </div>
+    <div id="boss-panel" class="hidden" style="background:linear-gradient(180deg,#3b0764,#581c87);border:2px solid #a855f7;border-radius:16px;padding:8px 12px;margin:6px 0;color:#fff;text-align:center;cursor:pointer">
+      <div style="font-size:20px;font-weight:900">👹 大魔王 <span id="boss-hp"></span></div>
+      <div style="height:12px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden;margin-top:4px"><div id="boss-bar" style="height:100%;background:linear-gradient(90deg,#ef4444,#f97316);width:100%"></div></div>
+    </div>
+    <div class="board hidden" id="board-boss"></div>
     <div class="board" id="board-opp"></div>
     <div class="deck-side"><div style="font-size:26px">🂠</div><div>牌堆</div><div id="deck-num">0</div>
       <div style="margin-top:8px;border-top:1px solid #93c5fd;padding-top:6px">
@@ -332,7 +338,7 @@ const CARDS = {
    ============================================================ */
 const myId = Math.random().toString(16).slice(2, 10);
 let isHost = false, peerHere = false;
-let localMode = null; // null=online, 'switch'=control both, 'ai'=random AI
+let localMode = null; let pveMode = false; // null=online, 'switch'=control both, 'ai'=random AI
 let viewRole = "host";
 let state = null;
 let selected = null;
@@ -413,7 +419,7 @@ function sfx(kind) {
 function thud(dmg) { // big face hit: deep boom, heavier with more attack
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const t0 = audioCtx.currentTime, k = Math.min(1, (dmg - 4) / 6); // 5 atk -> light, 10+ -> max
+    const t0 = audioCtx.currentTime, k = Math.min(1, (dmg - 4) / 6);
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = "sine";
     o.frequency.setValueAtTime(130 - 40 * k, t0);
@@ -454,10 +460,13 @@ function hostStartGame() {
             heroPowerUsed: { host: false, guest: false },
             energy: { host: 0, guest: 0 },
             energyMax: { host: 0, guest: 0 },
-            turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null };
+            turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null,
+            pve: !!pveMode, round: 1 };
+  if (state.pve) { state.hp.boss = 60; state.shield.boss = 0;
+    state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; }
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
-  logLine("host", "游戏开始，各发 4 张，房主先手");
+  logLine("host", state.pve ? "👹 双人打魔王！魔王 60 血，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
   beginTurn("host");
   broadcast();
 }
@@ -491,8 +500,10 @@ function damageHero(role, dmg) {
   state.shield[role] -= absorbed;
   state.hp[role] -= (dmg - absorbed);
   if (state.hp[role] <= 0 && !state.winner) {
-    state.winner = other(role);
-    logLine(state.winner, "🏆 获胜！");
+    if (state.pve && role === "boss") { state.winner = "host"; logLine("host", "🏆 魔王倒下了！双人合作获胜！"); }
+    else if (state.pve) { logLine(role, "💀 倒下了，队友继续战斗！");
+      if (state.hp.host <= 0 && state.hp.guest <= 0) { state.winner = "boss"; logLine("host", "👹 魔王获胜，再试一次！"); } }
+    else { state.winner = other(role); logLine(state.winner, "🏆 获胜！"); }
   }
 }
 function damageMinion(role, idx, dmg) {
@@ -557,7 +568,7 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
                      toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index };
   }
   state.energy[role] -= (def.cost || 0);
-  const opp = other(role);
+  const opp = state.pve ? "boss" : other(role);
   if (def.kind === "minion") {
     const summoned = { cardId, atk: def.atk, hp: def.hp, maxHp: def.hp, canAttack: false, taunt: !!def.taunt };
     state.board[role][state.board[role].findIndex(m => !m)] = summoned;
@@ -773,9 +784,70 @@ function hostEndTurn(role) {
   if (!state || state.turn !== role || state.winner) return;
   state.board[role].forEach(m => { if (m) m.frozen = false; });
   logLine(role, "结束回合");
-  state.turn = other(role);
-  beginTurn(state.turn);
+  if (state.pve) {
+    const alive = r => state.hp[r] > 0;
+    if (role === "host" && alive("guest")) { state.turn = "guest"; beginTurn("guest"); }
+    else { state.turn = "boss"; bossAct();
+      if (!state.winner) { state.round++;
+        const nxt = alive("host") ? "host" : "guest";
+        state.turn = nxt; beginTurn(nxt); } }
+  } else { state.turn = other(role); beginTurn(state.turn); }
   broadcast();
+}
+function bossAct() {
+  if (!state.pve || state.winner) return;
+  const R = Math.random;
+  logLine("host", "👹 魔王回合（第" + state.round + "轮）");
+  // boss minions attack first
+  state.board.boss.forEach(m => {
+    if (!m || state.winner) return;
+    const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
+    const mins = [];
+    heroes.forEach(r => state.board[r].forEach((x, i) => { if (x) mins.push({ role: r, index: i, m: x }); }));
+    const taunts = mins.filter(x => x.m.taunt);
+    let tgt;
+    if (taunts.length) { const x = taunts[Math.floor(R() * taunts.length)]; tgt = { side: "minion", role: x.role, index: x.index }; }
+    else if (mins.length && R() < 0.55) { const x = mins[Math.floor(R() * mins.length)]; tgt = { side: "minion", role: x.role, index: x.index }; }
+    else tgt = { side: "hero", role: heroes[Math.floor(R() * heroes.length)] };
+    state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "minion",
+      fromIndex: state.board.boss.indexOf(m), toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index, dmg: m.atk };
+    applyTargetDamage("boss", tgt, m.atk);
+    if (tgt.side === "minion") damageMinion("boss", state.board.boss.indexOf(m), tgt.m ? 0 : 0);
+    logLine("host", "👹 " + CARDS[m.cardId].name + " 攻击造成 " + m.atk + " 点");
+  });
+  if (state.winner) return;
+  const roll = R();
+  const empty = state.board.boss.findIndex(m => !m);
+  if (roll < 0.38 && empty >= 0) {
+    const pool = [["ogre", 6, 7], ["yeti", 4, 6], ["knight", 4, 5], ["azure", 4, 5], ["cleric", 3, 5]];
+    const n = state.round >= 4 && R() < 0.5 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const e = state.board.boss.findIndex(m => !m); if (e < 0) break;
+      const c = pool[Math.floor(R() * pool.length)];
+      state.board.boss[e] = { cardId: c[0], atk: c[1], hp: c[2], maxHp: c[2], canAttack: false, taunt: c[0] === "cleric" };
+      logLine("host", "👹 魔王召唤 " + CARDS[c[0]].icon + CARDS[c[0]].name + " " + c[1] + "/" + c[2]);
+    }
+  } else if (roll < 0.62) {
+    const dmg = 2 + Math.floor(R() * 3) + (state.round >= 6 ? 1 : 0);
+    ["host", "guest"].forEach(r => { if (state.hp[r] > 0) {
+      for (let i = 3; i >= 0; i--) if (state.board[r][i]) damageMinion(r, i, dmg);
+      damageHero(r, Math.ceil(dmg / 2)); } });
+    logLine("host", "🌋 魔王全屏 AOE！随从各掉 " + dmg + " 血，英雄各掉 " + Math.ceil(dmg / 2));
+  } else if (roll < 0.82) {
+    const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
+    const tgt = heroes[Math.floor(R() * heroes.length)];
+    const dmg = 4 + Math.floor(R() * 4) + (state.round >= 6 ? 2 : 0);
+    state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "hero",
+      toRole: tgt, toSide: "hero", dmg };
+    damageHero(tgt, dmg);
+    logLine("host", "💥 魔王重击" + (tgt === "host" ? "房主" : "客人") + " " + dmg + " 点！");
+  } else if (roll < 0.92) {
+    state.hp.boss = Math.min(60, state.hp.boss + 5); state.shield.boss += 3;
+    logLine("host", "👹 魔王回血 5 并获得 3 护盾");
+  } else {
+    state.board.boss.forEach(m => { if (m) { m.atk += 1; m.hp += 1; m.maxHp += 1; } });
+    logLine("host", "👹 魔王怒吼：全部随从 +1/+1");
+  }
 }
 function broadcast() {
   send("state", { state });
@@ -959,12 +1031,13 @@ function validTargetsFor(def, me) {
   const opp = other(me);
   const list = [];
   if (!def) return list;
+  const foe = state.pve ? "boss" : opp;
   if (def.target === "any" || def.target === "opp_hero") {
-    list.push({ side: "hero", role: opp });
+    list.push({ side: "hero", role: foe });
     if (def.target === "any")
-      state.board[opp].forEach((m, i) => { if (m) list.push({ side: "minion", role: opp, index: i }); });
+      state.board[foe].forEach((m, i) => { if (m) list.push({ side: "minion", role: foe, index: i }); });
   } else if (def.target === "opp_minion") {
-    state.board[opp].forEach((m, i) => { if (m) list.push({ side: "minion", role: opp, index: i }); });
+    state.board[foe].forEach((m, i) => { if (m) list.push({ side: "minion", role: foe, index: i }); });
   } else if (def.target === "any_minion") {
     [me, opp].forEach(r => state.board[r].forEach((m, i) => { if (m) list.push({ side: "minion", role: r, index: i }); }));
   } else if (def.target === "friendly") {
@@ -982,13 +1055,13 @@ function isTargetable(target) {
       t.side === target.side && t.role === target.role && t.index === target.index);
   }
   if (selected.kind === "power") return true; // fireblast: any target
-  // hero/minion attack: opponent side, taunt first
-  if (target.role !== other(me)) return false;
-  const hasTaunt = state.board[other(me)].some(m => m && m.taunt);
+  // hero/minion attack: opponent side, taunt first (PvE: boss side)
+  const foe = state.pve ? "boss" : other(me);
+  if (target.role !== foe) return false;
+  const hasTaunt = state.board[foe].some(m => m && m.taunt);
   if (hasTaunt)
     return target.side === "minion" &&
-      !!(state.board[other(me)][target.index] &&
-         state.board[other(me)][target.index].taunt);
+      !!(state.board[foe][target.index] && state.board[foe][target.index].taunt);
   return true;
 }
 function doAction(action) {
@@ -1090,13 +1163,24 @@ function render() {
   fillHero($("hero-opp"), opp);
   renderBoard($("board-me"), me);
   renderBoard($("board-opp"), opp);
+  const bp2 = $("boss-panel"), bb = $("board-boss");
+  if (state.pve) { bp2.classList.remove("hidden"); bb.classList.remove("hidden");
+    $("boss-hp").textContent = "❤️" + Math.max(0, state.hp.boss) + "/60" +
+      (state.shield.boss ? " 🛡️" + state.shield.boss : "") + " · 第" + state.round + "轮";
+    $("boss-bar").style.width = Math.max(0, state.hp.boss / 60 * 100) + "%";
+    bp2.style.outline = isTargetable({ side: "hero", role: "boss" }) ? "3px solid #ef4444" : "none";
+    bp2.onclick = () => { if (state.turn === me && isTargetable({ side: "hero", role: "boss" }))
+      onTargetClick({ side: "hero", role: "boss" }); };
+    renderBoard(bb, "boss");
+  } else { bp2.classList.add("hidden"); bb.classList.add("hidden"); }
   $("deck-num").textContent = state.decks[me].length;
   $("hero-me").querySelector(".weapon-tag").textContent +=
     " 💎" + state.energy[me] + "/" + state.energyMax[me];
   $("hero-opp").querySelector(".weapon-tag").textContent +=
     " 💎" + state.energy[opp] + "/" + state.energyMax[opp];
   $("turn-status").textContent = state.winner
-    ? (state.winner === me ? "🏆 你赢了！" : "😅 对手赢了")
+    ? (state.pve ? (state.winner === "boss" ? "👹 魔王赢了，再试一次！" : "🏆 打倒魔王了！")
+       : state.winner === me ? "🏆 你赢了！" : "😅 对手赢了")
     : selected
       ? "👉 点一个闪红框的目标！（再点一次取消）"
       : state.turn === me
@@ -1370,8 +1454,11 @@ function aiDecide() {
 
 /* ---------- buttons ---------- */
 $("btn-join-toggle").onclick = () => $("join-box").classList.toggle("hidden");
-$("btn-create").onclick = () =>
+$("btn-create").onclick = () => { pveMode = false;
+  enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true); };
+$("btn-pve").onclick = () => { pveMode = true;
   enterRoom(String(1000 + Math.floor(Math.random() * 9000)), true);
+  $("lobby-status").textContent = "👹 双人打魔王：等队友扫码加入…"; };
 $("btn-join").onclick = () => {
   const code = $("input-code").value.trim();
   if (code.length === 4) enterRoom(code, false);
@@ -1410,7 +1497,7 @@ setInterval(() => {
 const params = new URLSearchParams(location.search);
 if (params.get("room")) enterRoom(params.get("room"), false);
 // test hook (read/write engine state for automated rule tests)
-window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostHeroPower, hostEndTurn, CARDS, aiDecide };
+window.__CD = { get state() { return state; }, hostPlayCard, hostAttack, hostHeroPower, hostEndTurn, CARDS, aiDecide, hostStartGame, setPve: v => { pveMode = v; } };
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body>
