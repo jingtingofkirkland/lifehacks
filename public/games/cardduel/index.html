@@ -1370,7 +1370,37 @@ function startLocal(mode) {
   selected = null;
   hostStartGame();
 }
+function allyAiStep() { // PvE: AI托管 plays the guest seat until a real guest joins
+  if (!state || !state.pve || state.turn !== "guest" || state.winner || peerHere) return;
+  const role = "guest";
+  const hand = state.hands[role];
+  for (let i = 0; i < hand.length; i++) {
+    const def = CARDS[hand[i]];
+    if ((def.cost || 0) > state.energy[role]) continue;
+    if (def.kind === "minion" && state.board[role].every(m => m)) continue;
+    if (def.kind === "aoe" && !state.board.boss.some(m => m)) continue;
+    let tgt = null;
+    if (def.target === "any" || def.target === "opp_hero") tgt = { side: "hero", role: "boss" };
+    else if (def.target === "opp_minion" || def.target === "any_minion") {
+      const bi = state.board.boss.findIndex(m => m); if (bi < 0) continue;
+      tgt = { side: "minion", role: "boss", index: bi };
+    } else if (def.target === "friendly") tgt = { side: "hero", role };
+    hostPlayCard(role, i, tgt);
+    setTimeout(allyAiStep, 800); return;
+  }
+  const atkIdx = state.board[role].findIndex(m => m && m.canAttack);
+  if (atkIdx >= 0) {
+    const ti = state.board.boss.findIndex(x => x && x.taunt);
+    hostAttack(role, { side: "minion", index: atkIdx },
+      ti >= 0 ? { side: "minion", role: "boss", index: ti } : { side: "hero", role: "boss" });
+    setTimeout(allyAiStep, 800); return;
+  }
+  setTimeout(() => { if (!peerHere) hostEndTurn("guest"); }, 600);
+}
 function maybeAiTurn() {
+  if (state && state.pve && isHost && !peerHere && state.turn === "guest" && !state.winner) {
+    setTimeout(allyAiStep, 900); return;
+  }
   if (localMode !== "ai" || !state || state.turn !== "guest" || state.winner) return;
   const step = () => {
     if (!state || state.turn !== "guest" || state.winner) return;
