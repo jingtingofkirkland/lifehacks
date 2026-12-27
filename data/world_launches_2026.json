@@ -3331,5 +3331,38 @@
       "country": "China",
       "info": "CASC"
     }
+  },
+  {
+    "flight": 304,
+    "time": "26 December 22:28:02 ",
+    "rocket": "Falcon 9 Block 5",
+    "mission": "Starlink Group 15-21",
+    "site": "Vandenberg SLC-4E",
+    "org": {
+      "country": "United States",
+      "info": "SpaceX"
+    }
+  },
+  {
+    "flight": 305,
+    "time": "27 December 00:51:00",
+    "rocket": "Jielong 3",
+    "mission": "Y14",
+    "site": "Haiyang Oriental Spaceport",
+    "org": {
+      "country": "China",
+      "info": "China Rocket"
+    }
+  },
+  {
+    "flight": 306,
+    "time": "27 December 13:56:35",
+    "rocket": "Electron",
+    "mission": "",
+    "site": "Mahia LC-1A",
+    "org": {
+      "country": "United States",
+      "info": "Rocket Lab"
+    }
   }
 ]
