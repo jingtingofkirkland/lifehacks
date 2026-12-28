@@ -127,7 +127,7 @@
       <div id="event-overlay" style="display:none;position:absolute;inset:0;z-index:51;pointer-events:none;align-items:center;justify-content:center"><div id="event-card" style="background:#fff;border-radius:24px;box-shadow:0 16px 36px rgba(0,0,0,.5);padding:18px 26px;text-align:center;color:#1e293b;max-width:80%"></div></div>
       <div id="hud">
         <div class="players" id="players"></div>
-        <div style="display:flex;gap:8px;align-items:center"><div class="status" id="status" style="flex:1"></div><button id="btn-auto" style="flex:0 0 auto;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer">🤖 托管</button></div>
+        <div style="display:flex;gap:8px;align-items:center"><div class="status" id="status" style="flex:1;min-width:0"></div><button id="btn-auto" style="pointer-events:auto;white-space:nowrap;flex:0 0 auto;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer">🤖 托管</button></div>
       </div>
     </div>
     <div style="display:flex;gap:10px;align-items:stretch">
@@ -742,6 +742,14 @@ function maybeAi() {
         ? affordable[Math.floor(Math.random() * affordable.length)] : null);
       if (state && state.phase === "shop" && state.pending && state.pending.seat === p.seat) maybeAi();
     }, 900);
+  }
+  else if (state.phase === "dir") {
+    setTimeout(() => {
+      if (!localMode && p.seat === 1 && !p.auto) return;
+      if (!state.pending || !state.pending.options) return;
+      const opts = state.pending.options;
+      hostChooseDir(p.seat, opts[Math.floor(Math.random() * opts.length)]);
+    }, 800);
   }
   else if (state.phase === "buy" || state.phase === "build" || state.phase === "fork") {
     setTimeout(() => {
@@ -1609,7 +1617,7 @@ $("btn-auto").onclick = () => {
   if (localMode || isHost) { const me = state.players[mySeat]; me.auto = !me.auto;
     logLine(me.name + (me.auto ? " 开启托管，AI 临时接管" : " 取消托管，自己操作"));
     broadcast(); render(); maybeAi(); }
-  else transport.send({ type: "auto", seat: mySeat });
+  else { $("btn-auto").textContent = "🤖 切换中…"; transport.send({ type: "auto", seat: mySeat }); }
 };
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
 try { if (localStorage.getItem("richmanSave")) $("btn-continue").classList.remove("hidden"); } catch (e) {}
