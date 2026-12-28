@@ -127,7 +127,7 @@
       <div id="event-overlay" style="display:none;position:absolute;inset:0;z-index:51;pointer-events:none;align-items:center;justify-content:center"><div id="event-card" style="background:#fff;border-radius:24px;box-shadow:0 16px 36px rgba(0,0,0,.5);padding:18px 26px;text-align:center;color:#1e293b;max-width:80%"></div></div>
       <div id="hud">
         <div class="players" id="players"></div>
-        <div style="display:flex;gap:8px;align-items:center"><div class="status" id="status" style="flex:1"></div><button id="btn-auto" style="flex:0 0 auto;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer">🤖 托管</button></div>
+        <div style="display:flex;gap:8px;align-items:center"><div class="status" id="status" style="flex:1;min-width:0"></div><button id="btn-auto" style="pointer-events:auto;white-space:nowrap;flex:0 0 auto;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:14px;background:rgba(255,255,255,.18);color:#fff;cursor:pointer">🤖 托管</button></div>
       </div>
     </div>
     <div style="display:flex;gap:10px;align-items:stretch">
@@ -633,8 +633,10 @@ function hostShopBuy(seat, cardId) {
     const price = SHOP_PRICES[cardId];
     if ((p.coupons || 0) >= price) {
       p.coupons -= price; p.cards.push(cardId);
-      logLine("🏪 " + p.name + " 用 " + price + " 点券买了 " + CARDS[cardId].icon + CARDS[cardId].name);
-    } else { logLine("🎟️ " + p.name + " 点券不够买 " + CARDS[cardId].name); broadcast(); return; } // cannot afford: stay in shop, do not end turn
+      state.pending.bought = (state.pending.bought || 0) + 1;
+      logLine("🏪 " + p.name + " 用 " + price + " 点券买了 " + CARDS[cardId].icon + CARDS[cardId].name + "（还剩 " + p.coupons + " 点券，可继续买）");
+    } else { logLine("🎟️ " + p.name + " 点券不够买 " + CARDS[cardId].name); }
+    broadcast(); return; // multi-buy: shop stays open until the player taps 买完了
   }
   state.pending = null; state.phase = "moving";
   broadcast();
@@ -735,9 +737,19 @@ function maybeAi() {
     setTimeout(() => {
       if (!localMode && p.seat === 1 && !p.auto) return;
       const affordable = Object.keys(SHOP_PRICES).filter(id => (p.coupons || 0) >= SHOP_PRICES[id]);
-      hostShopBuy(p.seat, affordable.length && Math.random() < 0.8
+      const bought = (state.pending && state.pending.bought) || 0;
+      hostShopBuy(p.seat, affordable.length && bought < 2 && Math.random() < 0.8
         ? affordable[Math.floor(Math.random() * affordable.length)] : null);
+      if (state && state.phase === "shop" && state.pending && state.pending.seat === p.seat) maybeAi();
     }, 900);
+  }
+  else if (state.phase === "dir") {
+    setTimeout(() => {
+      if (!localMode && p.seat === 1 && !p.auto) return;
+      if (!state.pending || !state.pending.options) return;
+      const opts = state.pending.options;
+      hostChooseDir(p.seat, opts[Math.floor(Math.random() * opts.length)]);
+    }, 800);
   }
   else if (state.phase === "buy" || state.phase === "build" || state.phase === "fork") {
     setTimeout(() => {
@@ -839,6 +851,8 @@ function doRoll(n) { sfx("dice");
   else transport.send({ type: "roll", seat: mySeat, diceCount: n || 1 });
 }
 let selectedCard = null;
+let placeNodes = null; // highlighted cells for roadblock/bomb tap-to-place
+function cancelPlace() { selectedCard = null; placeNodes = null; render(); }
 // long-press a card = tooltip explaining it; tap = use it
 let pressTimer = null, pressFired = false;
 function cardPress(e) {
@@ -862,18 +876,15 @@ function useCard(i) {
   if (needsTarget) {
     selectedCard = i;
     $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：点场景里的人选目标";
-    $("choice").innerHTML = '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
+    $("choice").innerHTML = '<button class="big ghost" onclick="cancelPlace()">取消</button>';
     return;
   }
   if (id === "bomb" || id === "roadblock") {
     selectedCard = i;
     const me = state.players[mySeat];
-    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：放在附近哪一格？";
-    const near = nearbyNodes(me.pos, 3).slice(0, 10);
-    $("choice").innerHTML = near.map(n =>
-      '<button class="big ghost" style="font-size:14px;padding:10px" onclick="pickRemote(' + n + ')">' +
-      TILES[n].name + "</button>"
-    ).join("") + '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
+    placeNodes = nearbyNodes(me.pos, 3); // tap-to-place: highlighted cells in the scene
+    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：点场景里高亮的格子，点哪格就放哪格";
+    $("choice").innerHTML = '<button class="big ghost" onclick="cancelPlace()">取消，不放了</button>';
     return;
   }
   if (id === "remote") {
@@ -881,7 +892,7 @@ function useCard(i) {
     $("status").textContent = "🎛️ 遥控骰子：指定走几步？";
     $("choice").innerHTML = [1,2,3,4,5,6].map(n =>
       '<button class="big" style="flex:1;padding:14px 0" onclick="pickRemote(' + n + ')">' + n + '</button>'
-    ).join("") + '<button class="big ghost" onclick="selectedCard=null;render()">取消</button>';
+    ).join("") + '<button class="big ghost" onclick="cancelPlace()">取消</button>';
     return;
   }
   let diceVal = 6;
@@ -900,7 +911,7 @@ function nearbyNodes(start, depth) {
   return out;
 }
 function pickRemote(n) {
-  const i = selectedCard; selectedCard = null;
+  const i = selectedCard; selectedCard = null; placeNodes = null;
   if (i === null) return;
   const isRemote = state.players[mySeat].cards[i] === "remote";
   if (localMode || isHost) hostUseCard(mySeat, i, n);
@@ -1009,7 +1020,7 @@ function render() {
     }).join("");
   } else if (state.phase === "shop" && state.pending && state.pending.seat === mySeat) {
     const me = state.players[mySeat];
-    $("status").textContent = "🏪 道具屋：你有 " + (me.coupons || 0) + " 点券，选一张卡买";
+    $("status").textContent = "🏪 道具屋：你有 " + (me.coupons || 0) + " 点券，点券够可以连买多张，买完点下面「买完了」";
     choice.innerHTML = '<div style="display:flex;gap:10px;overflow-x:auto;padding:6px 2px">' +
       Object.keys(SHOP_PRICES).map(id =>
         '<button onclick="shopBuy(\'' + id + '\')" ' +
@@ -1020,8 +1031,9 @@ function render() {
         ((me.coupons || 0) < SHOP_PRICES[id] ? "0.45" : "1") + '">' +
         '<div style="font-weight:900;font-size:15px">' + CARDS[id].name + '</div>' +
         '<div style="font-size:52px;line-height:1.25">' + CARDS[id].icon + '</div>' +
-        '<div style="font-size:13px;font-weight:900">🎟️ ' + SHOP_PRICES[id] + '</div></button>').join("") +
-      '</div><button class="big ghost" onclick="shopBuy(null)">不买了</button>';
+        '<div style="font-size:13px;font-weight:900">🎟️ ' + SHOP_PRICES[id] + '</div>' +
+        '<div style="font-size:11px;font-weight:700;color:#92400e">已有 ' + me.cards.filter(c => c === id).length + ' 张</div></button>').join("") +
+      '</div><button class="big ghost" style="flex:0 0 96px" onclick="shopBuy(null)">买完了<br>离开道具屋</button>';
   } else if (state.pending && state.pending.seat === mySeat) {
     const tile = TILES[state.pending.tile];
     const isBuy = state.phase === "buy", isFork = state.phase === "fork";
@@ -1117,16 +1129,26 @@ function init3d() {
   isoCanvas.addEventListener("pointerdown", e => { downAt = { x: e.clientX, y: e.clientY }; });
   const end = e => { pts.delete(e.pointerId); if (!pts.size) { last = null; pinch = 0; }
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 12 &&
-        selectedCard !== null && state && ["turtle","trap","dog"].includes(state.players[mySeat].cards[selectedCard])) {
+        selectedCard !== null && state) {
+      const cardId = state.players[mySeat].cards[selectedCard];
       const r = isoCanvas.getBoundingClientRect();
       const wx = isoCam.x + (e.clientX - r.left - r.width / 2) / isoCam.zoom;
       const wy = isoCam.y + (e.clientY - r.top - r.height / 2) / isoCam.zoom;
-      let best = -1, bd = 90;
-      state.players.forEach((pl, i) => { if (pl.bankrupt) return;
-        const pw = isoPawns[i]; if (pw.x === null) return;
-        const d = Math.hypot(pw.x - wx, pw.y - 30 - wy);
-        if (d < bd) { bd = d; best = i; } });
-      if (best >= 0) pickTarget(best);
+      if (["turtle","trap","dog"].includes(cardId)) {
+        let best = -1, bd = 90;
+        state.players.forEach((pl, i) => { if (pl.bankrupt) return;
+          const pw = isoPawns[i]; if (pw.x === null) return;
+          const d = Math.hypot(pw.x - wx, pw.y - 30 - wy);
+          if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) pickTarget(best);
+      } else if ((cardId === "roadblock" || cardId === "bomb") && placeNodes) {
+        let best = -1, bd = 30; // nearest highlighted cell only; taps elsewhere place nothing
+        placeNodes.forEach(n => { const c = isoXY(TILES[n].col, TILES[n].row);
+          const d = Math.hypot(c.x - wx, (c.y - wy) * 2);
+          if (d < bd) { bd = d; best = n; } });
+        if (best >= 0) pickRemote(best);
+        else $("status").textContent = CARDS[cardId].icon + " 点高亮的格子放，点哪格放哪格（或点下面取消）";
+      }
     }
     downAt = null; };
   isoCanvas.addEventListener("pointerup", end);
@@ -1483,6 +1505,17 @@ function drawIso() {
       g.fillText(tile.type === "coupon" ? tile.amount : tile.name, x, y + 11);
     }
   });
+  // tap-to-place highlights (roadblock/bomb): pulsing diamonds on reachable cells
+  if (placeNodes && selectedCard !== null && state) {
+    const cardId = state.players[mySeat].cards[selectedCard];
+    const pulse = 0.55 + 0.35 * Math.sin(Date.now() / 220);
+    placeNodes.forEach(n => { const c = isoXY(TILES[n].col, TILES[n].row);
+      diamond(g, c.x, c.y, TW + 10, TH + 8);
+      g.fillStyle = "rgba(250,204,21," + pulse + ")"; g.fill();
+      g.lineWidth = 3; g.strokeStyle = "#dc2626"; g.stroke(); g.lineWidth = 1;
+      g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(cardId === "bomb" ? "💣" : "🚧", c.x, c.y - 2); });
+  }
   // roaming tax man standing on his tile
   if (state && state.taxMan !== undefined && TILES[state.taxMan]) {
     const tt = TILES[state.taxMan], tp = isoXY(tt.col, tt.row);
@@ -1584,7 +1617,7 @@ $("btn-auto").onclick = () => {
   if (localMode || isHost) { const me = state.players[mySeat]; me.auto = !me.auto;
     logLine(me.name + (me.auto ? " 开启托管，AI 临时接管" : " 取消托管，自己操作"));
     broadcast(); render(); maybeAi(); }
-  else transport.send({ type: "auto", seat: mySeat });
+  else { $("btn-auto").textContent = "🤖 切换中…"; transport.send({ type: "auto", seat: mySeat }); }
 };
 $("btn-solo").onclick = () => { localMode = true; mySeat = 0; newGame([0]); maybeAi(); };
 try { if (localStorage.getItem("richmanSave")) $("btn-continue").classList.remove("hidden"); } catch (e) {}
