@@ -1003,7 +1003,7 @@ function playSpellFx(me) {
   }
   const fromEl = elFor(fx.role, "hero", null, me);
   let toEl = fx.toSide === "board"
-    ? $(fx.toRole === me ? "board-me" : "board-opp")
+    ? $(fx.toRole === "boss" ? "board-boss" : fx.toRole === me ? "board-me" : "board-opp")
     : elFor(fx.toRole, fx.toSide, fx.toIndex, me);
   if (!fromEl || !toEl) return;
   const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
@@ -1041,12 +1041,17 @@ function playShowFx(me) {
   if (lp.role === me) return; // only show opponent's card
   const def = CARDS[lp.cardId];
   const box = $("play-show");
-  box.innerHTML = '<div class="who">对手出了</div><div class="icon">' + iconHtml(lp.cardId) + '</div>' +
+  box.innerHTML = '<div class="who">' + (state.pve ? "队友出了" : "对手出了") + '</div><div class="icon">' + iconHtml(lp.cardId) + '</div>' +
     '<div class="name">' + def.name + '</div><div class="desc">' + def.desc + '</div>';
   box.classList.add("show");
   setTimeout(() => box.classList.remove("show"), 1400);
 }
 function elFor(role, side, index, me) {
+  if (role === "boss") { // PvE: boss has its own panel/board, not the opponent slot
+    if (side === "hero") return $("boss-panel");
+    const bb = $("board-boss");
+    return bb ? bb.children[index] : null;
+  }
   if (side === "hero") return $(role === me ? "hero-me" : "hero-opp");
   const board = $(role === me ? "board-me" : "board-opp");
   return board ? board.children[index] : null;
@@ -1309,9 +1314,12 @@ function render() {
       '<div style="font-size:10px">' + CARDS[state.lastPlay.cardId].name + "</div>";
   const wo = $("win-overlay");
   if (state.winner) {
-    $("win-icon").textContent = state.winner === me ? "🏆" : "😅";
-    $("win-text").textContent = state.winner === me ? "你赢了！" : "对手赢了";
-    wo.classList.add("show"); if (state.winner === me && !window.__scored) { window.__scored = true; submitScore("cardduel", 100 + Math.max(0, state.hp[me])); }
+    const iWon = state.pve ? state.winner !== "boss" : state.winner === me; // PvE: both players win together
+    $("win-icon").textContent = state.pve && state.winner === "boss" ? "👹" : iWon ? "🏆" : "😅";
+    $("win-text").textContent = state.pve
+      ? (state.winner === "boss" ? "魔王赢了，再试一次！" : "打倒魔王了！双人合作获胜！")
+      : iWon ? "你赢了！" : "对手赢了";
+    wo.classList.add("show"); if (iWon && !window.__scored) { window.__scored = true; submitScore("cardduel", 100 + Math.max(0, state.hp[me])); }
   } else wo.classList.remove("show");
   const logBox = $("log");
   logBox.innerHTML = state.log.map(l => "<div>" + l + "</div>").join("");
