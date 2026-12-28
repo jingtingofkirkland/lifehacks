@@ -485,7 +485,7 @@ function hostStartGame() {
             turn: "host", winner: null, log: [], lastHit: null, lastPlay: null, lastFx: null,
             pve: !!pveMode, round: 1 };
   if (state.pve) { state.hp.boss = 100; state.shield.host = 5; state.shield.guest = 5; state.shield.boss = 0;
-    state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; state.bossMana = 1; }
+    state.board.boss = [null, null, null, null]; state.classes.boss = "boss"; state.bossMana = 3; }
   drawCards("host", 4);
   drawCards("guest", 5); // second player gets +1 card
   logLine("host", state.pve ? "👹 双人打魔王！魔王 100 血，你们各有 5 护盾，你们是强力卡组，两人轮流打它" : "游戏开始，各发 4 张，房主先手");
@@ -854,18 +854,35 @@ function bossAct() {
     else tgt = { side: "hero", role: heroes[Math.floor(R() * heroes.length)] };
     state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "minion",
       fromIndex: state.board.boss.indexOf(m), toRole: tgt.role, toSide: tgt.side, toIndex: tgt.index, dmg: m.atk };
+    const retaliation = tgt.side === "minion" && state.board[tgt.role][tgt.index]
+      ? state.board[tgt.role][tgt.index].atk : 0;
     applyTargetDamage("boss", tgt, m.atk);
-    if (tgt.side === "minion") damageMinion("boss", state.board.boss.indexOf(m), tgt.m ? 0 : 0);
+    if (retaliation) damageMinion("boss", state.board.boss.indexOf(m), retaliation);
     logLine("host", "👹 " + CARDS[m.cardId].name + " 攻击造成 " + m.atk + " 点");
   });
   if (state.winner) return;
-  state.bossMana = Math.min(10, (state.bossMana || 1) + 1); // boss crystals grow like players
+  state.bossMana = Math.min(10, (state.bossMana || 3) + 2); // boss crystals grow fast: no dummy turns
   let mana = state.bossMana;
-  const roll = R();
   const empty = state.board.boss.findIndex(m => !m);
-  if (roll < 0.38 && empty >= 0 && mana >= 4) { mana -= 4;
+  const bossMinions = state.board.boss.filter(m => m).length;
+  const playerMinions = ["host", "guest"].reduce((n, r) => n + state.board[r].filter(m => m).length, 0);
+  // pick among sensible affordable actions; empty board always summons first
+  const acts = [];
+  if (empty >= 0 && mana >= 3) acts.push(["summon", bossMinions === 0 ? 100 : 45]);
+  if (mana >= 4 && playerMinions >= 2) acts.push(["aoe", 30]);
+  if (mana >= 3) acts.push(["smash", 25]);
+  if (mana >= 3 && state.hp.boss < 70) acts.push(["heal", 15]);
+  if (mana >= 2 && bossMinions >= 2) acts.push(["buff", 20]);
+  let act = null;
+  if (bossMinions === 0 && empty >= 0 && mana >= 3) act = "summon"; // empty board: always summon, never a dummy
+  else if (acts.length) {
+    let roll = R() * acts.reduce((n, a) => n + a[1], 0);
+    for (const [name, w] of acts) { if ((roll -= w) <= 0) { act = name; break; } }
+    act = act || acts[acts.length - 1][0];
+  }
+  if (act === "summon") { mana -= 3;
     const pool = [["ogre", 5, 6], ["yeti", 4, 5], ["knight", 3, 5], ["azure", 4, 4], ["cleric", 3, 4]];
-    const n = state.round >= 3 && R() < 0.65 ? 2 : 1;
+    const n = state.round >= 6 || (state.round >= 3 && R() < 0.65) ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const e = state.board.boss.findIndex(m => !m); if (e < 0) break;
       const c = pool[Math.floor(R() * pool.length)];
@@ -875,13 +892,13 @@ function bossAct() {
       logLine("host", "👹 魔王召唤 " + (elite ? "⭐精英" : "") + CARDS[c[0]].icon + CARDS[c[0]].name +
         " " + state.board.boss[e].atk + "/" + state.board.boss[e].hp + (elite ? "（打倒有奖励卡！）" : ""));
     }
-  } else if (roll < 0.62 && mana >= 5) { mana -= 5;
+  } else if (act === "aoe") { mana -= 4;
     const dmg = 2 + Math.floor(R() * 3) + (state.round >= 6 ? 1 : 0);
     ["host", "guest"].forEach(r => { if (state.hp[r] > 0) {
       for (let i = 3; i >= 0; i--) if (state.board[r][i]) damageMinion(r, i, dmg);
       damageHero(r, Math.ceil(dmg / 2)); } });
     logLine("host", "🌋 魔王全屏 AOE！随从各掉 " + dmg + " 血，英雄各掉 " + Math.ceil(dmg / 2));
-  } else if (roll < 0.82 && mana >= 4) { mana -= 4;
+  } else if (act === "smash") { mana -= 3;
     const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
     const tgt = heroes[Math.floor(R() * heroes.length)];
     const dmg = 5 + Math.floor(R() * 4) + (state.round >= 6 ? 2 : 0) + (state.round >= 9 ? 3 : 0);
@@ -889,10 +906,10 @@ function bossAct() {
       toRole: tgt, toSide: "hero", dmg };
     damageHero(tgt, dmg);
     logLine("host", "💥 魔王重击" + (tgt === "host" ? "房主" : "客人") + " " + dmg + " 点！");
-  } else if (roll < 0.92 && mana >= 3) { mana -= 3;
+  } else if (act === "heal") { mana -= 3;
     state.hp.boss = Math.min(100, state.hp.boss + 4); state.shield.boss += 3;
-    logLine("host", "👹 魔王回血 5 并获得 3 护盾");
-  } else if (mana >= 3 && state.board.boss.some(m => m)) { mana -= 3;
+    logLine("host", "👹 魔王回血 4 并获得 3 护盾");
+  } else if (act === "buff") { mana -= 2;
     state.board.boss.forEach(m => { if (m) { m.atk += 1; m.hp += 1; m.maxHp += 1; } });
     logLine("host", "👹 魔王怒吼：全部随从 +1/+1");
   } else {
