@@ -564,19 +564,28 @@ function landOn(p) {
   if (tile.type === "land") {
     const owner = state.owners[p.pos];
     if (p.god === "land" && owner !== p.seat) {
+      // settle in order, each with its own event popup: rent first, then seizure
+      const seize = () => {
+        state.owners[p.pos] = p.seat; state.houses[p.pos] = state.houses[p.pos] || 0;
+        logLine("🙏 土地公霸占 " + tile.name + "，免费归 " + p.name + "！");
+        setEvent("🙏", "土地公霸占", tile.name + " 免费归 " + p.name);
+        broadcast(); setTimeout(nextTurn, 1600);
+      };
       if (owner !== undefined && state.players[owner].jail > 0) {
         logLine("🚔 " + state.players[owner].name + (state.players[owner].hospital ? " 在医院" : " 在监狱") + "，收不了过路费");
-      } else if (owner !== undefined) {
+        seize(); return;
+      }
+      if (owner !== undefined) {
         const mult2 = synergyMult(p.pos);
         const rent2 = Math.round(rentOf(tile, state.houses[p.pos] || 0) * mult2 * inflation());
         logLine("💸 " + p.name + " 先付过路费 $" + rent2 + " 给 " + state.players[owner].name);
+        setEvent("💸", "先付过路费", p.name + " 付 $" + rent2 + " 给 " + state.players[owner].name);
         pay(p, rent2, state.players[owner]);
-        if (p.bankrupt) { broadcast(); setTimeout(nextTurn, 1700); return; } // bankrupt paying rent: no seizure
+        broadcast();
+        if (p.bankrupt) { setTimeout(nextTurn, 1700); return; } // bankrupt paying rent: no seizure
+        setTimeout(seize, 1500); return; // rent popup first, seizure popup second
       }
-      state.owners[p.pos] = p.seat; state.houses[p.pos] = state.houses[p.pos] || 0;
-      logLine("🙏 土地公霸占 " + tile.name + "，免费归 " + p.name + "！");
-      setEvent("🙏", "土地公霸占", tile.name + " 免费归 " + p.name);
-      broadcast(); setTimeout(nextTurn, 1700); return;
+      seize(); return;
     }
     if (owner === undefined) {
       if (p.money >= tile.price) {
@@ -901,8 +910,8 @@ function useCard(i) {
   if (id === "bomb" || id === "roadblock") {
     selectedCard = i;
     const me = state.players[mySeat];
-    placeNodes = nearbyNodes(me.pos, 3); // tap-to-place: highlighted cells in the scene
-    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：点场景里高亮的格子，点哪格就放哪格";
+    placeNodes = TILES.map((t, i) => i); // tap-to-place: anywhere visible on the map
+    $("status").textContent = CARDS[id].icon + " " + CARDS[id].name + "：地图上能看到的格子都能放，点哪格就放哪格（可拖动地图找位置）";
     $("choice").innerHTML = '<button class="big ghost" onclick="cancelPlace()">取消，不放了</button>';
     return;
   }
@@ -1161,12 +1170,12 @@ function init3d() {
           if (d < bd) { bd = d; best = i; } });
         if (best >= 0) pickTarget(best);
       } else if ((cardId === "roadblock" || cardId === "bomb") && placeNodes) {
-        let best = -1, bd = 30; // nearest highlighted cell only; taps elsewhere place nothing
+        let best = -1, bd = 48; // nearest visible cell; snap to it
         placeNodes.forEach(n => { const c = isoXY(TILES[n].col, TILES[n].row);
           const d = Math.hypot(c.x - wx, (c.y - wy) * 2);
           if (d < bd) { bd = d; best = n; } });
         if (best >= 0) pickRemote(best);
-        else $("status").textContent = CARDS[cardId].icon + " 点高亮的格子放，点哪格放哪格（或点下面取消）";
+        else $("status").textContent = CARDS[cardId].icon + " 点地图上的格子放，点哪格放哪格（或点下面取消）";
       }
     }
     downAt = null; };
@@ -1529,13 +1538,11 @@ function drawIso() {
   // tap-to-place highlights (roadblock/bomb): pulsing diamonds on reachable cells
   if (placeNodes && selectedCard !== null && state) {
     const cardId = state.players[mySeat].cards[selectedCard];
-    const pulse = 0.55 + 0.35 * Math.sin(Date.now() / 220);
+    const pulse = 0.30 + 0.18 * Math.sin(Date.now() / 220);
     placeNodes.forEach(n => { const c = isoXY(TILES[n].col, TILES[n].row);
-      diamond(g, c.x, c.y, TW + 10, TH + 8);
+      diamond(g, c.x, c.y, TW + 6, TH + 6);
       g.fillStyle = "rgba(250,204,21," + pulse + ")"; g.fill();
-      g.lineWidth = 3; g.strokeStyle = "#dc2626"; g.stroke(); g.lineWidth = 1;
-      g.font = "17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(cardId === "bomb" ? "💣" : "🚧", c.x, c.y - 2); });
+      g.lineWidth = 2; g.strokeStyle = "rgba(220,38,38,0.75)"; g.stroke(); g.lineWidth = 1; });
   }
   // roaming tax man standing on his tile
   if (state && state.taxMan !== undefined && TILES[state.taxMan]) {
