@@ -500,7 +500,7 @@ function landOn(p) {
     p.god = "land"; p.godTurns = 5;
     logLine("🙏 土地公上身 " + p.name + "（5回合免过路费）"); setEvent("🙏", "土地公上身", p.name + " 5回合免过路费");
     state.landGod = null; // only one land god: next spawns after this possession ends
-    broadcast(); setTimeout(nextTurn, 1700); return;
+    // fall through: the tile under the god still counts (seize/buy/build/rent)
   }
   if (state.wealthGod === p.pos && !state.players.some(pl => pl.god === "wealth")) {
     p.god = "wealth"; p.godTurns = 5;
@@ -510,7 +510,7 @@ function landOn(p) {
     logLine("🧧 福神上身 " + p.name + "，送随机卡 " + CARDS[gift].icon + CARDS[gift].name + "，盖房免费（5回合）");
     setEvent("🧧", "福神上身", "送 " + CARDS[gift].name + "，盖房免费");
     state.wealthGod = null; // only one wealth god at a time
-    broadcast(); setTimeout(nextTurn, 1700); return;
+    // fall through: the tile under the god still counts (buy/build/rent)
   }
   if (tile.type === "coupon") {
     p.coupons = (p.coupons || 0) + tile.amount;
@@ -1046,10 +1046,10 @@ function render() {
     } else {
     $("status").textContent = isFork ? "🔀 路口：走捷径前进6格，还是走大路？"
       : isBuy ? "买 " + tile.name + "（" + tile.tier + "）吗？$" + tile.price
-      : "在 " + tile.name + " 盖房吗？$" + houseCost(tile);
+      : "在 " + tile.name + " 盖房吗？" + (state.players[mySeat].god === "wealth" ? "🧧福神保佑免费" : "$" + houseCost(tile));
     choice.innerHTML =
       '<button class="big" onclick="doDecide(true)">' +
-      (isFork ? "🔀 走捷径！" : isBuy ? "🏠 买！($" + tile.price + ")" : "🔨 盖！($" + houseCost(tile) + ")") + "</button>" +
+      (isFork ? "🔀 走捷径！" : isBuy ? "🏠 买！($" + tile.price + ")" : "🔨 盖！" + (state.players[mySeat].god === "wealth" ? "（免费）" : "($" + houseCost(tile) + ")")) + "</button>" +
       '<button class="big ghost" onclick="doDecide(false)">' +
       (isFork ? "🛣️ 走大路" : "不要") + "</button>";
     }
