@@ -258,10 +258,10 @@ function attack(att,def,kind){
  if(mode==="room"&&att===me&&(!pve||!isHost))sendMsg({type:"attack",kind});
 }
 function checkPhase2(){if(!pve||boss.hp<=0)return;
- if(boss.hp<=100&&!boss.phase3){boss.phase3=true;boss.phase2=true;boss.flying=false;boss.vy=2;
+ if(boss.hp<=70&&!boss.phase3){boss.phase3=true;boss.phase2=true;boss.flying=false;boss.vy=2;
   floaters.push({x:450,y:150,t:"🔥 魔王最终阶段! 落地狂暴,更强更快!",c:"#f87171",life:110});
   sfx("ko");shake=16;return;}
- if(boss.hp<=200&&!boss.phase2){boss.phase2=true;boss.flying=true;
+ if(boss.hp<=260&&!boss.phase2){boss.phase2=true;boss.flying=true;
   floaters.push({x:450,y:150,t:"👹 魔王二阶段! 飞上天喷火球,跳起来打他!",c:"#f0abfc",life:110});
   sfx("ko");shake=12;}}
 function dealHit(att,def,dmg,kb,kind){
@@ -312,7 +312,7 @@ function stepFighter(f,opp,input){
   if(input.left)f.vx=-4.8;else if(input.right)f.vx=4.8;else if(f.grounded)f.vx*=.6;
   if(input.jump&&f.grounded){f.vy=-14.5;f.grounded=false;}
  }
- if(f.flying){f.y+=(GROUND-235+Math.sin(Date.now()/420)*16-f.y)*.06;f.vy=0;f.grounded=false;f.x+=f.vx;}
+ if(f.flying){f.y+=(GROUND-185+Math.sin(Date.now()/420)*13-f.y)*.06;f.vy=0;f.grounded=false;f.x+=f.vx;}
  else{f.vy+=0.75;f.x+=f.vx;f.y+=f.vy;
   if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.grounded=true;}}
  f.x=Math.max(45,Math.min(855,f.x));
@@ -345,7 +345,7 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
   if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.01)boss.tgt=alive2[Math.floor(Math.random()*alive2.length)];
   const dx2=boss.tgt.x-boss.x;
   if(Math.abs(dx2)>60)inp[dx2>0?"right":"left"]=true;
-  if(bossT<=0){bossT=52+Math.random()*30;boss.state="breath";boss.stateT=22;
+  if(bossT<=0){bossT=88+Math.random()*45;boss.state="breath";boss.stateT=22;
    const t=alive2[Math.floor(Math.random()*alive2.length)];
    projectiles.push({x:boss.x,y:boss.y-90,vx:(t.x-boss.x)/46,vy:5.2,owner:boss,target:t,dmg:9,kb:8,kind:"breath",big:true});
    floaters.push({x:boss.x,y:boss.y-300,t:"🔥",c:"#fb923c",life:30});sfx("special");}
