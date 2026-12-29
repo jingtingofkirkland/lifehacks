@@ -74,6 +74,7 @@ canvas{width:100%;display:block;background:#312e81;touch-action:none}
 <button class="big ghost" id="btn-land">📱 点我横屏全屏</button>
 <button class="big" id="btn-solo">🤖 单人 vs AI</button>
 <button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
+<button class="big" id="btn-pve" style="background:linear-gradient(180deg,#a855f7,#7c3aed)">👹 双人打魔王（合作）</button>
 <button class="big ghost" id="btn-join">🔑 加入房间</button>
 <div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
 <button class="big" id="btn-join-go">进入</button></div>
@@ -126,24 +127,25 @@ function replayFrame(now){if(REPLAY.lastFrame){const dt=now-REPLAY.lastFrame;REP
   me:{x:Math.round(me.x),y:Math.round(me.y),hp:me.hp,state:me.state},foe:{x:Math.round(foe.x),y:Math.round(foe.y),hp:foe.hp,state:foe.state}});}}
  REPLAY.lastFrame=now;}
 
-let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdown=0,combo={n:0,t:0,who:""},aiOff=false;
+let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdown=0,combo={n:0,t:0,who:""},aiOff=false,pve=false,guestHere=false;
 const GROUND=380;
 function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<450?1:-1,hp:100,energy:30,burst:0,label,
  state:"idle",stateT:0,hitDone:false,grounded:true,blocking:false,dashT:0};}
-let me=mkFighter(220,"Z"),foe=mkFighter(680,"A");
+let me=mkFighter(220,"Z"),foe=mkFighter(680,"A"),boss=mkFighter(680,"👹");boss.hp=200;boss.energy=50;
+const myTarget=()=>pve?boss:foe;
 let projectiles=[],particles=[],floaters=[];
 const keys={};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;keys.left=keys.arrowleft;keys.right=keys.arrowright;keys.crouch=keys.arrowdown||keys.s;keys.jump=keys.arrowup;
  if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(e.key.toLowerCase()))e.preventDefault();
- if(e.key.toLowerCase()==="j")attack(me,foe,"punch");
- if(e.key.toLowerCase()==="k")attack(me,foe,"kick");
- if(e.key.toLowerCase()==="l")attack(me,foe,"special");
+ if(e.key.toLowerCase()==="j")attack(me,myTarget(),"punch");
+ if(e.key.toLowerCase()==="k")attack(me,myTarget(),"kick");
+ if(e.key.toLowerCase()==="l")attack(me,myTarget(),"special");
 });
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;keys.left=keys.arrowleft;keys.right=keys.arrowright;keys.crouch=keys.arrowdown||keys.s;keys.jump=keys.arrowup;});
 document.querySelectorAll(".pad-btn").forEach(b=>{
  const k=b.dataset.k;
  const on=e=>{e.preventDefault();keys[k]=true;
-   if(["punch","kick","special"].includes(k))attack(me,foe,k);};
+   if(["punch","kick","special"].includes(k))attack(me,myTarget(),k);};
  const off=e=>{e.preventDefault();keys[k]=false;};
  b.addEventListener("touchstart",on,{passive:false});b.addEventListener("touchend",off);
  b.addEventListener("mousedown",on);b.addEventListener("mouseup",off);b.addEventListener("mouseleave",off);});
@@ -210,7 +212,7 @@ function pushDir(d){const now=Date.now();
  inputBuf.push({d,t:now});inputBuf=inputBuf.filter(x=>now-x.t<1600).slice(-6);}
 let lastDirKey="";
 setInterval(()=>{if(!playing)return;
- const fwd=foe.x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
+ const fwd=myTarget().x>=me.x?"right":"left",back=fwd==="right"?"left":"right";
  const down=keys.crouch||keys.arrowdown||keys.s;
  let d="";if(down&&keys[fwd])d="DF";else if(down&&keys[back])d="DB";else if(down)d="D";
  else if(keys[fwd])d="F";else if(keys[back])d="B";
@@ -239,19 +241,20 @@ function attack(att,def,kind){
   else{if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}}
  else if(m.cost)att.energy-=m.cost;
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
- if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,dmg:m.dmg,kb:m.kb,kind});
+ if(kind==="special")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*9.5,owner:att,target:def,dmg:m.dmg,kb:m.kb,kind});
  if(kind==="whirl"){att.bird=Math.random()<0.25;att.vx=att.face*9;if(att.bird)floaters.push({x:att.x,y:att.y-300,t:"倒旋风!",c:"#f9a8d4",life:50});floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
- if(mode==="room"&&att===me)sendMsg({type:"attack",kind});
+ if(mode==="room"&&att===me&&(!pve||!isHost))sendMsg({type:"attack",kind});
 }
 function dealHit(att,def,dmg,kb,kind){
  if(over||def.state==="ko")return;
  const blocked=def.blocking&&def.grounded;
  const real=blocked?Math.max(1,Math.round(dmg*.15)):dmg;
- if(mode==="room"&&att===me){sendMsg({type:"hit",dmg:real,kb,blocked});}
- if(!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
+ if(pve&&!isHost&&def===boss)sendMsg({type:"bosshit",dmg:real,kb,blocked});
+ else if(mode==="room"&&att===me&&!pve){sendMsg({type:"hit",dmg:real,kb,blocked});}
+ if(pve?!(!isHost&&def===boss):!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
  def.vx=att.face*kb*(blocked?.4:1);
  if(!["special","whirl"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
- if(!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
+ if(pve||!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
  for(const f of [att,def])if(f.energy>=100&&f.burst<=0&&f.hp>0&&def.hp>0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("special");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
@@ -259,8 +262,11 @@ function dealHit(att,def,dmg,kb,kind){
  if(!blocked){const wasHit=def.state==="hit";def.state="hit";def.stateT=(MOVES[kind]&&MOVES[kind].stun)||18;
   if(wasHit&&combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
   combo.t=Date.now();}
- if(def.hp<=0){def.state="ko";over=true;sfx("ko");grunt("ko");$("btn-again").classList.remove("hidden");
-  if(mode==="room"&&att===me)sendMsg({type:"ko"});}
+ if(def.hp<=0){def.state="ko";sfx("ko");grunt("ko");
+  if(pve&&def!==boss){ // one player down: teammate fights on; both down = boss wins
+   if(me.hp<=0&&foe.hp<=0){over=true;$("btn-again").classList.remove("hidden");}}
+  else{over=true;$("btn-again").classList.remove("hidden");
+   if(mode==="room"&&att===me&&!pve)sendMsg({type:"ko"});}}
 }
 function stepFighter(f,opp,input){
  if(f.burst>0){f.burst--;f.energy=Math.max(0,f.burst/6);if(f.burst===0)f.energy=0;}
@@ -297,28 +303,70 @@ function aiInput(){
  if(projectiles.some(p=>p.owner===me&&Math.abs(p.x-foe.x)<135)&&Math.random()<.55)inp.block=true;
  return inp;
 }
+let bossT=0,mateT=0;
+function bossInput(){ // stronger than normal AI: faster reactions, more specials/whirl
+ bossT--;const inp={};
+ const alive=[me,foe].filter(f=>f.hp>0);
+ if(!alive.length)return inp;
+ if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.008)boss.tgt=alive[Math.floor(Math.random()*alive.length)]; // random target, switches sometimes
+ const tgt=boss.tgt;
+ const dx=tgt.x-boss.x;
+ if(Math.abs(dx)>115){if(dx>0)inp.right=true;else inp.left=true;
+  if(bossT<=0&&Math.random()<.3){bossT=35;inp.jump=true;}}
+ else if(bossT<=0){bossT=48+Math.random()*45;const r=Math.random();
+  if(r<.30)attack(boss,tgt,"punch");else if(r<.52)attack(boss,tgt,"kick");
+  else if(r<.74&&boss.energy>=10)attack(boss,tgt,"special");
+  else if(r<.88&&boss.energy>=15)attack(boss,tgt,"whirl");
+  else if(r<.93){inp.jump=true;setTimeout(()=>attack(boss,tgt,"kick"),160);}
+  else inp.block=true;}
+ if(projectiles.some(p=>p.target===boss&&Math.abs(p.x-boss.x)<140)&&Math.random()<.6)inp.block=true;
+ return inp;}
+function mateInput(){ // AI teammate when guest hasn't joined
+ mateT--;const inp={};if(foe.hp<=0||boss.hp<=0)return inp;
+ const dx=boss.x-foe.x;
+ if(Math.abs(dx)>105){if(dx>0)inp.right=true;else inp.left=true;}
+ else if(mateT<=0){mateT=70+Math.random()*60;const r=Math.random();
+  if(r<.4)attack(foe,boss,"punch");else if(r<.7)attack(foe,boss,"kick");
+  else if(foe.energy>=10)attack(foe,boss,"special");else inp.block=true;}
+ return inp;}
 function tick(){
  replayFrame(performance.now());
  if(!playing)return;
  if(countdown>0){countdown--;draw();requestAnimationFrame(tick);return;}
  if(hitstop>0){hitstop--;draw();requestAnimationFrame(tick);return;} // hitstop freeze frame
- if(recentCmd(["F","F"])&&me.state==="idle"&&me.grounded&&!me.dashCd){me.face=foe.x>=me.x?1:-1;me.dashT=12;me.vx=me.face*13;me.dashCd=40;inputBuf=[];sfx("kick");}
+ if(recentCmd(["F","F"])&&me.state==="idle"&&me.grounded&&!me.dashCd){me.face=myTarget().x>=me.x?1:-1;me.dashT=12;me.vx=me.face*13;me.dashCd=40;inputBuf=[];sfx("kick");}
  if(me.dashCd>0)me.dashCd--;
  const inp={left:keys.arrowleft||keys.left,right:keys.arrowright||keys.right,
   jump:keys.arrowup||keys.jump,
   crouch:keys.arrowdown||keys.s||keys.crouch,
-  block:(keys.arrowdown||keys.s||keys.crouch)&&((foe.x>me.x&&keys.left)||(foe.x<me.x&&keys.right))};
- if(pendingAttack&&me.state==="idle"&&Date.now()-pendingAttack.t<350){const k=pendingAttack.kind;pendingAttack=null;attack(me,foe,k);}
+  block:(keys.arrowdown||keys.s||keys.crouch)&&((myTarget().x>me.x&&keys.left)||(myTarget().x<me.x&&keys.right))};
+ if(pendingAttack&&me.state==="idle"&&Date.now()-pendingAttack.t<350){const k=pendingAttack.kind;pendingAttack=null;attack(me,myTarget(),k);}
  else if(pendingAttack&&Date.now()-pendingAttack.t>=350)pendingAttack=null;
- stepFighter(me,foe,inp);
- if(mode==="solo"){const ai=aiOff?{}:aiInput();stepFighter(foe,me,ai);if(Math.abs(foe.vx)>2.6&&foe.state==="idle")foe.vx=Math.sign(foe.vx)*2.6;}
+ stepFighter(me,myTarget(),inp);
+ if(pve&&isHost){
+  if(guestHere){foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
+   if(foe.stateT>0){foe.stateT--;if(foe.stateT===0&&foe.state!=="ko")foe.state="idle";}
+   if(foe.state!=="ko")foe.face=boss.x>=foe.x?1:-1;
+   // guest melee hit detection on host
+   if(["punch","kick","whirl","sweep","lowpunch"].includes(foe.state)&&!foe.hitDone){
+    const m=MOVES[foe.state],dx=(boss.x-foe.x)*foe.face;
+    if(dx>-30&&dx<m.range&&Math.abs(boss.y-foe.y)<105){foe.hitDone=true;dealHit(foe,boss,m.dmg*(foe.dmgMul||1),m.kb,foe.state);}}}
+  else stepFighter(foe,boss,aiOff?{}:mateInput());
+  const bInp=aiOff?{}:bossInput();
+  stepFighter(boss,(boss.tgt&&boss.tgt.hp>0)?boss.tgt:me,bInp);
+  if(Math.abs(boss.vx)>3.4&&boss.state==="idle")boss.vx=Math.sign(boss.vx)*3.4; // boss faster than normal AI (2.6)
+ }else if(pve&&!isHost){
+  foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
+  boss.x+=(boss.tx-boss.x)*.45;boss.y+=(boss.ty-boss.y)*.45;
+  [foe,boss].forEach(f=>{if(f.stateT>0){f.stateT--;if(f.stateT===0&&f.state!=="ko")f.state="idle";}});
+ }else if(mode==="solo"){const ai=aiOff?{}:aiInput();stepFighter(foe,me,ai);if(Math.abs(foe.vx)>2.6&&foe.state==="idle")foe.vx=Math.sign(foe.vx)*2.6;}
  else{
   foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
   if(foe.stateT>0){foe.stateT--;if(foe.stateT===0&&foe.state!=="ko")foe.state="idle";}
   if(foe.state!=="ko")foe.face=me.x>=foe.x?1:-1;
  }
  projectiles=projectiles.filter(p=>{
-  p.x+=p.vx;const target=p.owner===me?foe:me;
+  p.x+=p.vx;const target=p.target||(p.owner===me?foe:me);
   if(Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
   return p.x>-40&&p.x<940;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
@@ -360,7 +408,7 @@ function drawFighter(f){
  else if(f.crouching)key="crouch";
  let img=(f.label==="A"?SPR_A_IMG[key]:SPR_IMG[key])||SPR_IMG.idle;
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);
- let sx=-f.face*2.75,sy=2.75;
+ const sc=f===boss?1.4:1;let sx=-f.face*2.75*sc,sy=2.75*sc;
  if(f.state==="whirl")sx*=Math.cos((30-f.stateT)*1.1);
  if(f.crouching||f.blocking||f.state==="sweep"||f.state==="lowpunch")sy*=0.62;
  ctx.scale(sx,sy);
@@ -391,7 +439,7 @@ function draw(){
  ctx.fillStyle="#f59e0b";ctx.fillRect(-10,GROUND,920,5);
  ctx.fillStyle="rgba(255,255,255,.14)";ctx.font="bold 64px sans-serif";ctx.textAlign="center";
  ctx.fillText("Z vs A",450,215);
- drawFighter(foe);drawFighter(me);
+ drawFighter(foe);if(pve)drawFighter(boss);drawFighter(me);
  projectiles.forEach(p=>{ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText("🔥",p.x,p.y+15);});
  particles.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6);});
  floaters.forEach(f=>{ctx.font="bold 24px sans-serif";ctx.textAlign="center";ctx.fillStyle=f.c;ctx.fillText(f.t,f.x,f.y);});
@@ -403,6 +451,9 @@ function draw(){
  bar(626,48,250,right.energy/100,"#38bdf8",true);
  ctx.font="bold 22px sans-serif";ctx.fillStyle="#fff";
  ctx.textAlign="left";ctx.fillText(left.label+" 血量 "+Math.ceil(left.hp)+" · 能量 "+Math.floor(left.energy),24,94);
+ if(pve){bar(250,104,400,boss.hp/200,boss.hp>60?"#a855f7":"#ef4444",false);
+  ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 20px sans-serif";
+  ctx.fillText("👹 魔王 血量 "+Math.ceil(boss.hp)+"/200",450,148);}
  ctx.textAlign="right";ctx.fillText("能量 "+Math.floor(right.energy)+" · 血量 "+Math.ceil(right.hp)+" "+right.label,876,94);
  if(combo.n>=2&&Date.now()-combo.t<1600){
   ctx.textAlign="center";ctx.font="bold 40px sans-serif";ctx.fillStyle="#fbbf24";
@@ -413,12 +464,14 @@ function draw(){
  if(over){ctx.textAlign="center";ctx.font="bold 72px sans-serif";ctx.fillStyle="#fbbf24";
   ctx.fillText("K.O.!",450,200);
   ctx.font="bold 34px sans-serif";ctx.fillStyle="#fff";
-  ctx.fillText((me.hp>0?me.label:foe.label)+" 获胜!",450,252);}
+  ctx.fillText(pve?(boss.hp<=0?"🏆 双人合作获胜!":"👹 魔王获胜,再试一次!"):(me.hp>0?me.label:foe.label)+" 获胜!",450,252);}
 }
 function startGame(){
  const myLabel=(mode==="solo"||isHost)?"Z":"A",foeLabel=myLabel==="Z"?"A":"Z";
- me=mkFighter((mode==="solo"||isHost)?220:680,myLabel);
- foe=mkFighter((mode==="solo"||isHost)?680:220,foeLabel);
+ if(pve){me=mkFighter(isHost?180:320,myLabel);foe=mkFighter(isHost?320:180,foeLabel);
+  boss=mkFighter(680,"👹");boss.hp=200;boss.energy=50;bossT=0;mateT=0;}
+ else{me=mkFighter((mode==="solo"||isHost)?220:680,myLabel);
+  foe=mkFighter((mode==="solo"||isHost)?680:220,foeLabel);}
  projectiles=[];particles=[];floaters=[];over=false;combo={n:0,t:0,who:""};
  $("screen-home").classList.add("hidden");$("screen-lobby").classList.add("hidden");
  $("screen-game").classList.remove("hidden");$("btn-again").classList.add("hidden");
@@ -429,8 +482,10 @@ function startGame(){
 let client=null,roomCode=null,retry=0,reconnectTimer=null;
 const myId=Math.random().toString(36).slice(2,8);
 function sendMsg(o){if(client&&client.readyState===1)client.send(JSON.stringify({...o,from:myId}));}
-setInterval(()=>{if(mode==="room"&&playing)
- sendMsg({type:"state",x:me.x,y:me.y,hp:me.hp,energy:me.energy,state:me.state,blocking:me.blocking,vx:me.vx,vy:me.vy,grounded:me.grounded});},50);
+setInterval(()=>{if(mode==="room"&&playing){
+ sendMsg({type:"state",x:me.x,y:me.y,hp:me.hp,energy:me.energy,state:me.state,blocking:me.blocking,vx:me.vx,vy:me.vy,grounded:me.grounded});
+ if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking});
+  sendMsg({type:"pvestate",host:pack(me),guest:pack(foe),boss:pack(boss),over});}}},50);
 function connectRoom(room){roomCode=room;openWs();}
 function openWs(){let ws;
  try{ws=new WebSocket("wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/fighter/"+encodeURIComponent(roomCode));}
@@ -441,12 +496,24 @@ function openWs(){let ws;
   if(m.type==="hello"||m.type==="hello-ack"){
    $("lobby-status").textContent=isHost?"朋友已加入!":"已连接,等房主开始…";
    if(isHost)$("btn-start").classList.remove("hidden");
-   if(m.type==="hello")sendMsg({type:"hello-ack"});}
-  else if(m.type==="start")startGame();
+   if(isHost)guestHere=true;
+   if(m.type==="hello")sendMsg({type:"hello-ack",pve});}
+  else if(m.type==="pvestate"&&pve&&!isHost){
+   const apply=(f,d)=>{if(!d)return;f.tx=d.x;f.ty=d.y;f.hp=d.hp;f.energy=d.energy;f.vx=d.vx;f.vy=d.vy;f.grounded=d.grounded;f.blocking=d.blocking;
+    if(d.state&&d.state!=="idle"&&f.state==="idle"){f.state=d.state;f.stateT=MOVES[d.state]?MOVES[d.state].dur:13;}
+    if(d.hp<=0)f.state="ko";};
+   apply(foe,m.host);apply(boss,m.boss);
+   if(m.guest){me.hp=m.guest.hp;if(me.hp<=0)me.state="ko";}
+   if(m.over&&!over){over=true;$("btn-again").classList.remove("hidden");}}
+  else if(m.type==="bosshit"&&pve&&isHost){boss.hp=Math.max(0,boss.hp-m.dmg);
+   floaters.push({x:boss.x,y:boss.y-300,t:"-"+m.dmg,c:"#f87171",life:45});
+   if(boss.hp<=0&&!over){boss.state="ko";over=true;sfx("ko");$("btn-again").classList.remove("hidden");}}
+  else if(m.type==="start"){if(typeof m.pve==="boolean")pve=m.pve;startGame();}
   else if(m.type==="state"){foe.tx=m.x;foe.ty=m.y;foe.energy=m.energy;foe.blocking=m.blocking;
    foe.vx=m.vx;foe.vy=m.vy;foe.grounded=m.grounded;
    if(m.state&&m.state!=="idle"&&foe.state==="idle"){foe.state=m.state;foe.stateT=MOVES[m.state]?MOVES[m.state].dur:13;}
-   if(typeof m.hp==="number")foe.hp=m.hp;}
+   if(typeof m.hp==="number"&&!pve)foe.hp=m.hp;}
+  else if(m.type==="attack"&&pve&&isHost){attack(foe,boss,m.kind);}
   else if(m.type==="attack"&&m.kind==="special")
    projectiles.push({x:foe.x+foe.face*65,y:foe.y-110,vx:foe.face*9.5,owner:foe,dmg:MOVES[m.kind].dmg,kb:MOVES[m.kind].kb,kind:m.kind});
   else if(m.type==="hit"){me.hp=Math.max(0,me.hp-m.dmg);me.energy=Math.min(100,me.energy+5);if(me.energy>=100&&me.burst<=0&&me.hp>0){me.burst=600;floaters.push({x:me.x,y:me.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});}me.vx=(foe.face||1)*(m.kb||6)*(m.blocked?.4:1);
@@ -471,17 +538,20 @@ const goLand=async()=>{try{
  if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape");
 }catch(e){alert("这个浏览器不让锁横屏，请手动转一下手机");}};
 $("btn-land").onclick=goLand;$("btn-land2").onclick=goLand;
-$("btn-solo").onclick=()=>{mode="solo";startGame();};
-$("btn-create").onclick=()=>{mode="room";isHost=true;
+$("btn-solo").onclick=()=>{mode="solo";pve=false;startGame();};
+$("btn-create").onclick=()=>{mode="room";isHost=true;pve=false;guestHere=false;
  const room=String(Math.floor(1000+Math.random()*9000));showLobby(room);connectRoom(room);};
 $("btn-join").onclick=()=>$("join-box").classList.toggle("hidden");
 $("btn-join-go").onclick=()=>{const room=$("join-code").value.trim();
  if(room.length===4){mode="room";isHost=false;showLobby(room);connectRoom(room);}};
-$("btn-start").onclick=()=>{sendMsg({type:"start"});startGame();};
-$("btn-again").onclick=()=>{if(mode==="room")sendMsg({type:"start"});startGame();};
+$("btn-pve").onclick=()=>{mode="room";isHost=true;pve=true;guestHere=false;
+ const room=String(Math.floor(1000+Math.random()*9000));showLobby(room);connectRoom(room);
+ $("btn-start").classList.remove("hidden");$("lobby-status").textContent="等朋友加入,或直接开始(AI队友托管)…";};
+$("btn-start").onclick=()=>{sendMsg({type:"start",pve});startGame();};
+$("btn-again").onclick=()=>{if(mode==="room")sendMsg({type:"start",pve});startGame();};
 const urlRoom=new URLSearchParams(location.search).get("room");
 if(urlRoom){mode="room";isHost=false;showLobby(urlRoom);connectRoom(urlRoom);}
-window.__FIGHT={get me(){return me;},get foe(){return foe;},get combo(){return combo;},get countdown(){return countdown;},get over(){return over;},get projectiles(){return projectiles;},setCountdown:v=>countdown=v,setAI:v=>aiOff=!v,attack,startGame,replay:REPLAY,log:()=>JSON.parse(localStorage.getItem("fighter-replay-log")||"null")};
+window.__FIGHT={get me(){return me;},get foe(){return foe;},get boss(){return boss;},get pve(){return pve;},setPve:v=>{pve=v;mode="room";isHost=true;},get combo(){return combo;},get countdown(){return countdown;},get over(){return over;},get projectiles(){return projectiles;},setCountdown:v=>countdown=v,setAI:v=>aiOff=!v,attack,startGame,replay:REPLAY,log:()=>JSON.parse(localStorage.getItem("fighter-replay-log")||"null")};
 </script>
 <script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
 </body></html>
