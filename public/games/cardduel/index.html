@@ -886,8 +886,8 @@ function bossAct() {
     for (let k = 0; k < n; k++) {
       const e = state.board.boss.findIndex(m => !m); if (e < 0) break;
       const c = pool[Math.floor(R() * pool.length)];
-      const elite = Math.random() < 0.45;
-      state.board.boss[e] = { cardId: c[0], atk: c[1] + (elite ? 1 : 0), hp: c[2] + (elite ? 2 : 0),
+      const elite = Math.random() < 0.3; // only some monsters: +2/+2 elite is the only reward dropper
+      state.board.boss[e] = { cardId: c[0], atk: c[1] + (elite ? 2 : 0), hp: c[2] + (elite ? 2 : 0),
         maxHp: c[2] + (elite ? 2 : 0), canAttack: false, taunt: c[0] === "cleric", elite };
       logLine("host", "👹 魔王召唤 " + (elite ? "⭐精英" : "") + CARDS[c[0]].icon + CARDS[c[0]].name +
         " " + state.board.boss[e].atk + "/" + state.board.boss[e].hp + (elite ? "（打倒有奖励卡！）" : ""));
