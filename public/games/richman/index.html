@@ -288,7 +288,7 @@ const CARDS = {
 };
 const SHOP_PRICES = { remote:20, roadblock:15, bomb:15, turtle:30, stay:30,
                       trap:60, dog:80, motor:20, car:40, angel:100 };
-let isHost = false, localMode = false, mySeat = 0, state = null, guestJoined = false;
+let isHost = false, localMode = false, mySeat = 0, state = null, guestJoined = false, currentRoom = null;
 
 function logLine(text) {
   state.log.push(text);
@@ -497,14 +497,14 @@ function landOn(p) {
     logLine("🥷 小偷偷了 " + p.name + " " + stolen + " 点券！"); setEvent("🥷", "小偷！", p.name + " 被偷 " + stolen + " 点券");
     state.thief = randomTaxTile();
     logLine("🥷 小偷溜到别处去了");
-    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
+    broadcast(); setTimeout(() => landTile(p), 1700); return; // event popup first, then tile settles (rent/buy)
   }
   if (state.taxMan === p.pos) {
     logLine("👮 查税警察拦住 " + p.name + "，缴税 $1000！"); setEvent("👮", "查税！", p.name + " 缴税 $1000");
     pay(p, 1000, null);
     state.taxMan = randomTaxTile();
     logLine("👮 查税警察换了个地方蹲点");
-    broadcast(); setTimeout(nextTurn, 1700); return; // let event popup finish
+    broadcast(); setTimeout(() => landTile(p), 1700); return; // event popup first, then tile settles (rent/buy)
   }
   if (state.landGod === p.pos && !state.players.some(pl => pl.god === "land")) {
     p.god = "land"; p.godTurns = 5;
@@ -528,6 +528,11 @@ function landOn(p) {
     state.fortuneGod = null; // only one fortune god at a time
     // fall through: the tile under the god still counts (buy/build/rent-free)
   }
+  landTile(p);
+}
+function landTile(p) {
+  const evSeq0 = state.lastEvent ? state.lastEvent.seq : 0;
+  const tile = TILES[p.pos];
   if (tile.type === "coupon") {
     p.coupons = (p.coupons || 0) + tile.amount;
     logLine("🎟️ " + p.name + " 拿到 " + tile.amount + " 点券（共 " + p.coupons + "）"); setEvent("🎟️", "点券", p.name + " +" + tile.amount + " 点券");
@@ -810,7 +815,8 @@ setInterval(() => { // watchdog: no progress for 9s while moving/AI turn = stuck
 }, 3000);
 function broadcast() {
   lastProgressAt = Date.now();
-  try { if (state && (localMode || isHost)) localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
+  try { if (state && (localMode || isHost)) { state.roomId = currentRoom || state.roomId || "solo";
+    localStorage.setItem("richmanSave", JSON.stringify(state)); } } catch (e) {}
   if (!localMode) transport.send({ type: "state", state });
   render();
 }
@@ -1663,7 +1669,8 @@ try { const rr = JSON.parse(localStorage.getItem("richmanRoom") || "null");
     b.textContent = "🔁 回到双人房间 " + rr.room + (rr.host ? "（房主）" : "");
     b.classList.remove("hidden");
     b.onclick = () => { if (rr.host) { isHost = true; mySeat = 0;
-        try { state = JSON.parse(localStorage.getItem("richmanSave")); } catch (e) {}
+        try { const sv = JSON.parse(localStorage.getItem("richmanSave") || "null");
+          if (sv && (!sv.roomId || sv.roomId === rr.room)) state = sv; } catch (e) {}
         showLobby(rr.room); transport.connect(rr.room);
         if (state) { $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden"); render(); hostRecover(); }
       } else joinRoom(rr.room); };
@@ -1675,7 +1682,7 @@ $("btn-continue").onclick = () => {
   render(); maybeAi();
 };
 $("btn-create").onclick = () => {
-  isHost = true; mySeat = 0;
+  isHost = true; mySeat = 0; state = null; // brand-new room: never load an old save
   const room = String(Math.floor(1000 + Math.random() * 9000));
   showLobby(room);
   transport.connect(room);
@@ -1684,9 +1691,9 @@ const customRoom = () => $("custom-room").value.trim().toUpperCase().replace(/[^
 $("btn-custom-host").onclick = () => { const r = customRoom();
   if (r.length < 4) { alert("房间 ID 至少 4 位"); return; }
   isHost = true; mySeat = 0;
+  state = null; // new room name = new game; only a save stamped with this room id resumes
   try { const sv = JSON.parse(localStorage.getItem("richmanSave") || "null");
-    const rr2 = JSON.parse(localStorage.getItem("richmanRoom") || "null");
-    if (sv && rr2 && rr2.room === r) state = sv; } catch (e) {}
+    if (sv && sv.roomId === r) state = sv; } catch (e) {}
   showLobby(r); transport.connect(r); };
 $("btn-custom-join").onclick = () => { const r = customRoom();
   if (r.length < 4) { alert("房间 ID 至少 4 位"); return; } joinRoom(r); };
@@ -1698,8 +1705,9 @@ $("btn-join-go").onclick = () => {
 function joinRoom(room) {
   isHost = false; mySeat = 1;
   showLobby(room);
+  state = null;
   try { const saved = JSON.parse(localStorage.getItem("richmanSave") || "null");
-    if (saved && saved.players && saved.players[1] && saved.players[1].human) {
+    if (saved && saved.roomId === room && saved.players && saved.players[1] && saved.players[1].human) {
       state = saved; // rejoin mid-game: show board now, host state will overwrite
       $("screen-lobby").classList.add("hidden");
       $("screen-game").classList.remove("hidden");
@@ -1712,6 +1720,7 @@ function joinRoom(room) {
   }, 1500);
 }
 function showLobby(room) {
+  currentRoom = room;
   try { localStorage.setItem("richmanRoom", JSON.stringify({ room, host: isHost })); } catch (e) {}
   $("screen-home").classList.add("hidden");
   $("screen-lobby").classList.remove("hidden");
@@ -1726,8 +1735,9 @@ function showLobby(room) {
     $("lobby-status").textContent = "已加入，等房主开始…"; }
 }
 $("btn-start").onclick = () => { if (!isHost) return;
-  // resume yesterday's game if there is progress; never silently restart
-  if (!state) { try { state = JSON.parse(localStorage.getItem("richmanSave") || "null"); } catch (e) {} }
+  // resume only a save stamped with THIS room id; a different room starts fresh
+  if (!state) { try { const sv = JSON.parse(localStorage.getItem("richmanSave") || "null");
+    if (sv && sv.roomId === currentRoom) state = sv; } catch (e) {} }
   if (state && state.players && (state.round > 1 || (state.log && state.log.length > 1))) {
     if (guestJoined) state.players[1].human = true;
     $("screen-lobby").classList.add("hidden"); $("screen-game").classList.remove("hidden");
@@ -1748,7 +1758,8 @@ transport.onMessage = msg => {
     $("lobby-status").textContent = "朋友已加入！点开始";
     if (state) { broadcast(); render(); }
   } else if (msg.type === "state" && !isHost) {
-    state = msg.state; try { localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
+    state = msg.state; state.roomId = currentRoom;
+    try { localStorage.setItem("richmanSave", JSON.stringify(state)); } catch (e) {}
     if (state.players && state.players[1] && !state.players[1].human) transport.send({ type: "hello" });
     render();
   } else if (msg.type === "auto" && isHost) { const pl = state && state.players[msg.seat];
