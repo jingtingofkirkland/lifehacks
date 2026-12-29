@@ -221,7 +221,7 @@ function recentCmd(seq){const now=Date.now();
  const ds=inputBuf.filter(x=>now-x.t<900).map(x=>x.d);
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4,stun:20},kick:{dmg:10,range:125,dur:23,kb:8,stun:26},
- special:{dmg:14,range:0,dur:21,kb:10,cost:10,stun:22},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18}};
+ special:{dmg:5,range:0,dur:21,kb:10,cost:10,stun:22},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18}};
 let pendingAttack=null;
 function attack(att,def,kind){
  if(!playing||over||countdown>0||att.state==="hit"||att.state==="ko")return;
