@@ -133,7 +133,7 @@ let mode="solo",isHost=false,playing=false,over=false,shake=0,hitstop=0,countdow
 const GROUND=380;
 function mkFighter(x,label){return{x,y:GROUND,tx:x,ty:GROUND,vx:0,vy:0,face:x<450?1:-1,hp:100,energy:30,burst:0,label,
  state:"idle",stateT:0,hitDone:false,grounded:true,blocking:false,dashT:0};}
-let me=mkFighter(220,"Z"),foe=mkFighter(680,"A"),boss=mkFighter(680,"👹");boss.hp=200;boss.energy=50;
+let me=mkFighter(220,"Z"),foe=mkFighter(680,"A"),boss=mkFighter(680,"👹");boss.hp=400;boss.energy=50;
 const myTarget=()=>pve?boss:foe;
 let projectiles=[],particles=[],floaters=[];
 const keys={};
@@ -258,29 +258,41 @@ function attack(att,def,kind){
  if(mode==="room"&&att===me&&(!pve||!isHost))sendMsg({type:"attack",kind});
 }
 function checkPhase2(){if(!pve||boss.hp<=0)return;
- if(boss.hp<=50&&!boss.phase3){boss.phase3=true;boss.phase2=true;boss.flying=false;boss.vy=2;
+ if(boss.hp<=100&&!boss.phase3){boss.phase3=true;boss.phase2=true;boss.flying=false;boss.vy=2;
   floaters.push({x:450,y:150,t:"🔥 魔王最终阶段! 落地狂暴,更强更快!",c:"#f87171",life:110});
   sfx("ko");shake=16;return;}
- if(boss.hp<=100&&!boss.phase2){boss.phase2=true;boss.flying=true;
+ if(boss.hp<=200&&!boss.phase2){boss.phase2=true;boss.flying=true;
   floaters.push({x:450,y:150,t:"👹 魔王二阶段! 飞上天喷火球,跳起来打他!",c:"#f0abfc",life:110});
   sfx("ko");shake=12;}}
 function dealHit(att,def,dmg,kb,kind){
  if(over||def.state==="ko")return;
+ if(def===boss&&boss.invulnT>0)return; // escaping: briefly invulnerable
  const blocked=def.blocking&&def.grounded;
  if(att===boss&&boss.phase3)dmg=Math.round(dmg*1.4);
  const real=blocked?Math.max(1,Math.round(dmg*.15)):dmg;
  if(pve&&!isHost&&def===boss)sendMsg({type:"bosshit",dmg:real,kb,blocked});
  else if(mode==="room"&&att===me&&!pve){sendMsg({type:"hit",dmg:real,kb,blocked});}
  if(pve?!(!isHost&&def===boss):!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
- if(def===boss)checkPhase2();
- def.vx=att.face*kb*(blocked?.4:1);
+ if(def===boss){checkPhase2();
+  // anti corner-lock: chained hits in a corner -> boss breaks out
+  const now=Date.now();
+  boss.hitChain=(now-(boss.lastHitT||0)<2600)?(boss.hitChain||0)+1:1;boss.lastHitT=now;
+  const cornered=boss.x<110||boss.x>790;
+  if(boss.hp>0&&(boss.escapeCd||0)<=0&&boss.hitChain>=4&&(cornered||boss.hitChain>=7)){
+   boss.escapeCd=420;boss.hitChain=0;boss.invulnT=70;boss.state="idle";boss.stateT=0;
+   boss.x=boss.x<450?640:260;if(!boss.flying)boss.y=GROUND;
+   boss.vx=0;shake=10;sfx("special");
+   floaters.push({x:boss.x,y:boss.y-320,t:"💨 魔王挣脱了!",c:"#f0abfc",life:60});
+   [me,foe].forEach(pl=>{if(pl.hp>0)pl.vx=(pl.x<boss.x?-1:1)*7;});}}
+ def.vx=att.face*kb*(blocked?.4:1)*(def===boss?.35:1); // boss barely budges
  if(!["special","whirl"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
  if(pve||!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
  for(const f of [att,def])if(f.energy>=100&&f.burst<=0&&f.hp>0&&def.hp>0){f.burst=600;f.energy=100;floaters.push({x:f.x,y:f.y-300,t:"🔥爆发期! 双倍招式 10秒",c:"#f59e0b",life:70});grunt("special");}
  sfx(blocked?"block":"hit");grunt(blocked?"block":"hit");shake=blocked?3:10;hitstop=blocked?2:5;
  floaters.push({x:def.x,y:def.y-245,t:(blocked?"格挡 -":"-")+real,c:blocked?"#93c5fd":"#f87171",life:45});
  for(let i=0;i<22;i++)particles.push({x:def.x,y:def.y-130,vx:(Math.random()-.5)*8,vy:-Math.random()*6,life:22,c:blocked?"#93c5fd":"#fbbf24"});
- if(!blocked){const wasHit=def.state==="hit";def.state="hit";def.stateT=(MOVES[kind]&&MOVES[kind].stun)||18;
+ if(!blocked){const wasHit=def.state==="hit";
+  if(!(def===boss&&Math.random()<.45)){def.state="hit";def.stateT=Math.round(((MOVES[kind]&&MOVES[kind].stun)||18)*(def===boss?.55:1));} // boss super armor: often shrugs off hitstun
   if(wasHit&&combo.who===att.label&&Date.now()-combo.t<1600)combo.n++;else{combo.n=1;combo.who=att.label;}
   combo.t=Date.now();}
  if(def.hp<=0){def.state="ko";sfx("ko");grunt("ko");
@@ -366,6 +378,7 @@ function mateInput(){ // AI teammate when guest hasn't joined
   else if(foe.energy>=10)attack(foe,boss,"special");else inp.block=true;}
  return inp;}
 function tick(){
+ if(boss.invulnT>0)boss.invulnT--;if(boss.escapeCd>0)boss.escapeCd--;
  replayFrame(performance.now());
  if(!playing)return;
  if(countdown>0){countdown--;draw();requestAnimationFrame(tick);return;}
@@ -491,9 +504,9 @@ function draw(){
  bar(626,48,250,right.energy/100,"#38bdf8",true);
  ctx.font="bold 22px sans-serif";ctx.fillStyle="#fff";
  ctx.textAlign="left";ctx.fillText(left.label+" 血量 "+Math.ceil(left.hp)+" · 能量 "+Math.floor(left.energy),24,94);
- if(pve){bar(250,104,400,boss.hp/200,boss.hp>60?"#a855f7":"#ef4444",false);
+ if(pve){bar(250,104,400,boss.hp/400,boss.hp>120?"#a855f7":"#ef4444",false);
   ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="bold 20px sans-serif";
-  ctx.fillText("👹 魔王 血量 "+Math.ceil(boss.hp)+"/200",450,148);}
+  ctx.fillText("👹 魔王 血量 "+Math.ceil(boss.hp)+"/400",450,148);}
  ctx.textAlign="right";ctx.fillText("能量 "+Math.floor(right.energy)+" · 血量 "+Math.ceil(right.hp)+" "+right.label,876,94);
  if(combo.n>=2&&Date.now()-combo.t<1600){
   ctx.textAlign="center";ctx.font="bold 40px sans-serif";ctx.fillStyle="#fbbf24";
@@ -509,7 +522,7 @@ function draw(){
 function startGame(){
  const myLabel=(mode==="solo"||isHost)?"Z":"A",foeLabel=myLabel==="Z"?"A":"Z";
  if(pve){me=mkFighter(isHost?180:320,myLabel);foe=mkFighter(isHost?320:180,foeLabel);
-  boss=mkFighter(680,"👹");boss.hp=200;boss.energy=50;bossT=0;mateT=0;}
+  boss=mkFighter(680,"👹");boss.hp=400;boss.energy=50;bossT=0;mateT=0;}
  else{me=mkFighter((mode==="solo"||isHost)?220:680,myLabel);
   foe=mkFighter((mode==="solo"||isHost)?680:220,foeLabel);}
  projectiles=[];particles=[];floaters=[];over=false;combo={n:0,t:0,who:""};
