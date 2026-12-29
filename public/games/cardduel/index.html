@@ -715,8 +715,8 @@ function hostPlayCard(role, handIndex, target) { sfx("play");
     let n = 0;
     for (let k = 0; k < 3; k++) { const e = state.board[role].findIndex(m => !m); if (e < 0) break;
       const c = pool[Math.floor(Math.random() * pool.length)];
-      state.board[role][e] = { cardId: c[0], atk: c[1], hp: c[2], maxHp: c[2], canAttack: true, taunt: false }; n++; }
-    logLine(role, "🌟 援军降临！召唤 " + n + " 个强力随从（可立即攻击）");
+      state.board[role][e] = { cardId: c[0], atk: c[1], hp: c[2], maxHp: c[2], canAttack: false, taunt: false }; n++; } // summoning sickness: no charge, acts next turn
+    logLine(role, "🌟 援军降临！召唤 " + n + " 个强力随从（下回合才能攻击）");
   } else if (def.kind === "reward_blast") {
     for (let i = 3; i >= 0; i--) if (state.board.boss[i]) damageMinion("boss", i, 6, role);
     damageHero("boss", 8);
