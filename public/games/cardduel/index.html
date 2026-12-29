@@ -873,6 +873,10 @@ function bossAct() {
   if (mana >= 3) acts.push(["smash", 25]);
   if (mana >= 3 && state.hp.boss < 70) acts.push(["heal", 15]);
   if (mana >= 2 && bossMinions >= 2) acts.push(["buff", 20]);
+  // boss-only skills players don't have:
+  if (mana >= 4 && playerMinions >= 2) acts.push(["frostnova", 18]); // freeze all player minions
+  if (mana >= 3 && state.hp.boss < 85) acts.push(["drain", 18]); // lifesteal smash
+  if (mana >= 2 && (state.hands.host.length + state.hands.guest.length) >= 3) acts.push(["curse", 15]); // discard
   let act = null;
   if (bossMinions === 0 && empty >= 0 && mana >= 3) act = "summon"; // empty board: always summon, never a dummy
   else if (acts.length) {
@@ -897,7 +901,7 @@ function bossAct() {
     ["host", "guest"].forEach(r => { if (state.hp[r] > 0) {
       for (let i = 3; i >= 0; i--) if (state.board[r][i]) damageMinion(r, i, dmg);
       damageHero(r, Math.ceil(dmg / 2)); } });
-    logLine("host", "🌋 魔王全屏 AOE！随从各掉 " + dmg + " 血，英雄各掉 " + Math.ceil(dmg / 2));
+    logLine("host", "🌋 魔王烈焰风暴（全屏AOE）！随从各掉 " + dmg + " 血，英雄各掉 " + Math.ceil(dmg / 2));
   } else if (act === "smash") { mana -= 3;
     const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
     const tgt = heroes[Math.floor(R() * heroes.length)];
@@ -912,6 +916,22 @@ function bossAct() {
   } else if (act === "buff") { mana -= 2;
     state.board.boss.forEach(m => { if (m) { m.atk += 1; m.hp += 1; m.maxHp += 1; } });
     logLine("host", "👹 魔王怒吼：全部随从 +1/+1");
+  } else if (act === "frostnova") { mana -= 4;
+    ["host", "guest"].forEach(r => state.board[r].forEach(m => { if (m) m.frozen = true; }));
+    logLine("host", "❄️ 魔王冰封全场！你们的随从下回合不能攻击");
+  } else if (act === "drain") { mana -= 3;
+    const heroes = ["host", "guest"].filter(r => state.hp[r] > 0);
+    const tgt = heroes[Math.floor(R() * heroes.length)];
+    state.lastHit = { seq: Date.now() + R(), fromRole: "boss", fromSide: "hero", toRole: tgt, toSide: "hero", dmg: 4 };
+    damageHero(tgt, 4); state.hp.boss = Math.min(100, state.hp.boss + 4);
+    logLine("host", "🩸 魔王吸血：打" + (tgt === "host" ? "房主" : "客人") + " 4 点，自己回 4 血");
+  } else if (act === "curse") { mana -= 2;
+    const heroes = ["host", "guest"].filter(r => state.hp[r] > 0 && state.hands[r].length);
+    if (heroes.length) { const tgt = heroes[Math.floor(R() * heroes.length)];
+      const i = Math.floor(R() * state.hands[tgt].length);
+      const lost = state.hands[tgt].splice(i, 1)[0]; state.discards[tgt].push(lost);
+      logLine("host", "🌑 魔王诅咒：" + (tgt === "host" ? "房主" : "客人") + " 弃掉 " + CARDS[lost].name);
+    }
   } else {
     logLine("host", "👹 魔王水晶不够（💎" + mana + "），这回合放不出技能");
   }
