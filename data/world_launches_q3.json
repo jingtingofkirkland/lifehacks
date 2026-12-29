@@ -804,7 +804,7 @@
   },
   {
     "flight": 74,
-    "time": "20 September 04:03 ",
+    "time": "20 September 04:03",
     "rocket": "Kinetica 1",
     "mission": "Y18",
     "site": "Jiuquan LS-130",
@@ -815,7 +815,7 @@
   },
   {
     "flight": 75,
-    "time": "23 September 13:32:00 ",
+    "time": "23 September 13:32:00",
     "rocket": "Long March 8A",
     "mission": "",
     "site": "Wenchang Commercial LC-1",
