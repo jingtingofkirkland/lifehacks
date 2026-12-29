@@ -257,13 +257,22 @@ function attack(att,def,kind){
  if(kind==="whirl"){att.bird=Math.random()<0.25;att.vx=att.face*9;if(att.bird)floaters.push({x:att.x,y:att.y-300,t:"倒旋风!",c:"#f9a8d4",life:50});floaters.push({x:att.x,y:att.y-260,t:"旋风腿!",c:"#7dd3fc",life:45});}
  if(mode==="room"&&att===me&&(!pve||!isHost))sendMsg({type:"attack",kind});
 }
+function checkPhase2(){if(!pve||boss.hp<=0)return;
+ if(boss.hp<=50&&!boss.phase3){boss.phase3=true;boss.phase2=true;boss.flying=false;boss.vy=2;
+  floaters.push({x:450,y:150,t:"🔥 魔王最终阶段! 落地狂暴,更强更快!",c:"#f87171",life:110});
+  sfx("ko");shake=16;return;}
+ if(boss.hp<=100&&!boss.phase2){boss.phase2=true;boss.flying=true;
+  floaters.push({x:450,y:150,t:"👹 魔王二阶段! 飞上天喷火球,跳起来打他!",c:"#f0abfc",life:110});
+  sfx("ko");shake=12;}}
 function dealHit(att,def,dmg,kb,kind){
  if(over||def.state==="ko")return;
  const blocked=def.blocking&&def.grounded;
+ if(att===boss&&boss.phase3)dmg=Math.round(dmg*1.4);
  const real=blocked?Math.max(1,Math.round(dmg*.15)):dmg;
  if(pve&&!isHost&&def===boss)sendMsg({type:"bosshit",dmg:real,kb,blocked});
  else if(mode==="room"&&att===me&&!pve){sendMsg({type:"hit",dmg:real,kb,blocked});}
  if(pve?!(!isHost&&def===boss):!(mode==="room"&&att===me))def.hp=Math.max(0,def.hp-real);
+ if(def===boss)checkPhase2();
  def.vx=att.face*kb*(blocked?.4:1);
  if(!["special","whirl"].includes(kind))att.energy=Math.min(100,att.energy+(blocked?2:8));
  if(pve||!(mode==="room"&&att===me))def.energy=Math.min(100,def.energy+(kind==="whirl"?2:5)); // whirl multi-tick must not feed defender 20 energy
@@ -291,8 +300,9 @@ function stepFighter(f,opp,input){
   if(input.left)f.vx=-4.8;else if(input.right)f.vx=4.8;else if(f.grounded)f.vx*=.6;
   if(input.jump&&f.grounded){f.vy=-14.5;f.grounded=false;}
  }
- f.vy+=0.75;f.x+=f.vx;f.y+=f.vy;
- if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.grounded=true;}
+ if(f.flying){f.y+=(GROUND-235+Math.sin(Date.now()/420)*16-f.y)*.06;f.vy=0;f.grounded=false;f.x+=f.vx;}
+ else{f.vy+=0.75;f.x+=f.vx;f.y+=f.vy;
+  if(f.y>=GROUND){f.y=GROUND;f.vy=0;f.grounded=true;}}
  f.x=Math.max(45,Math.min(855,f.x));
  if(f.state!=="ko")f.face=opp.x>=f.x?1:-1;
  if(Math.abs(f.x-opp.x)<64&&Math.abs(f.y-opp.y)<95)f.x=opp.x+(f.x>=opp.x?64:-64);
@@ -318,6 +328,16 @@ function aiInput(){
 let bossT=0,mateT=0;
 function bossInput(){ // stronger than normal AI: faster reactions, more specials/whirl
  bossT--;const inp={};
+ if(boss.phase2&&!boss.phase3){ // phase 2: fly, rain fireballs; players must jump to hit him
+  const alive2=[me,foe].filter(f=>f.hp>0);if(!alive2.length)return inp;
+  if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.01)boss.tgt=alive2[Math.floor(Math.random()*alive2.length)];
+  const dx2=boss.tgt.x-boss.x;
+  if(Math.abs(dx2)>60)inp[dx2>0?"right":"left"]=true;
+  if(bossT<=0){bossT=52+Math.random()*30;boss.state="breath";boss.stateT=22;
+   const t=alive2[Math.floor(Math.random()*alive2.length)];
+   projectiles.push({x:boss.x,y:boss.y-90,vx:(t.x-boss.x)/46,vy:5.2,owner:boss,target:t,dmg:9,kb:8,kind:"breath",big:true});
+   floaters.push({x:boss.x,y:boss.y-300,t:"🔥",c:"#fb923c",life:30});sfx("special");}
+  return inp;}
  const alive=[me,foe].filter(f=>f.hp>0);
  if(!alive.length)return inp;
  if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.008)boss.tgt=alive[Math.floor(Math.random()*alive.length)]; // random target, switches sometimes
@@ -325,7 +345,7 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
  const dx=tgt.x-boss.x;
  if(Math.abs(dx)>115){if(dx>0)inp.right=true;else inp.left=true;
   if(bossT<=0&&Math.random()<.3){bossT=35;inp.jump=true;}}
- else if(bossT<=0){bossT=48+Math.random()*45;const r=Math.random();
+ else if(bossT<=0){bossT=(boss.phase3?30:48)+Math.random()*(boss.phase3?28:45);const r=Math.random();
   if(r<.20)attack(boss,tgt,"claw");else if(r<.38)attack(boss,tgt,"kick");
   else if(r<.54&&boss.energy>=20)attack(boss,tgt,"breath");
   else if(r<.68&&boss.energy>=15)attack(boss,tgt,"whirl");
@@ -338,6 +358,8 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
 function mateInput(){ // AI teammate when guest hasn't joined
  mateT--;const inp={};if(foe.hp<=0||boss.hp<=0)return inp;
  const dx=boss.x-foe.x;
+ if(boss.phase2&&Math.abs(dx)<130&&foe.grounded&&mateT<=0){mateT=55;inp.jump=true;
+  setTimeout(()=>attack(foe,boss,Math.random()<.5?"punch":"kick"),260);return inp;}
  if(Math.abs(dx)>105){if(dx>0)inp.right=true;else inp.left=true;}
  else if(mateT<=0){mateT=70+Math.random()*60;const r=Math.random();
   if(r<.4)attack(foe,boss,"punch");else if(r<.7)attack(foe,boss,"kick");
@@ -368,7 +390,7 @@ function tick(){
   else stepFighter(foe,boss,aiOff?{}:mateInput());
   const bInp=aiOff?{}:bossInput();
   stepFighter(boss,(boss.tgt&&boss.tgt.hp>0)?boss.tgt:me,bInp);
-  if(Math.abs(boss.vx)>3.4&&boss.state==="idle")boss.vx=Math.sign(boss.vx)*3.4; // boss faster than normal AI (2.6)
+  const bCap=boss.phase3?4.3:3.4;if(Math.abs(boss.vx)>bCap&&boss.state==="idle")boss.vx=Math.sign(boss.vx)*bCap; // boss faster than normal AI (2.6), enraged faster still
  }else if(pve&&!isHost){
   foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
   boss.x+=(boss.tx-boss.x)*.45;boss.y+=(boss.ty-boss.y)*.45;
@@ -380,9 +402,9 @@ function tick(){
   if(foe.state!=="ko")foe.face=me.x>=foe.x?1:-1;
  }
  projectiles=projectiles.filter(p=>{
-  p.x+=p.vx;const target=p.target||(p.owner===me?foe:me);
+  p.x+=p.vx;if(p.vy)p.y+=p.vy;const target=p.target||(p.owner===me?foe:me);
   if(Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
-  return p.x>-40&&p.x<940;});
+  return p.x>-40&&p.x<940&&p.y<470;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
  draw();requestAnimationFrame(tick);
@@ -403,6 +425,8 @@ function recolorA(img){const c=document.createElement("canvas");c.width=img.natu
  g.putImageData(d,0,0);}catch(e){}
  return c;}
 function drawFighter(f){
+ if(f===boss&&boss.phase3){ctx.save();ctx.globalAlpha=.4+.2*Math.sin(Date.now()/70);ctx.fillStyle="#dc2626";
+  ctx.beginPath();ctx.ellipse(f.x,f.y-120,90,140,0,0,7);ctx.fill();ctx.restore();}
  if(f.burst>0){ctx.save();ctx.globalAlpha=.35+.2*Math.sin(Date.now()/80);ctx.fillStyle="#f59e0b";
  ctx.beginPath();ctx.ellipse(f.x,f.y-110,75,125,0,0,7);ctx.fill();ctx.restore();
  ctx.fillStyle="#fbbf24";ctx.font="bold 18px sans-serif";ctx.textAlign="center";
@@ -500,7 +524,7 @@ const myId=Math.random().toString(36).slice(2,8);
 function sendMsg(o){if(client&&client.readyState===1)client.send(JSON.stringify({...o,from:myId}));}
 setInterval(()=>{if(mode==="room"&&playing){
  sendMsg({type:"state",x:me.x,y:me.y,hp:me.hp,energy:me.energy,state:me.state,blocking:me.blocking,vx:me.vx,vy:me.vy,grounded:me.grounded});
- if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking});
+ if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking,phase2:!!f.phase2,phase3:!!f.phase3,flying:!!f.flying});
   sendMsg({type:"pvestate",host:pack(me),guest:pack(foe),boss:pack(boss),over});}}},50);
 function connectRoom(room){roomCode=room;openWs();}
 function openWs(){let ws;
@@ -519,9 +543,10 @@ function openWs(){let ws;
     if(d.state&&d.state!=="idle"&&f.state==="idle"){f.state=d.state;f.stateT=MOVES[d.state]?MOVES[d.state].dur:13;}
     if(d.hp<=0)f.state="ko";};
    apply(foe,m.host);apply(boss,m.boss);
+   if(m.boss){boss.phase2=m.boss.phase2;boss.phase3=m.boss.phase3;boss.flying=m.boss.flying;}
    if(m.guest){me.hp=m.guest.hp;if(me.hp<=0)me.state="ko";}
    if(m.over&&!over){over=true;$("btn-again").classList.remove("hidden");}}
-  else if(m.type==="bosshit"&&pve&&isHost){boss.hp=Math.max(0,boss.hp-m.dmg);
+  else if(m.type==="bosshit"&&pve&&isHost){boss.hp=Math.max(0,boss.hp-m.dmg);checkPhase2();
    floaters.push({x:boss.x,y:boss.y-300,t:"-"+m.dmg,c:"#f87171",life:45});
    if(boss.hp<=0&&!over){boss.state="ko";over=true;sfx("ko");$("btn-again").classList.remove("hidden");}}
   else if(m.type==="start"){if(typeof m.pve==="boolean")pve=m.pve;startGame();}
