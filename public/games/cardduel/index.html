@@ -919,14 +919,15 @@ function bossAct() {
     act = act || acts[acts.length - 1][0];
   }
   if (act === "summon") { mana -= 3;
-    const pool = [["ogre", 5, 6], ["yeti", 4, 5], ["knight", 3, 5], ["azure", 4, 4], ["cleric", 3, 4]];
+    // boss minions are overstatted with taunts so they can hold the board
+    const pool = [["ogre", 6, 8], ["yeti", 5, 6], ["knight", 4, 6], ["azure", 5, 5], ["cleric", 3, 6]];
     const n = state.round >= 6 || (state.round >= 3 && R() < 0.65) ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const e = state.board.boss.findIndex(m => !m); if (e < 0) break;
       const c = pool[Math.floor(R() * pool.length)];
       const elite = Math.random() < 0.3; // only some monsters: +2/+2 elite is the only reward dropper
       state.board.boss[e] = { cardId: c[0], atk: c[1] + (elite ? 2 : 0), hp: c[2] + (elite ? 2 : 0),
-        maxHp: c[2] + (elite ? 2 : 0), canAttack: false, taunt: c[0] === "cleric", elite };
+        maxHp: c[2] + (elite ? 2 : 0), canAttack: false, taunt: c[0] === "cleric" || c[0] === "knight", elite };
       logLine("host", "👹 魔王召唤 " + (elite ? "⭐精英" : "") + CARDS[c[0]].icon + CARDS[c[0]].name +
         " " + state.board.boss[e].atk + "/" + state.board.boss[e].hp + (elite ? "（打倒有奖励卡！）" : ""));
     }
