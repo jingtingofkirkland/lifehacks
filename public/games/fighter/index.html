@@ -226,7 +226,7 @@ function recentCmd(seq){const now=Date.now();
  let i=0;for(const d of ds){if(d===seq[i])i++;if(i===seq.length)return true;}return false;}
 const MOVES={punch:{dmg:6,range:100,dur:15,kb:4,stun:20},kick:{dmg:10,range:125,dur:23,kb:8,stun:26},
  special:{dmg:5,range:0,dur:21,kb:10,cost:10,stun:22},whirl:{dmg:5,range:150,dur:30,kb:6,cost:15,stun:16},sweep:{dmg:8,range:120,dur:24,kb:9,stun:34},lowpunch:{dmg:5,range:95,dur:14,kb:3,stun:18},
- claw:{dmg:6,range:140,dur:36,kb:1,stun:14},breath:{dmg:12,range:0,dur:26,kb:12,cost:20,stun:26},
+ claw:{dmg:6,range:140,dur:36,kb:1,stun:14},breath:{dmg:3,range:270,dur:58,kb:2,cost:20,stun:8},
  slam:{dmg:12,range:230,dur:40,kb:12,cost:25,stun:30}}; // boss-only moves
 let pendingAttack=null;
 function attack(att,def,kind){
@@ -245,9 +245,9 @@ function attack(att,def,kind){
   else{if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}}
  else if(m.cost)att.energy-=m.cost;
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
- if(kind==="special"||kind==="breath")projectiles.push({x:att.x+att.face*52,y:att.y-105,vx:att.face*(kind==="breath"?6.2:9.5),owner:att,target:def,dmg:m.dmg,kb:m.kb,kind,big:kind==="breath",grace:kind==="breath"?10:0});
+ if(kind==="special")projectiles.push({x:att.x+att.face*52,y:att.y-105,vx:att.face*9.5,owner:att,target:def,dmg:m.dmg,kb:m.kb,kind}); // ground breath = flame stream, no projectile
  if(kind==="claw")floaters.push({x:att.x,y:att.y-300,t:"🐾 魔爪连抓!",c:"#f0abfc",life:50});
- if(kind==="breath")floaters.push({x:att.x,y:att.y-300,t:"🔥 火焰吐息!",c:"#fb923c",life:50});
+ if(kind==="breath")floaters.push({x:att.x,y:att.y-300,t:"🔥 火焰喷射! 快躲开!",c:"#fb923c",life:50});
  if(kind==="slam"){floaters.push({x:att.x,y:att.y-320,t:"💥 大地重击!",c:"#f87171",life:55});
   att.vy=-13;att.grounded=false;
   setTimeout(()=>{if(!playing||over||att.hp<=0)return;shake=16;sfx("ko");
@@ -356,7 +356,7 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
  const tgt=boss.tgt;
  const dx=tgt.x-boss.x;
  if(Math.abs(dx)>115){if(dx>0)inp.right=true;else inp.left=true;
-  if(bossT<=0&&Math.abs(dx)<460&&boss.energy>=20&&Math.random()<.55){bossT=55;attack(boss,tgt,"breath");} // ranged fireball, actually travels
+  if(bossT<=0&&Math.abs(dx)>100&&Math.abs(dx)<280&&boss.energy>=20&&Math.random()<.6){bossT=70;attack(boss,tgt,"breath");} // flame stream at mid range
   else if(bossT<=0&&Math.random()<.3){bossT=35;inp.jump=true;}}
  else if(bossT<=0){bossT=(boss.phase3?24:38)+Math.random()*(boss.phase3?22:36);const r=Math.random();
   if(r<.20)attack(boss,tgt,"claw");else if(r<.38)attack(boss,tgt,"kick");
@@ -415,6 +415,10 @@ function tick(){
   if(foe.stateT>0){foe.stateT--;if(foe.stateT===0&&foe.state!=="ko")foe.state="idle";}
   if(foe.state!=="ko")foe.face=me.x>=foe.x?1:-1;
  }
+ if(pve&&isHost&&boss.state==="breath"&&!boss.flying&&boss.hp>0){ // sustained flame stream: touch = burn ticks, jump/block/run out
+   for(let i=0;i<5;i++){const d=50+Math.random()*220;particles.push({x:boss.x+boss.face*d,y:boss.y-105+(Math.random()-.5)*(30+d*.22),vx:boss.face*3,vy:-Math.random()*1.5,life:16,c:Math.random()<.5?"#f97316":"#fbbf24"});}
+   if(boss.stateT%12===0)[me,foe].forEach(pl=>{const dxp=(pl.x-boss.x)*boss.face;
+     if(pl.hp>0&&dxp>35&&dxp<275&&pl.y>boss.y-95)dealHit(boss,pl,MOVES.breath.dmg,2,"breath");});}
  projectiles=projectiles.filter(p=>{
   p.x+=p.vx;if(p.vy)p.y+=p.vy;if(p.grace>0)p.grace--;if(p.big&&Math.random()<.7)particles.push({x:p.x,y:p.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,life:14,c:"#fb923c"});const target=p.target||(p.owner===me?foe:me);
   if(!(p.grace>0)&&Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
@@ -494,6 +498,11 @@ function draw(){
  ctx.fillStyle="rgba(255,255,255,.14)";ctx.font="bold 64px sans-serif";ctx.textAlign="center";
  ctx.fillText("Z vs A",450,215);
  drawFighter(foe);if(pve)drawFighter(boss);drawFighter(me);
+ if(pve&&boss.state==="breath"&&!boss.flying&&boss.hp>0){ctx.save();const fx=boss.x+boss.face*45,fy=boss.y-108;
+   const fg=ctx.createLinearGradient(fx,0,boss.x+boss.face*285,0);fg.addColorStop(0,"rgba(255,240,180,.95)");fg.addColorStop(.35,"rgba(249,115,22,.85)");fg.addColorStop(1,"rgba(220,38,38,.15)");
+   ctx.fillStyle=fg;ctx.beginPath();ctx.moveTo(fx,fy-14);
+   ctx.quadraticCurveTo(boss.x+boss.face*170,fy-58-Math.random()*16,boss.x+boss.face*285,fy+(Math.random()-.5)*30);
+   ctx.quadraticCurveTo(boss.x+boss.face*170,fy+58+Math.random()*16,fx,fy+14);ctx.closePath();ctx.fill();ctx.restore();}
  projectiles.forEach(p=>{ctx.font=(p.big?"76px":"44px")+" sans-serif";ctx.textAlign="center";ctx.fillText("🔥",p.x,p.y+15);});
  particles.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,6,6);});
  floaters.forEach(f=>{ctx.font="bold 24px sans-serif";ctx.textAlign="center";ctx.fillStyle=f.c;ctx.fillText(f.t,f.x,f.y);});
@@ -538,7 +547,7 @@ const myId=Math.random().toString(36).slice(2,8);
 function sendMsg(o){if(client&&client.readyState===1)client.send(JSON.stringify({...o,from:myId}));}
 setInterval(()=>{if(mode==="room"&&playing){
  sendMsg({type:"state",x:me.x,y:me.y,hp:me.hp,energy:me.energy,state:me.state,blocking:me.blocking,vx:me.vx,vy:me.vy,grounded:me.grounded});
- if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking,phase2:!!f.phase2,phase3:!!f.phase3,flying:!!f.flying});
+ if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking,face:f.face,phase2:!!f.phase2,phase3:!!f.phase3,flying:!!f.flying});
   sendMsg({type:"pvestate",host:pack(me),guest:pack(foe),boss:pack(boss),over,proj:projectiles.map(p=>({x:Math.round(p.x),y:Math.round(p.y),big:!!p.big}))});}}},50);
 function connectRoom(room){roomCode=room;openWs();}
 function openWs(){let ws;
@@ -553,7 +562,7 @@ function openWs(){let ws;
    if(isHost)guestHere=true;
    if(m.type==="hello")sendMsg({type:"hello-ack",pve});}
   else if(m.type==="pvestate"&&pve&&!isHost){
-   const apply=(f,d)=>{if(!d)return;f.tx=d.x;f.ty=d.y;f.hp=d.hp;f.energy=d.energy;f.vx=d.vx;f.vy=d.vy;f.grounded=d.grounded;f.blocking=d.blocking;
+   const apply=(f,d)=>{if(!d)return;f.tx=d.x;f.ty=d.y;f.hp=d.hp;f.energy=d.energy;f.vx=d.vx;f.vy=d.vy;f.grounded=d.grounded;f.blocking=d.blocking;if(d.face)f.face=d.face;
     if(d.state&&d.state!=="idle"&&f.state==="idle"){f.state=d.state;f.stateT=MOVES[d.state]?MOVES[d.state].dur:13;}
     if(d.hp<=0)f.state="ko";};
    apply(foe,m.host);apply(boss,m.boss);if(Array.isArray(m.proj))projectiles=m.proj.map(p=>({x:p.x,y:p.y,vx:0,vy:0,big:p.big,owner:boss,target:me,dmg:0,kb:0,grace:9999}));
