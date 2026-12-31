@@ -10,6 +10,17 @@ button{background:#f59e0b;border:0;border-radius:999px;padding:10px 20px;font-si
 .card{background:#1f2937;border-radius:18px;padding:22px;max-width:92vw;text-align:center}.choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .choice{background:#374151;border:2px solid #f59e0b;border-radius:14px;padding:14px;cursor:pointer;min-width:150px}.choice:hover{background:#4b5563}
 .hidden{display:none!important}#msg{font-size:15px;color:#fde68a;min-height:20px}
+#compare{position:fixed;left:36%;transform:translateX(-50%);bottom:14px;z-index:6;background:rgba(17,24,39,.96);border:2px solid #f59e0b;border-radius:16px;padding:12px 16px;max-width:94vw;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#compare h3{margin:0 0 8px;font-size:16px;text-align:center}
+.cmp-row{display:flex;gap:12px;align-items:stretch;justify-content:center}
+.cmp-side{background:#1f2937;border:2px solid #374151;border-radius:12px;padding:10px 14px;min-width:150px;text-align:center;font-size:15px}
+.cmp-side .ic{font-size:34px}.cmp-arrow{align-self:center;font-size:24px;color:#f59e0b}
+.cmp-btns{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.cmp-btns button{font-size:17px;padding:12px 22px}
+#btn-sell{background:#374151;color:#fff}
+#btn-equip.recommended{outline:3px solid #4ade80;box-shadow:0 0 14px #4ade80}
+#cmp-timer{height:5px;background:#374151;border-radius:3px;margin-top:9px;overflow:hidden}
+#cmp-timerbar{height:100%;background:#f59e0b;width:100%}
 </style></head><body><div id="wrap">
 <h1>💎 Crystal Defense — Z &amp; A</h1>
 <div id="hud"></div><canvas id="cv" width="900" height="560"></canvas>
@@ -20,6 +31,10 @@ button{background:#f59e0b;border:0;border-radius:999px;padding:10px 20px;font-si
 <p>Defend the crystal with Z &amp; A. Waves of mobs are coming!<br>Loot gear, level up, heal at the fountain at home.</p>
 <button id="btn-start">▶ Start Defense</button></div></div>
 <div id="levelup" class="overlay hidden"><div class="card"><h2>⬆ Level Up! Choose one</h2><div class="choices" id="choices"></div></div></div>
+<div id="compare" class="hidden"><h3>🎁 New gear! <span style="color:#9ca3af;font-size:13px">(game keeps running · E equip / Q sell)</span></h3>
+<div class="cmp-row"><div class="cmp-side" id="cmp-cur"></div><div class="cmp-arrow">➡️</div><div class="cmp-side" id="cmp-new"></div></div>
+<div class="cmp-btns"><button id="btn-equip">换上 Equip</button><button id="btn-sell">卖掉 Sell +25g</button></div>
+<div id="cmp-timer"><div id="cmp-timerbar"></div></div></div>
 <div id="over" class="overlay hidden"><div class="card"><h2 id="over-title">Game Over</h2><p id="over-text"></p>
 <button id="btn-again">▶ Play Again</button></div></div>
 <script>
@@ -29,6 +44,7 @@ const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=900,H=560,HOME={x:110,y:280,r:78},CRYSTAL={x:110,y:280,hp:600,maxhp:600};
 let playing=false,over=false,wave=0,kills=0,gold=0,noDrop=0,spawnQueue=0,spawnT=0,waveState='wait',waitT=0,shake=0;
 let hero,mate,mobs=[],projs=[],drops=[],floaters=[],particles=[],effects=[];
+let compare=null,compareQueue=null; /* gear compare card state; game does NOT pause */
 const SKILLS=[{id:'whirl',icon:'🌪️',label:'Whirl',key:'J',cd:360,left:0,x:648,y:486,r:42},{id:'shield',icon:'🛡️',label:'Shield',key:'K',cd:840,left:0,x:744,y:486,r:42},{id:'ult',icon:'🔥',label:'Ult',key:'L',cd:1800,left:0,x:840,y:486,r:42}];
 const GEAR_POOL=[ /* gear = main power growth: values ~+40% vs v1, plus lifesteal/haste/aoe affixes */
  {slot:'weapon',icon:'⚔️',name:'Sword',stat:'atk',base:6},{slot:'weapon',icon:'🪓',name:'Axe',stat:'atk',base:8},
@@ -46,7 +62,7 @@ function stats(h){const s={atk:12+h.bonusAtk,maxhp:120+h.bonusHp,speed:3.4+h.bon
 function refresh(h){const s=stats(h);const frac=h.hp/h.maxhp;h.atk=s.atk;h.maxhp=s.maxhp;h.speed=s.speed;h.crit=s.crit;h.lifesteal=s.lifesteal;h.haste=s.haste;h.aoe=s.aoe;h.cdr=s.cdr;h.hp=Math.min(h.maxhp,Math.max(1,h.maxhp*frac));}
 function msg(t){document.getElementById('msg').textContent=t;}
 function startGame(){hero=mkHero(190,240,'Z');mate=mkHero(190,330,'A');mate.bonusAtk=-2;refresh(mate);
- mobs=[];projs=[];drops=[];floaters=[];particles=[];effects=[];SKILLS.forEach(k=>k.left=0);wave=0;kills=0;gold=0;over=false;playing=true;
+ mobs=[];projs=[];drops=[];floaters=[];particles=[];effects=[];compare=null;compareQueue=null;document.getElementById('compare').classList.add('hidden');SKILLS.forEach(k=>k.left=0);wave=0;kills=0;gold=0;over=false;playing=true;
  CRYSTAL.hp=CRYSTAL.maxhp=600;waveState='wait';waitT=90;
  document.getElementById('start').classList.add('hidden');document.getElementById('over').classList.add('hidden');
  document.getElementById('levelup').classList.add('hidden');
@@ -59,7 +75,8 @@ function spawnMob(){const boss=wave%5===0&&spawnQueue===1;
   dmg:boss?16:5+wave*.7,atkCd:0,boss,icon:boss?'👹':['👺','👾','🦇','🐗','💀'][wave%5],r:boss?44:22});}
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
  if(!e.repeat){const k=e.key.toLowerCase();
-  if(k==='j'||k==='1')castSkill(0);else if(k==='k'||k==='2')castSkill(1);else if(k==='l'||k==='3')castSkill(2);}});
+  if(k==='j'||k==='1')castSkill(0);else if(k==='k'||k==='2')castSkill(1);else if(k==='l'||k==='3')castSkill(2);
+  else if(k==='e'&&compare)resolveCompare(true);else if(k==='q'&&compare)resolveCompare(false);}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let joy=null;
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();
@@ -116,6 +133,32 @@ function showLevelUp(){playing=false;const box=document.getElementById('choices'
   d.onclick=()=>{o.f();document.getElementById('levelup').classList.add('hidden');playing=true;updateHud();};box.appendChild(d);});
  msg('⬆ Level '+hero.level+'! (+2 ATK, +10 HP — gear is your real power)');
  document.getElementById('levelup').classList.remove('hidden');}
+function fmtVal(g){return ['crit','lifesteal','haste'].includes(g.stat)?'+'+Math.round(g.val*100)+'%':'+'+g.val;}
+function gearCardHtml(g,label){if(!g)return '<div class="ic">⬜</div><div>'+label+'</div><div style="color:#9ca3af">empty slot</div>';
+ return '<div class="ic">'+g.icon+'</div><div style="color:'+g.color+';font-weight:700">'+g.rarity+' '+g.name+'</div><div>'+fmtVal(g)+' '+g.stat+'</div><div style="color:#9ca3af;font-size:12px">'+label+' · '+g.slot+'</div>';}
+function offerGear(gear){if(compare){if(!compareQueue){compareQueue=gear;msg('🎁 Queued: '+gear.rarity+' '+gear.name);}
+   else{gold+=25;msg('♻️ Auto-sold extra '+gear.name+' +25g');updateHud();}return;}
+ openCompare(gear);}
+function openCompare(gear){const cur=hero.gear[gear.slot];
+ const dur=(gear.rarity==='Rare'||gear.rarity==='Epic')?540:300; /* 9s rare/epic, 5s else @60fps */
+ compare={gear,left:dur,dur};
+ document.getElementById('cmp-cur').innerHTML=gearCardHtml(cur,'Now equipped');
+ let delta='';
+ if(cur&&cur.stat===gear.stat){const d=gear.val-cur.val;
+  const dv=['crit','lifesteal','haste'].includes(gear.stat)?Math.round(d*100)+'%':(Math.round(d*100)/100);
+  delta='<div style="font-weight:700;color:'+(d>0?'#4ade80':d<0?'#f87171':'#d1d5db')+'">'+(d>0?'▲ +':d<0?'▼ ':'= ')+dv+' '+gear.stat+'</div>';}
+ else if(cur)delta='<div style="color:#fde68a">different stat: '+cur.stat+' → '+gear.stat+'</div>';
+ document.getElementById('cmp-new').innerHTML=gearCardHtml(gear,'New drop')+delta;
+ document.getElementById('cmp-new').style.borderColor=gear.color;
+ document.getElementById('btn-equip').className=cur?'':'recommended';
+ document.getElementById('compare').classList.remove('hidden');}
+function resolveCompare(equip){if(!compare)return;const gear=compare.gear;compare=null;
+ document.getElementById('compare').classList.add('hidden');
+ if(equip){hero.gear[gear.slot]=gear;refresh(hero);
+  msg('🎁 Equipped '+gear.rarity+' '+gear.name+' '+fmtVal(gear)+' '+gear.stat+'!');}
+ else{gold+=25;msg('♻️ Sold '+gear.name+' for 25 gold');}
+ updateHud();
+ if(compareQueue){const q=compareQueue;compareQueue=null;openCompare(q);}}
 function updateHud(){document.getElementById('hud').innerHTML=
  `<span class="pill">🌊 Wave ${wave}</span><span class="pill">💎 Crystal ${Math.max(0,Math.ceil(CRYSTAL.hp))}/${CRYSTAL.maxhp}</span>`+
  `<span class="pill">Z ❤️ ${Math.ceil(hero.hp)}/${hero.maxhp} Lv${hero.level}</span><span class="pill">A ❤️ ${Math.ceil(mate.hp)}/${mate.maxhp}</span>`+
@@ -165,12 +208,9 @@ function tick(){requestAnimationFrame(tick);if(!playing){draw();return;}
   if(l<52){if(m.atkCd<=0){m.atkCd=60;CRYSTAL.hp-=m.dmg*1.6;shake=6;updateHud();
     if(CRYSTAL.hp<=0)endGame(false);}}
   else{m.x+=dx/l*m.speed;m.y+=dy/l*m.speed;}}
- drops=drops.filter(d=>{d.t++;if(Math.hypot(hero.x-d.x,hero.y-d.y)<46){
-   const cur=hero.gear[d.gear.slot];
-   if(!cur||d.gear.val>cur.val){hero.gear[d.gear.slot]=d.gear;refresh(hero);
-     msg('🎁 Equipped '+d.gear.rarity+' '+d.gear.name+' +'+(['crit','lifesteal','haste'].includes(d.gear.stat)?Math.round(d.gear.val*100)+'%':d.gear.val)+' '+d.gear.stat+'!');}
-   else{gold+=25;msg('♻️ Sold spare '+d.gear.name+' for 25 gold');}
-   updateHud();return false;}return d.t<1800;});
+ drops=drops.filter(d=>{d.t++;if(Math.hypot(hero.x-d.x,hero.y-d.y)<46){offerGear(d.gear);return false;}return d.t<1800;});
+ if(compare){compare.left--;document.getElementById('cmp-timerbar').style.width=Math.max(0,compare.left/compare.dur*100)+'%';
+  if(compare.left<=0){msg('⏰ No choice — auto-sold');resolveCompare(false);}}
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.9;return--f.life>0;});
  draw();}
@@ -224,7 +264,9 @@ function draw(){ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(M
  ctx.restore();}
 document.getElementById('btn-start').onclick=startGame;
 document.getElementById('btn-again').onclick=startGame;
+document.getElementById('btn-equip').onclick=()=>resolveCompare(true);
+document.getElementById('btn-sell').onclick=()=>resolveCompare(false);
 hero=mkHero(190,240,'Z');mate=mkHero(190,330,'A');updateHud();tick();
 window.__ARENA={get hero(){return hero},get mate(){return mate},get mobs(){return mobs},get wave(){return wave},
- get kills(){return kills},get crystal(){return CRYSTAL},get skills(){return SKILLS},castSkill,startGame};
+ get kills(){return kills},get crystal(){return CRYSTAL},get skills(){return SKILLS},get drops(){return drops},get gold(){return gold},get compare(){return compare},castSkill,startGame};
 </script></body></html>
