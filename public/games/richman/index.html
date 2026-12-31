@@ -312,7 +312,7 @@ function newGame(humanSeats) {
   broadcast();
 }
 function alivePlayers() { return state.players.filter(p => !p.bankrupt); }
-function inflation() { return 1 + 0.25 * Math.floor(((state && state.round) || 1) / 10); } // +25% every 10 rounds
+function inflation() { return 1 + 0.25 * Math.floor(((state && state.round) || 1) / 8); } // +25% every 8 rounds
 function nextTurn() {
   state.pending = null; state.phase = "roll";
   const alive = alivePlayers();
@@ -324,7 +324,7 @@ function nextTurn() {
   do { state.turn = (state.turn + 1) % 4; } while (state.players[state.turn].bankrupt);
   state.turns = (state.turns || 0) + 1;
   if (state.turns % 4 === 0) { state.round = (state.round || 1) + 1;
-    if (state.round % 10 === 0) logLine("📈 第" + state.round + "轮：物价系数涨到 ×" + inflation().toFixed(2) + "，租金越来越贵！"); }
+    if (state.round % 8 === 0) logLine("📈 第" + state.round + "轮：物价系数涨到 ×" + inflation().toFixed(2) + "，租金越来越贵！"); }
   if (state.fortuneGod === undefined && !state.players.some(pl => pl.god === "fortune"))
     state.fortuneGod = randomTaxTile(); // old saves: fortune god joins the board
   const cur = state.players[state.turn];
