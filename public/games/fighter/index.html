@@ -245,7 +245,7 @@ function attack(att,def,kind){
   else{if(att===me)floaters.push({x:att.x,y:att.y-260,t:"能量不够!",c:"#fbbf24",life:45});return;}}
  else if(m.cost)att.energy-=m.cost;
  att.state=kind;att.stateT=m.dur;replayLog("attack",{who:att.label,kind});att.hitDone=false;sfx(kind);grunt(kind);
- if(kind==="special"||kind==="breath")projectiles.push({x:att.x+att.face*58,y:att.y-100,vx:att.face*(kind==="breath"?7.5:9.5),owner:att,target:def,dmg:m.dmg,kb:m.kb,kind,big:kind==="breath"});
+ if(kind==="special"||kind==="breath")projectiles.push({x:att.x+att.face*52,y:att.y-105,vx:att.face*(kind==="breath"?6.2:9.5),owner:att,target:def,dmg:m.dmg,kb:m.kb,kind,big:kind==="breath",grace:kind==="breath"?10:0});
  if(kind==="claw")floaters.push({x:att.x,y:att.y-300,t:"🐾 魔爪连抓!",c:"#f0abfc",life:50});
  if(kind==="breath")floaters.push({x:att.x,y:att.y-300,t:"🔥 火焰吐息!",c:"#fb923c",life:50});
  if(kind==="slam"){floaters.push({x:att.x,y:att.y-320,t:"💥 大地重击!",c:"#f87171",life:55});
@@ -347,17 +347,18 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
   if(Math.abs(dx2)>60)inp[dx2>0?"right":"left"]=true;
   if(bossT<=0){bossT=88+Math.random()*45;boss.state="breath";boss.stateT=22;
    const t=alive2[Math.floor(Math.random()*alive2.length)];
-   projectiles.push({x:boss.x,y:boss.y-90,vx:(t.x-boss.x)/46,vy:5.2,owner:boss,target:t,dmg:9,kb:8,kind:"breath",big:true});
+   projectiles.push({x:boss.x,y:boss.y-90,vx:(t.x-boss.x)/46,vy:4.4,owner:boss,target:t,dmg:9,kb:8,kind:"breath",big:true});
    floaters.push({x:boss.x,y:boss.y-300,t:"🔥",c:"#fb923c",life:30});sfx("special");}
   return inp;}
  const alive=[me,foe].filter(f=>f.hp>0);
  if(!alive.length)return inp;
- if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.008)boss.tgt=alive[Math.floor(Math.random()*alive.length)]; // random target, switches sometimes
+ if(!boss.tgt||boss.tgt.hp<=0||Math.random()<.01)boss.tgt=alive.slice().sort((a,b)=>(Math.abs(a.x-boss.x)+a.hp*1.2)-(Math.abs(b.x-boss.x)+b.hp*1.2))[0]; // hunt closer/weaker player
  const tgt=boss.tgt;
  const dx=tgt.x-boss.x;
  if(Math.abs(dx)>115){if(dx>0)inp.right=true;else inp.left=true;
-  if(bossT<=0&&Math.random()<.3){bossT=35;inp.jump=true;}}
- else if(bossT<=0){bossT=(boss.phase3?30:48)+Math.random()*(boss.phase3?28:45);const r=Math.random();
+  if(bossT<=0&&Math.abs(dx)<460&&boss.energy>=20&&Math.random()<.55){bossT=55;attack(boss,tgt,"breath");} // ranged fireball, actually travels
+  else if(bossT<=0&&Math.random()<.3){bossT=35;inp.jump=true;}}
+ else if(bossT<=0){bossT=(boss.phase3?24:38)+Math.random()*(boss.phase3?22:36);const r=Math.random();
   if(r<.20)attack(boss,tgt,"claw");else if(r<.38)attack(boss,tgt,"kick");
   else if(r<.54&&boss.energy>=20)attack(boss,tgt,"breath");
   else if(r<.68&&boss.energy>=15)attack(boss,tgt,"whirl");
@@ -365,7 +366,7 @@ function bossInput(){ // stronger than normal AI: faster reactions, more special
   else if(r<.90)attack(boss,tgt,"punch");
   else if(r<.95){inp.jump=true;setTimeout(()=>attack(boss,tgt,"kick"),160);}
   else inp.block=true;}
- if(projectiles.some(p=>p.target===boss&&Math.abs(p.x-boss.x)<140)&&Math.random()<.6)inp.block=true;
+ const inc=projectiles.find(p=>p.target===boss&&Math.abs(p.x-boss.x)<170);if(inc){if(Math.random()<.45&&boss.grounded)inp.jump=true;else if(Math.random()<.8)inp.block=true;}
  return inp;}
 function mateInput(){ // AI teammate when guest hasn't joined
  mateT--;const inp={};if(foe.hp<=0||boss.hp<=0)return inp;
@@ -403,7 +404,7 @@ function tick(){
   else stepFighter(foe,boss,aiOff?{}:mateInput());
   const bInp=aiOff?{}:bossInput();
   stepFighter(boss,(boss.tgt&&boss.tgt.hp>0)?boss.tgt:me,bInp);
-  const bCap=boss.phase3?4.3:3.4;if(Math.abs(boss.vx)>bCap&&boss.state==="idle")boss.vx=Math.sign(boss.vx)*bCap; // boss faster than normal AI (2.6), enraged faster still
+  const bCap=boss.phase3?4.6:3.9;if(Math.abs(boss.vx)>bCap&&boss.state==="idle")boss.vx=Math.sign(boss.vx)*bCap; // boss faster than normal AI (2.6), enraged faster still
  }else if(pve&&!isHost){
   foe.x+=(foe.tx-foe.x)*.45;foe.y+=(foe.ty-foe.y)*.45;
   boss.x+=(boss.tx-boss.x)*.45;boss.y+=(boss.ty-boss.y)*.45;
@@ -415,8 +416,8 @@ function tick(){
   if(foe.state!=="ko")foe.face=me.x>=foe.x?1:-1;
  }
  projectiles=projectiles.filter(p=>{
-  p.x+=p.vx;if(p.vy)p.y+=p.vy;const target=p.target||(p.owner===me?foe:me);
-  if(Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
+  p.x+=p.vx;if(p.vy)p.y+=p.vy;if(p.grace>0)p.grace--;if(p.big&&Math.random()<.7)particles.push({x:p.x,y:p.y,vx:(Math.random()-.5)*2,vy:-Math.random()*2,life:14,c:"#fb923c"});const target=p.target||(p.owner===me?foe:me);
+  if(!(p.grace>0)&&Math.abs(p.x-target.x)<44&&Math.abs(p.y-(target.y-100))<85){dealHit(p.owner,target,p.dmg,p.kb,p.kind||"special");return false;}
   return p.x>-40&&p.x<940&&p.y<470;});
  particles=particles.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;return--p.life>0;});
  floaters=floaters.filter(f=>{f.y-=.8;return--f.life>0;});
@@ -538,7 +539,7 @@ function sendMsg(o){if(client&&client.readyState===1)client.send(JSON.stringify(
 setInterval(()=>{if(mode==="room"&&playing){
  sendMsg({type:"state",x:me.x,y:me.y,hp:me.hp,energy:me.energy,state:me.state,blocking:me.blocking,vx:me.vx,vy:me.vy,grounded:me.grounded});
  if(pve&&isHost){const pack=f=>({x:f.x,y:f.y,hp:f.hp,energy:f.energy,state:f.state,vx:f.vx,vy:f.vy,grounded:f.grounded,blocking:f.blocking,phase2:!!f.phase2,phase3:!!f.phase3,flying:!!f.flying});
-  sendMsg({type:"pvestate",host:pack(me),guest:pack(foe),boss:pack(boss),over});}}},50);
+  sendMsg({type:"pvestate",host:pack(me),guest:pack(foe),boss:pack(boss),over,proj:projectiles.map(p=>({x:Math.round(p.x),y:Math.round(p.y),big:!!p.big}))});}}},50);
 function connectRoom(room){roomCode=room;openWs();}
 function openWs(){let ws;
  try{ws=new WebSocket("wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/fighter/"+encodeURIComponent(roomCode));}
@@ -555,7 +556,7 @@ function openWs(){let ws;
    const apply=(f,d)=>{if(!d)return;f.tx=d.x;f.ty=d.y;f.hp=d.hp;f.energy=d.energy;f.vx=d.vx;f.vy=d.vy;f.grounded=d.grounded;f.blocking=d.blocking;
     if(d.state&&d.state!=="idle"&&f.state==="idle"){f.state=d.state;f.stateT=MOVES[d.state]?MOVES[d.state].dur:13;}
     if(d.hp<=0)f.state="ko";};
-   apply(foe,m.host);apply(boss,m.boss);
+   apply(foe,m.host);apply(boss,m.boss);if(Array.isArray(m.proj))projectiles=m.proj.map(p=>({x:p.x,y:p.y,vx:0,vy:0,big:p.big,owner:boss,target:me,dmg:0,kb:0,grace:9999}));
    if(m.boss){boss.phase2=m.boss.phase2;boss.phase3=m.boss.phase3;boss.flying=m.boss.flying;}
    if(m.guest){me.hp=m.guest.hp;if(me.hp<=0)me.state="ko";}
    if(m.over&&!over){over=true;$("btn-again").classList.remove("hidden");}}
