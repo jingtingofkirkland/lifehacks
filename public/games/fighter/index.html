@@ -466,7 +466,7 @@ function drawFighter(f){
  else if(f.crouching)key="crouch";
  let img=(f===boss?SPR_BOSS_IMG[key]:f.label==="A"?SPR_A_IMG[key]:SPR_IMG[key])||SPR_IMG.idle;
  ctx.save();ctx.translate(f.x,f.y+bob);ctx.rotate(lean*f.face);
- const sc=f===boss?1.4:1;let sx=-f.face*2.75*sc,sy=2.75*sc;
+ const sc=f===boss?1.4:1;let sx=(f===boss?f.face:-f.face)*2.75*sc,sy=2.75*sc; // boss art faces opposite way to Z/A art
  if(f.state==="whirl")sx*=Math.cos((30-f.stateT)*1.1);
  if(f.crouching||f.blocking||f.state==="sweep"||f.state==="lowpunch")sy*=0.62;
  ctx.scale(sx,sy);
