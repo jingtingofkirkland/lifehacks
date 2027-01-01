@@ -224,7 +224,7 @@
     </div>
     <div class="status" id="turn-status"></div>
     <div class="hand" id="hand"></div>
-    <div id="card-detail" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:center;justify-content:center">
+    <div id="card-detail" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;align-items:center;justify-content:center">
       <div style="background:#1e293b;color:#fff;border:3px solid #f59e0b;border-radius:18px;padding:22px;width:min(78vw,320px);text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6)">
         <div id="cd-icon" style="font-size:64px;line-height:1.1"></div>
         <div id="cd-name" style="font-size:24px;font-weight:900;margin:6px 0"></div>
@@ -415,8 +415,8 @@ function showCardDetail(cardId, me) { // long-press a hand card: full effect tex
   $("cd-desc").textContent = desc;
   $("cd-stats").textContent = def.kind === "minion" ? "⚔️ " + def.atk + " 攻 · ❤️ " + def.hp + " 血" + (def.taunt ? " · 🛡️嘲讽" : "")
     : def.kind === "weapon" ? "⚔️ +" + def.atk + " 攻 · 🔨 " + def.dur + " 耐久" : "";
-  box.classList.remove("hidden");
-  box.onclick = () => box.classList.add("hidden");
+  box.style.display="flex"; box.classList.remove("hidden");
+  box.onclick = () => { box.classList.add("hidden"); box.style.display="none"; };
 }
 const DECKS = {
   mage: ["soldier","soldier","azure","scout","missiles","missiles","archer","archer","shieldbearer","shieldbearer","engineer","engineer","frostbolt","frostbolt","arcane","knight","knight","cleric","cleric","wisdom","wisdom","fireball","fireball","giant","giant","yeti","azure","polymorph","ogre","flame"],
