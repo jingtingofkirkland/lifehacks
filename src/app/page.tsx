@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { NewsletterForm } from '@/components/NewsletterForm';
-import { KangarooCountdown } from '@/components/KangarooCountdown';
 
 const HOME_DESCRIPTION =
   'Free math practice, games and printable worksheets for elementary kids — plus practical everyday tools, space & AI explainers, and Seattle know-how. Little hacks that make family life easier.';
@@ -31,243 +30,144 @@ export const metadata: Metadata = {
   },
 };
 
+
+
 /**
- * Homepage (redesign preview, 2026-10-21): the page is now a router +
- * signup surface instead of the old SpaceX-style full-screen showcase.
- * The flagship tools as cards, the real Tally newsletter form embedded,
- * and below the education block the Space / AI / Life Saver Tools
- * sections as three proper sibling section blocks (title + one-liner +
- * button, one click straight into each section) — real sections with
- * real weight, just below education. No sub-page listings on the
- * homepage: one level per section block is enough (user call,
- * 2026-10-21). Copy rule: no invented numbers — no subscriber counts,
- * no testimonials; only statements that are true of the site today.
- *
- * v3 brand correction (2026-10-21): the H1 is the brand — Great Seattle
- * Life Hacks — under an umbrella subtitle that names every side of the
- * site (tools, learning, tech, Seattle know-how). Education is the
- * biggest block, not the site's identity: the math positioning moved
- * down one level into the education block's own H2, while the <title>
- * keeps the search keywords. The hero CTAs still route into the
- * education block (readiness check / math games).
+ * Homepage v2 (2027-01-01, user-approved restructure): three sections
+ * only — Kids Math (main line), Family Games, Tools & Guides. One
+ * headline, three big cards, this week's problem, newsletter. All
+ * existing URLs unchanged; Space/AI/Roblox live under Tools.
  */
-
-const TOOL_CARDS = [
+const SECTIONS = [
   {
-    emoji: '🧭',
-    title: 'Kangaroo Readiness Check',
-    body: 'Nine quick questions show exactly which topics are strong — and what to practice next. Free, about 5 minutes.',
-    href: '/tools/kangaroo/readiness/',
-    cta: 'Take the free check',
-  },
-  {
+    tag: 'START HERE',
     emoji: '🦘',
-    title: 'Math Kangaroo 2027 — Washington Guide',
-    body: 'Dates, fees, registration and how to host a center at your school — everything WA families need for the March 2027 contest.',
-    href: '/kangaroo-2027-wa/',
-    cta: 'Read the WA guide',
-  },
-  {
-    emoji: '📅',
-    title: 'Free 20-Week Cohort Plan',
-    body: 'A week-by-week training plan that walks your child from first practice to contest day — March 18, 2027.',
-    href: '/kangaroo-2027/cohort/',
-    cta: 'See the plan',
-  },
-  {
-    emoji: '📝',
-    title: 'Practice Problems & Worksheets',
-    body: 'Kangaroo-style problems with answers and step-by-step explanations, plus printable sheets for the fridge or the classroom.',
-    href: '/tools/kangaroo/',
-    cta: 'Start practicing',
-  },
-  {
-    emoji: '🎮',
-    title: 'Math Games for Kids',
-    body: 'Merge Racer, Bubble Pop and Bridge Builder — quick games that drill addition, missing numbers and word problems.',
+    title: 'Kids Math',
+    body: 'Is your child ready for Math Kangaroo? Take the 5-minute readiness check, print practice worksheets, and follow the free 20-week plan to contest day.',
     href: '/tools/education/',
-    cta: 'Play the games',
+    cta: 'Check readiness',
+    main: true,
   },
   {
-    emoji: '🎨',
-    title: 'Draw & Guess — Family Game',
-    body: 'A pass-and-play drawing game for the whole family: one phone, no accounts, just draw and guess out loud.',
-    href: '/tools/draw-guess/',
+    tag: '',
+    emoji: '🎮',
+    title: 'Family Games',
+    body: 'Free games to play together — card duels, a Monopoly-style board game, crystal defense and more. No download, no sign-up.',
+    href: '/games/',
     cta: 'Play together',
-  },
-];
-
-const SECTION_BLOCKS = [
-  {
-    emoji: '🚀',
-    title: 'Space Tech',
-    body: 'Rocket launches and space missions, explained for curious grown-ups.',
-    href: '/space/',
-    cta: 'Explore Space Tech',
-    cardClass:
-      'border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/25 hover:border-indigo-400 dark:hover:border-indigo-500',
-    buttonClass: 'bg-indigo-600 group-hover:bg-indigo-700',
+    main: false,
   },
   {
-    emoji: '🤖',
-    title: 'AI Techs',
-    body: 'Tech articles and tutorials for everyday learning and professional growth.',
-    href: '/tech/',
-    cta: 'Explore AI Techs',
-    cardClass:
-      'border-teal-200 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/25 hover:border-teal-400 dark:hover:border-teal-500',
-    buttonClass: 'bg-teal-600 group-hover:bg-teal-700',
-  },
-  {
-    emoji: '🧰',
-    title: 'Life Saver Tools',
-    body: 'Printable calendars and handy everyday tools that just work.',
+    tag: '',
+    emoji: '🛠️',
+    title: 'Tools & Guides',
+    body: '2027 printable calendar, Roblox templates, Seattle local gems, space & AI explainers, and handy everyday tools.',
     href: '/tools/',
-    cta: 'Explore Life Saver Tools',
-    cardClass:
-      'border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 hover:border-amber-400 dark:hover:border-amber-500',
-    buttonClass: 'bg-amber-600 group-hover:bg-amber-700',
-  },
-  {
-    emoji: '🧱',
-    title: 'Roblox Templates',
-    body: 'Free drag-and-drop game templates for Roblox Studio — download, drop in, press Play. Parkour 100 with lava traps is live now.',
-    href: '/tech/roblox/',
-    cta: 'Get the templates',
-    cardClass:
-      'border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/25 hover:border-rose-400 dark:hover:border-rose-500',
-    buttonClass: 'bg-rose-600 group-hover:bg-rose-700',
+    cta: 'Browse tools',
+    main: false,
   },
 ];
 
 export default function HomePage() {
   return (
     <main>
-      {/* ── Hero: the brand umbrella, CTAs route into education ──── */}
-      <section className="bg-gradient-to-b from-sky-50 via-white to-white dark:from-sky-950/40 dark:via-background dark:to-background border-b border-slate-200/70 dark:border-slate-800">
-        <div className="max-w-4xl mx-auto px-4 pt-14 pb-12 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-sky-700 dark:text-sky-300 mb-4">
-            Free for families · Made in Seattle
-          </p>
+      <nav className="sticky top-0 z-10 bg-white/95 dark:bg-background/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link href="/" className="font-extrabold text-[15px] whitespace-nowrap">
+            🦘 Great Seattle <span className="text-orange-500">Life Hacks</span>
+          </Link>
+          <Link href="/tools/education/" className="text-sm font-semibold bg-orange-500 text-white rounded-full px-3.5 py-1.5">
+            Kids Math
+          </Link>
+          <Link href="/games/" className="text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-500">
+            Games
+          </Link>
+          <Link href="/tools/" className="text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-500">
+            Tools
+          </Link>
+          <a href="#newsletter" className="text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-500">
+            Newsletter
+          </a>
+        </div>
+      </nav>
+
+      <section className="bg-gradient-to-b from-sky-50 to-white dark:from-sky-950/40 dark:to-background">
+        <div className="max-w-4xl mx-auto px-4 pt-14 pb-10 text-center">
           <h1 className="text-3xl sm:text-5xl font-extrabold leading-tight mb-4">
-            Great Seattle Life Hacks
+            Math practice &amp; games
+            <br />
+            for <span className="text-orange-500">elementary kids</span>
           </h1>
-          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto mb-8">
-            Practical tools, playful learning, tech explainers and Seattle
-            know-how — little hacks that make family life easier.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-5">
-            <Link
-              href="/tools/kangaroo/readiness/"
-              className="w-full sm:w-auto inline-block rounded-full bg-sky-700 hover:bg-sky-800 text-white font-semibold px-7 py-3.5 text-base transition-colors"
-            >
-              🧭 Take the free 5-minute readiness check
-            </Link>
-            <Link
-              href="/tools/education/"
-              className="w-full sm:w-auto inline-block rounded-full border-2 border-sky-700 text-sky-800 dark:border-sky-400 dark:text-sky-300 font-semibold px-7 py-3 transition-colors hover:bg-sky-50 dark:hover:bg-sky-950/40"
-            >
-              🎮 Play a math game
-            </Link>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Free forever · No sign-up to play · New worksheets every Friday
+          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl mx-auto">
+            Free worksheets, readiness checks, and family games — made by a
+            Seattle parent, updated every week.
           </p>
         </div>
       </section>
 
-      {/* ── Kangaroo 2027 registration strip (replaces the expired Halloween strip) ── */}
-      <KangarooCountdown />
-
-      {/* ── Education block: the biggest block, with its own H2 ──── */}
-      <section className="max-w-5xl mx-auto px-4 py-12">
-        <h2 className="text-2xl font-bold text-center mb-2">
-          Math practice &amp; games for elementary kids
-        </h2>
-        <p className="text-center text-muted-foreground mb-8">
-          Start here — pick the next step for your child. Everything is
-          free and works right in the browser.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TOOL_CARDS.map((card) => (
-            <div
-              key={card.title}
-              className="flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-card/70 p-5"
+      <section className="max-w-5xl mx-auto px-4 pb-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {SECTIONS.map((s) => (
+            <Link
+              key={s.title}
+              href={s.href}
+              className={`flex flex-col rounded-3xl bg-white dark:bg-card p-6 transition-shadow hover:shadow-md ${
+                s.main
+                  ? 'border-2 border-orange-500'
+                  : 'border border-slate-200 dark:border-slate-700'
+              }`}
             >
-              <p className="text-3xl mb-3" aria-hidden>
-                {card.emoji}
-              </p>
-              <h3 className="font-bold mb-1.5">{card.title}</h3>
+              {s.tag ? (
+                <span className="self-start text-[11px] font-bold bg-orange-100 text-orange-700 rounded-full px-2.5 py-1 mb-3">
+                  {s.tag}
+                </span>
+              ) : null}
+              <p className="text-4xl mb-3" aria-hidden>{s.emoji}</p>
+              <h2 className="text-xl font-bold mb-1.5">{s.title}</h2>
               <p className="text-sm text-muted-foreground leading-relaxed mb-4 flex-1">
-                {card.body}
+                {s.body}
               </p>
-              <Link
-                href={card.href}
-                className="font-semibold text-sky-700 dark:text-sky-300 hover:underline text-sm"
-              >
-                {card.cta} →
-              </Link>
-            </div>
+              <span className="font-bold text-orange-500 text-sm">{s.cta} →</span>
+            </Link>
           ))}
         </div>
       </section>
 
-      {/* ── Subscribe band: the real Tally form, embedded ─────────── */}
-      <section className="bg-sky-50/70 dark:bg-sky-950/20 border-y border-slate-200/70 dark:border-slate-800">
-        <div className="max-w-3xl mx-auto px-4 py-12">
-          <h2 className="text-2xl font-bold text-center mb-3">
-            📬 Get a fresh worksheet every Friday
+      <section className="max-w-5xl mx-auto px-4 py-4">
+        <div className="rounded-3xl bg-slate-900 text-white p-6 sm:p-8 flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <h2 className="text-xl font-bold mb-1.5">🧩 This week&apos;s problem</h2>
+            <p className="text-sm text-slate-300 leading-relaxed max-w-lg">
+              A + B = 17, B + C = 23, A + C = 20. What is C? One new problem
+              every week — try it with your kid at dinner.
+            </p>
+          </div>
+          <Link
+            href="/tools/education/"
+            className="inline-block rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 text-sm transition-colors"
+          >
+            See the answer
+          </Link>
+        </div>
+      </section>
+
+      <section id="newsletter" className="max-w-5xl mx-auto px-4 py-4 pb-14">
+        <div className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-center mb-2">
+            📬 A fresh worksheet every Friday
           </h2>
-          <p className="text-center text-muted-foreground leading-relaxed mb-3">
-            Join the Weekly Worksheet Newsletter — one email each Friday
-            with new Kangaroo-style problems, a printable worksheet, and a
-            peek at next week. Your first email includes the complete
-            40-problem printable pack.
-          </p>
-          <p className="text-center text-sm text-muted-foreground mb-8">
-            🦘 Training for Kangaroo 2027? The newsletter follows the free
-            20-week cohort plan week by week, all the way to contest day.
+          <p className="text-center text-sm text-muted-foreground leading-relaxed mb-6 max-w-xl mx-auto">
+            One printable math worksheet in your inbox each week, following
+            the free 20-week Kangaroo plan. Your first email includes the
+            complete 40-problem printable pack.
           </p>
           <NewsletterForm />
           <p className="text-xs text-muted-foreground text-center mt-4">
             Free · Unsubscribe anytime · We only email the weekly worksheet.
           </p>
         </div>
-      </section>
-
-      {/* ── Sibling sections: proper blocks, one click straight in ── */}
-      <section className="max-w-5xl mx-auto px-4 py-12">
-        <h2 className="text-2xl font-bold text-center mb-2">
-          More sections to explore
-        </h2>
-        <p className="text-center text-muted-foreground mb-8">
-          Sibling sections of the site — tap a block to jump straight
-          in.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {SECTION_BLOCKS.map((item) => (
-            <Link
-              key={item.title}
-              href={item.href}
-              className={`group flex flex-col rounded-2xl border p-6 transition-all hover:shadow-md ${item.cardClass}`}
-            >
-              <p className="text-4xl mb-3" aria-hidden>
-                {item.emoji}
-              </p>
-              <h3 className="text-lg font-bold mb-1.5">{item.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed mb-5 flex-1">
-                {item.body}
-              </p>
-              <span
-                className={`mt-auto inline-block self-start rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-colors ${item.buttonClass}`}
-              >
-                {item.cta} →
-              </span>
-            </Link>
-          ))}
-        </div>
         <p className="text-xs text-muted-foreground mt-10 text-center">
-          Great Seattle Life Hacks — made with care in the Seattle area.
+          Great Seattle Life Hacks — made with care in Bellevue, WA.
         </p>
       </section>
     </main>
