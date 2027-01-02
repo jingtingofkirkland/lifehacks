@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Crystal Defense — Z & A</title><style>
+<title>Crystal Defense — Z & A</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#111827;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
 #wrap{max-width:960px;margin:0 auto;padding:8px}h1{font-size:20px;margin:4px 0}
 #hud{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;margin:6px 0}.pill{background:#1f2937;border-radius:999px;padding:4px 12px}
@@ -21,20 +22,47 @@ button{background:#f59e0b;border:0;border-radius:999px;padding:10px 20px;font-si
 #btn-equip.recommended{outline:3px solid #4ade80;box-shadow:0 0 14px #4ade80}
 #cmp-timer{height:5px;background:#374151;border-radius:3px;margin-top:9px;overflow:hidden}
 #cmp-timerbar{height:100%;background:#f59e0b;width:100%}
+/* unified home UI (same module as fighter/cardduel) */
+#screen-home.card,#screen-lobby.card{max-width:560px;width:92vw;margin:14px auto;background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:22px 20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.home-emoji{font-size:52px;line-height:1.15;text-align:center}
+.home-title{font-size:30px;font-weight:900;margin:6px 0 4px;text-align:center;color:#fff}
+.home-desc{font-size:15px;line-height:1.55;color:rgba(255,255,255,.88);text-align:center;margin:0 0 16px}
+#screen-home .big,#screen-lobby .big{display:block;width:100%;padding:15px 12px;margin:0 0 12px;font-size:19px;font-weight:800;border:none;border-radius:16px;cursor:pointer;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#451a03;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#screen-home .big:active,#screen-lobby .big:active{transform:scale(.98)}
+#screen-home .big.ghost,#screen-lobby .big.ghost{background:rgba(255,255,255,.16);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.3)}
+#screen-home .big:disabled,#screen-lobby .big:disabled{opacity:.45}
+#screen-home input{width:100%;padding:13px;margin:0 0 12px;font-size:22px;text-align:center;letter-spacing:6px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.3);color:#fff}
+#screen-home input::placeholder{color:rgba(255,255,255,.55);letter-spacing:2px;font-size:17px}
+.lobby-label{font-size:14px;color:rgba(255,255,255,.8);text-align:center}
+.roomcode{font-size:48px;font-weight:900;letter-spacing:10px;text-align:center;color:#fff;margin:2px 0 6px;text-indent:10px}
+#qr{display:flex;justify-content:center;margin:10px auto}
+#qr img,#qr canvas{background:#fff;padding:8px;border-radius:12px}
+.lobby-note{font-size:14px;color:rgba(255,255,255,.85);text-align:center;margin:8px 0}
+#lobby-status{font-size:16px;font-weight:800;text-align:center;color:#fde68a;min-height:24px;margin:8px 0 14px}
 </style></head><body><div id="wrap">
 <h1>💎 Crystal Defense — Z &amp; A</h1>
 <div id="hud"></div><canvas id="cv" width="900" height="560"></canvas>
 <div id="msg"></div><div id="gear"></div>
 <p style="color:#9ca3af;font-size:13px">Move: WASD / arrows / drag joystick (left hand). Skills (right hand): 🌪️ Whirl J · 🛡️ Shield K · 🔥 Ultimate L — or tap the buttons. You auto-attack the nearest mob. Level-ups give small base stats; GEAR is your main power! Mobs march to your crystal — don't let it fall! Low HP? Run home to the fountain ⛲ to heal. Kill mobs, level up, loot gear, grow stronger wave after wave.</p>
 </div>
-<div id="start" class="overlay"><div class="card"><h2>💎 Crystal Defense</h2>
-<p>Defend the crystal with Z &amp; A. Waves of mobs are coming!<br>Loot gear, level up, heal at the fountain at home.</p>
-<button id="btn-start">▶ Start Defense (solo)</button>
-<p style="margin:16px 0 8px;color:#d1d5db">👥 Two players? Same room code on both devices.<br>First to join hosts (Z), second plays A.</p>
-<input id="room-code" maxlength="8" style="font-size:20px;text-align:center;width:150px;border-radius:10px;border:2px solid #f59e0b;padding:8px;background:#111827;color:#fff">
-<button id="btn-mp">👥 双人合作</button>
-<p id="mp-status" style="color:#fde68a;min-height:20px"></p>
-<button id="btn-mp-start" class="hidden">▶ Start together</button></div></div>
+<div id="start" class="overlay"><div id="screen-home" class="card">
+<div class="home-emoji">💎⚔️👹</div>
+<h1 class="home-title">Crystal Defense 水晶保卫战</h1>
+<p class="home-desc">和 A 一起守水晶：一波波怪从右边冲过来，捡装备变强，血低了跑回家泉水回血！</p>
+<button class="big" id="btn-solo">🤖 单人开始（A 由 AI 托管）</button>
+<button class="big" id="btn-create">👥 创建房间（朋友扫码加入）</button>
+<button class="big ghost" id="btn-join">🔑 加入房间</button>
+<div id="join-box" class="hidden"><input id="join-code" inputmode="numeric" maxlength="4" placeholder="4位房间号">
+<button class="big" id="btn-join-go">进入</button></div>
+</div></div>
+<div id="lobby" class="overlay hidden"><div id="screen-lobby" class="card">
+<div class="lobby-label">房间号</div>
+<div class="roomcode" id="room-code">----</div>
+<div id="qr"></div>
+<div class="lobby-note">让朋友扫码加入，或输入上面的房间号</div>
+<div id="lobby-status">等朋友加入，或直接开始（AI 队友托管）…</div>
+<button class="big" id="btn-start">▶️ 开始游戏</button>
+</div></div>
 <div id="levelup" class="overlay hidden"><div class="card"><h2>⬆ Level Up! Choose one</h2><div class="choices" id="choices"></div></div></div>
 <div id="compare" class="hidden"><h3>🎁 New gear! <span style="color:#9ca3af;font-size:13px">(game keeps running · E equip / Q sell)</span></h3>
 <div class="cmp-row"><div class="cmp-side" id="cmp-cur"></div><div class="cmp-arrow">➡️</div><div class="cmp-side" id="cmp-new"></div></div>
@@ -64,13 +92,13 @@ let compare=null,compareQueue=null; /* gear compare card state; game does NOT pa
 const SKILLS=[{id:'whirl',icon:'🌪️',label:'Whirl',key:'J',cd:360,left:0,x:648,y:486,r:42},{id:'shield',icon:'🛡️',label:'Shield',key:'K',cd:840,left:0,x:744,y:486,r:42},{id:'ult',icon:'🔥',label:'Ult',key:'L',cd:1800,left:0,x:840,y:486,r:42}];
 const MATE_SKILLS=SKILLS.map(k=>({...k,left:0})); /* guest (A) cooldowns, separate from host SKILLS */
 /* --- multiplayer: host-authoritative via Cloudflare relay (same pattern as fighter) --- */
-const net={mode:'solo',role:null,room:null,connected:false,guestHere:false,joinedAt:0};
+const net={mode:'solo',role:null,room:null,connected:false,guestHere:false,guestId:null,joinedAt:0,aiInputs:0,aiActive:false,offline:false};
 let ws=null,guestInput=null,pendingSkill=-1,reconnectTimer=null,retry=0;
 const myId=Math.random().toString(36).slice(2,8);
 function mySkills(){return net.role==='guest'?MATE_SKILLS:SKILLS;}
 function focusHero(){return net.role==='guest'?mate:hero;}
 function sendMsg(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify({...o,from:myId}));}
-function mpStatus(t){document.getElementById('mp-status').textContent=t;}
+function mpStatus(t){document.getElementById('lobby-status').textContent=t;}
 const GEAR_POOL=[ /* gear = main power growth: values ~+40% vs v1, plus lifesteal/haste/aoe affixes */
  {slot:'weapon',icon:'⚔️',name:'Sword',stat:'atk',base:6},{slot:'weapon',icon:'🪓',name:'Axe',stat:'atk',base:8},
  {slot:'weapon',icon:'🗡️',name:'Vamp Blade',stat:'lifesteal',base:.04},
@@ -89,7 +117,7 @@ function msg(t){document.getElementById('msg').textContent=t;}
 function startGame(){hero=mkHero(270,490,'Z');mate=mkHero(270,615,'A');snapCamera();mate.bonusAtk=-2;refresh(mate);
  mobs=[];projs=[];drops=[];floaters=[];particles=[];effects=[];compare=null;compareQueue=null;document.getElementById('compare').classList.add('hidden');SKILLS.forEach(k=>k.left=0);MATE_SKILLS.forEach(k=>k.left=0);wave=0;kills=0;gold=0;over=false;playing=true;
  CRYSTAL.hp=CRYSTAL.maxhp=600;waveState='wait';waitT=90;
- document.getElementById('start').classList.add('hidden');document.getElementById('over').classList.add('hidden');
+ document.getElementById('start').classList.add('hidden');document.getElementById('lobby').classList.add('hidden');document.getElementById('over').classList.add('hidden');
  document.getElementById('levelup').classList.add('hidden');
  msg('Wave 1 incoming! Defend the crystal 💎');updateHud();}
 function startWave(){wave++;spawnQueue=6+wave*3;spawnT=0;waveState='fight';
@@ -224,10 +252,12 @@ function tick(){requestAnimationFrame(tick);
   mate.x=Math.max(32,Math.min(WORLD.w-32,mate.x+guestInput.dx*mate.speed));
   mate.y=Math.max(52,Math.min(WORLD.h-32,mate.y+guestInput.dy*mate.speed));
   if(guestInput.dx)mate.face=guestInput.dx>0?1:-1;}
- const mateHome=!guestLive&&mate.hp<mate.maxhp*.3;
- const tx=mateHome?HOME.x+55:hero.x-74,ty=mateHome?HOME.y+68:hero.y+74;
- const mdx=tx-mate.x,mdy=ty-mate.y,ml=Math.hypot(mdx,mdy);
- if(!guestLive){mate.moving=ml>34;if(ml>34){mate.x+=mdx/ml*mate.speed*.92;mate.y+=mdy/ml*mate.speed*.92;mate.face=mdx>0?1:-1;}}
+ /* mate is driven ONLY by relay input messages (real guest or virtual AI guest);
+    local AI below is the offline fallback when the relay is unreachable */
+ if(!guestLive&&net.offline){const mateHome=mate.hp<mate.maxhp*.3;
+  const tx=mateHome?HOME.x+55:hero.x-74,ty=mateHome?HOME.y+68:hero.y+74;
+  const mdx=tx-mate.x,mdy=ty-mate.y,ml=Math.hypot(mdx,mdy);
+  mate.moving=ml>34;if(ml>34){mate.x+=mdx/ml*mate.speed*.92;mate.y+=mdy/ml*mate.speed*.92;mate.face=mdx>0?1:-1;}}
  for(const h of[hero,mate])if(Math.hypot(h.x-HOME.x,h.y-HOME.y)<HOME.r&&h.hp<h.maxhp){
    h.hp=Math.min(h.maxhp,h.hp+.55);if(Math.random()<.25)particles.push({x:h.x+(Math.random()-.5)*48,y:h.y-28,vx:0,vy:-1.4,life:26,c:'#4ade80'});}
  if(hero.atkCd>0)hero.atkCd-=(1+hero.haste);
@@ -255,8 +285,11 @@ function tick(){requestAnimationFrame(tick);
   else{m.x+=dx/l*m.speed;m.y+=dy/l*m.speed;}}
  drops=drops.filter(d=>{d.t++;
   if(Math.hypot(hero.x-d.x,hero.y-d.y)<62){offerGear(d.gear);return false;}
-  if(net.mode==='mp'&&guestInput&&Date.now()-guestInput.t<3000&&Math.hypot(mate.x-d.x,mate.y-d.y)<62){
-   sendMsg({type:'gear',gear:d.gear});msg('🎁 A picked up '+d.gear.rarity+' '+d.gear.name);return false;}
+  if(Math.hypot(mate.x-d.x,mate.y-d.y)<62){
+   if(net.offline){mate.gear[d.gear.slot]=d.gear;refresh(mate);msg('🎁 A equipped '+d.gear.rarity+' '+d.gear.name);}
+   else if(net.mode==='mp'&&guestInput&&Date.now()-guestInput.t<3000){sendMsg({type:'gear',gear:d.gear});msg('🎁 A picked up '+d.gear.rarity+' '+d.gear.name);}
+   else return true;
+   return false;}
   return d.t<1800;});
  if(compare){compare.left--;document.getElementById('cmp-timerbar').style.width=Math.max(0,compare.left/compare.dur*100)+'%';
   if(compare.left<=0){msg('⏰ No choice — auto-sold');resolveCompare(false);}}
@@ -362,7 +395,7 @@ function applyState(m){applyHero(hero,m.hero);applyHero(mate,m.mate);
  wave=m.wave;kills=m.kills;gold=m.gold;
  (m.skillLeft||[]).forEach((v,i)=>SKILLS[i].left=v);
  (m.mateSkillLeft||[]).forEach((v,i)=>MATE_SKILLS[i].left=v);
- if(m.playing&&!playing){playing=true;document.getElementById('start').classList.add('hidden');
+ if(m.playing&&!playing){playing=true;document.getElementById('start').classList.add('hidden');document.getElementById('lobby').classList.add('hidden');
   document.getElementById('over').classList.add('hidden');snapCamera();}
  if(m.over&&!over){over=true;playing=false;
   document.getElementById('over-title').textContent='💎 The crystal fell…';
@@ -378,23 +411,26 @@ setInterval(()=>{if(net.mode!=='mp')return;
 function connectRoom(room){net.mode='mp';net.room=room;net.joinedAt=Date.now();openWs();}
 function openWs(){try{ws=new WebSocket('wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/arena/'+encodeURIComponent(net.room));}
  catch(e){scheduleReconnect();return;}
- ws.onopen=()=>{retry=0;net.connected=true;sendMsg({type:'hello'});};
+ ws.onopen=()=>{retry=0;net.connected=true;net.offline=false;sendMsg({type:'hello'});};
  ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.from===myId)return;
-  if(m.type==='hello'){
-   if(!net.role){ /* first in room hosts; near-simultaneous joins tie-break by id */
-    net.role=(Date.now()-net.joinedAt>1200||myId<m.from)?'host':'guest';}
-   if(net.role==='host'){net.guestHere=true;
-    mpStatus('朋友已加入! 你是房主 Z,点开始 👇');
-    document.getElementById('btn-mp-start').classList.remove('hidden');
-    sendMsg({type:'hello-ack',assign:'guest'});}
-   else sendMsg({type:'hello-ack',assign:'host'});}
-  else if(m.type==='hello-ack'){if(!net.role)net.role=m.assign;
-   if(net.role==='guest')mpStatus('已连接! 你是 A,等房主开始…');
-   if(net.role==='host'){net.guestHere=true;
-    document.getElementById('btn-mp-start').classList.remove('hidden');}}
+  if(m.type==='hello'&&net.role==='host'){
+   if(m.ai){sendMsg({type:'hello-ack',assign:'guest'});return;} /* virtual AI guest */
+   /* real guest joins: virtual AI steps aside, human takes over A (even mid-game) */
+   net.guestHere=true;net.guestId=m.from;stopVirtualAI();
+   mpStatus('朋友已加入! 你是房主 Z');msg('👥 朋友已加入,接管 A!');
+   sendMsg({type:'hello-ack',assign:'guest'});
+   if(playing)sendMsg({type:'start'});}
+  else if(m.type==='hello-ack'&&net.role==='guest'){
+   mpStatus(playing?'已连接! 你是 A':'已连接! 你是 A,等房主开始…');}
+  else if(m.type==='leave'&&net.role==='host'&&m.from===net.guestId){
+   net.guestHere=false;net.guestId=null;guestInput=null;
+   msg('👋 朋友离开了,AI 重新托管 A');if(playing)startVirtualAI();}
   else if(m.type==='start'&&net.role==='guest'){startGame();}
   else if(m.type==='state'&&net.role==='guest')applyState(m);
   else if(m.type==='input'&&net.role==='host'){
+   /* only the current A-controller counts: real guest if present, else virtual AI */
+   const controller=net.guestHere?net.guestId:aiId;
+   if(m.from!==controller)return;
    guestInput={dx:m.dx||0,dy:m.dy||0,t:Date.now()};
    if(m.skill>=0)castSkillFor(mate,MATE_SKILLS,m.skill);}
   else if(m.type==='gear'&&net.role==='guest')offerGear(m.gear);
@@ -404,19 +440,84 @@ function openWs(){try{ws=new WebSocket('wss://lifehacks-relay.lifehacks-zeey.wor
   else if(m.type==='levelup'&&net.role==='guest')msg('⬆ Level '+m.level+'! 房主选择升级中…');
   else if(m.type==='levelupDone'&&net.role==='guest')msg('⬆ 升级完成,继续守水晶!');
  }catch(err){}};
- ws.onclose=()=>{net.connected=false;scheduleReconnect();};
+ ws.onclose=()=>{net.connected=false;
+  if(net.role==='host'&&playing&&!net.guestHere&&net.aiInputs===0&&!net.offline){
+   net.offline=true;msg('📴 离线模式:连不上 relay,AI 本地托管 A');}
+  scheduleReconnect();};
  ws.onerror=()=>{try{ws.close();}catch(e){}};}
 function scheduleReconnect(){if(reconnectTimer||net.mode!=='mp')return;
  const d=Math.min(1000*Math.pow(2,retry++),10000);
  reconnectTimer=setTimeout(()=>{reconnectTimer=null;openWs();},d);}
-document.getElementById('room-code').value=String(Math.floor(1000+Math.random()*9000));
-document.getElementById('btn-mp').onclick=()=>{
- const room=document.getElementById('room-code').value.trim();if(!room)return;
- mpStatus('连接中…房间 '+room+'(先到的是房主 Z,后到的是 A)');
- connectRoom(room);};
-document.getElementById('btn-mp-start').onclick=()=>{sendMsg({type:'start'});startGame();};
-document.getElementById('btn-start').onclick=startGame;
-document.getElementById('btn-again').onclick=()=>{if(net.mode==='mp'&&net.role==='host')sendMsg({type:'start'});startGame();};
+/* ===== virtual AI guest: simulates a real player through the relay =====
+   Second WebSocket in the host page, joins the same room as guest "A".
+   It sees ONLY the host's broadcast state (same as a human guest) and
+   replies with {type:'input'} every 50ms, so latency/feel match a human.
+   Human guest joins -> virtual guest disconnects; human leaves -> it returns. */
+let aiWs=null,aiState=null;
+const aiId='ai-'+Math.random().toString(36).slice(2,8);
+function aiSend(o){if(aiWs&&aiWs.readyState===1)aiWs.send(JSON.stringify({...o,from:aiId}));}
+function startVirtualAI(){if(net.role!=='host'||net.guestHere||aiWs)return;
+ try{aiWs=new WebSocket('wss://lifehacks-relay.lifehacks-zeey.workers.dev/room/arena/'+encodeURIComponent(net.room));}
+ catch(e){aiWs=null;net.offline=true;return;}
+ net.aiActive=true;
+ aiWs.onopen=()=>aiSend({type:'hello',ai:true});
+ aiWs.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.from===aiId)return;
+  if(m.type==='state')aiState=m;
+  else if(m.type==='gear')aiSend({type:'gearChoice',equip:true,gear:m.gear}); /* AI always equips */
+ }catch(err){}};
+ aiWs.onclose=()=>{const was=aiWs;aiWs=null;net.aiActive=false;
+  if(was&&net.role==='host'&&playing&&!net.guestHere&&!net.offline){
+   if(net.aiInputs===0){net.offline=true;msg('📴 离线模式:连不上 relay,AI 本地托管 A');}
+   else setTimeout(startVirtualAI,1500);}};
+ aiWs.onerror=()=>{try{aiWs.close();}catch(e){}};}
+function stopVirtualAI(){if(aiWs){const w=aiWs;aiWs=null;net.aiActive=false;aiState=null;try{w.close();}catch(e){}}}
+/* AI brain: reads ONLY aiState (the broadcast snapshot), never host internals */
+setInterval(()=>{if(!aiWs||aiWs.readyState!==1||!aiState||!aiState.playing)return;
+ const me=aiState.mate,host=aiState.hero,mobsS=aiState.mobs||[];
+ let tx,ty;
+ if(me.hp<me.maxhp*.3){tx=205;ty=618;} /* low HP: run home to fountain */
+ else{let best=null,bd=1e9;for(const m of mobsS){const d=Math.hypot(m.x-me.x,m.y-me.y);if(d<bd){bd=d;best=m;}}
+  if(best&&bd<520){tx=best.x;ty=best.y+30;if(bd<190){tx=me.x;ty=me.y;}} /* engage, hold at attack range */
+  else{tx=host.x-74;ty=host.y+74;}} /* follow Z with offset */
+ const dx=tx-me.x,dy=ty-me.y,l=Math.hypot(dx,dy);
+ const inp=l>34?{dx:+(dx/l).toFixed(2),dy:+(dy/l).toFixed(2)}:{dx:0,dy:0};
+ const cd=aiState.mateSkillLeft||[0,0,0];
+ const near=mobsS.filter(m=>Math.hypot(m.x-me.x,m.y-me.y)<175).length;
+ let skill=-1;
+ if(cd[2]<=0&&(mobsS.some(m=>m.boss)||mobsS.length>=8))skill=2;      /* ultimate: boss / swarm */
+ else if(cd[0]<=0&&near>=3)skill=0;                                   /* whirl: surrounded */
+ else if(cd[1]<=0&&me.hp<me.maxhp*.45)skill=1;                        /* shield: low HP */
+ aiSend({type:'input',dx:inp.dx,dy:inp.dy,skill});net.aiInputs++;},50);
+/* human guest gone quiet (closed tab / dropped) -> virtual AI resumes */
+setInterval(()=>{if(net.role==='host'&&net.guestHere&&playing&&guestInput&&Date.now()-guestInput.t>4000){
+ net.guestHere=false;net.guestId=null;guestInput=null;
+ msg('👋 朋友断线了,AI 重新托管 A');startVirtualAI();}},1000);
+addEventListener('beforeunload',()=>{if(net.role==='guest')sendMsg({type:'leave'});});
+/* ===== unified home / lobby flow (same as fighter) ===== */
+function showLobby(room){document.getElementById('start').classList.add('hidden');
+ document.getElementById('lobby').classList.remove('hidden');
+ document.getElementById('room-code').textContent=room;
+ document.getElementById('qr').innerHTML='';
+ try{new QRCode(document.getElementById('qr'),{text:location.origin+location.pathname+'?room='+room,width:170,height:170});}catch(e){}
+ mpStatus(net.role==='host'?'等朋友加入，或直接开始（AI 队友托管）…':'连接中…');
+ document.getElementById('btn-start').classList.toggle('hidden',net.role!=='host');}
+document.getElementById('btn-solo').onclick=()=>{ /* solo = room + virtual AI guest via relay */
+ net.role='host';const room=String(Math.floor(1000+Math.random()*9000));
+ connectRoom(room);startGame();startVirtualAI();
+ setTimeout(()=>{if(net.aiInputs===0&&!net.offline&&!net.guestHere){
+  net.offline=true;msg('📴 离线模式:连不上 relay,AI 本地托管 A');}},5000);};
+document.getElementById('btn-create').onclick=()=>{net.role='host';
+ const room=String(Math.floor(1000+Math.random()*9000));
+ showLobby(room);connectRoom(room);};
+document.getElementById('btn-join').onclick=()=>document.getElementById('join-box').classList.toggle('hidden');
+document.getElementById('btn-join-go').onclick=()=>{const room=document.getElementById('join-code').value.trim();
+ if(room.length===4){net.role='guest';showLobby(room);connectRoom(room);}};
+document.getElementById('btn-start').onclick=()=>{sendMsg({type:'start'});startGame();
+ if(!net.guestHere)startVirtualAI();};
+document.getElementById('btn-again').onclick=()=>{if(net.mode==='mp'&&net.role==='host')sendMsg({type:'start'});
+ startGame();if(net.role==='host'&&!net.guestHere)startVirtualAI();};
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom){net.role='guest';showLobby(urlRoom);connectRoom(urlRoom);}
 document.getElementById('btn-equip').onclick=()=>resolveCompare(true);
 document.getElementById('btn-sell').onclick=()=>resolveCompare(false);
 hero=mkHero(270,490,'Z');mate=mkHero(270,615,'A');snapCamera();updateHud();tick();
