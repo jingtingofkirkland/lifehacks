@@ -4,24 +4,41 @@
 *{box-sizing:border-box}body{margin:0;background:#111827;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
 #wrap{max-width:960px;margin:0 auto;padding:8px}h1{font-size:20px;margin:4px 0}
 #hud{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;margin:6px 0}.pill{background:#1f2937;border-radius:999px;padding:4px 12px}
-canvas{width:100%;background:#14532d;border-radius:14px;touch-action:none;display:block}
+canvas{width:min(100%,calc((100dvh - 170px)*900/560));aspect-ratio:900/560;height:auto;margin:0 auto;background:#14532d;border-radius:14px;touch-action:none;display:block}
+@media (max-height:500px){ /* landscape phone: fit whole canvas+skills in viewport */
+ #wrap{padding:4px}
+ #wrap>h1,#wrap>p{display:none}
+ #hud{flex-wrap:nowrap;overflow-x:auto;gap:6px;font-size:12px;margin:2px 0}
+ .pill{padding:2px 8px;white-space:nowrap}
+ #msg{font-size:13px;min-height:16px}
+ #gear{flex-wrap:nowrap;overflow-x:auto;margin-top:3px}
+ .slot{min-width:auto;padding:3px 7px;font-size:12px;white-space:nowrap}
+ canvas{width:min(100%,calc((100dvh - 88px)*900/560))}}
 #gear{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.slot{background:#1f2937;border:2px solid #374151;border-radius:10px;padding:5px 9px;font-size:13px;min-width:104px}
 button{background:#f59e0b;border:0;border-radius:999px;padding:10px 20px;font-size:17px;font-weight:700;cursor:pointer}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:5}
-.card{background:#1f2937;border-radius:18px;padding:22px;max-width:92vw;text-align:center}.choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.choice{background:#374151;border:2px solid #f59e0b;border-radius:14px;padding:14px;cursor:pointer;min-width:150px}.choice:hover{background:#4b5563}
+.card{background:#1f2937;border-radius:18px;padding:22px;max-width:92vw;text-align:center}
 .hidden{display:none!important}#msg{font-size:15px;color:#fde68a;min-height:20px}
-#compare{position:fixed;left:36%;transform:translateX(-50%);bottom:14px;z-index:6;background:rgba(17,24,39,.96);border:2px solid #f59e0b;border-radius:16px;padding:12px 16px;max-width:94vw;box-shadow:0 8px 30px rgba(0,0,0,.6)}
-#compare h3{margin:0 0 8px;font-size:16px;text-align:center}
-.cmp-row{display:flex;gap:12px;align-items:stretch;justify-content:center}
-.cmp-side{background:#1f2937;border:2px solid #374151;border-radius:12px;padding:10px 14px;min-width:150px;text-align:center;font-size:15px}
-.cmp-side .ic{font-size:34px}.cmp-arrow{align-self:center;font-size:24px;color:#f59e0b}
-.cmp-btns{display:flex;gap:10px;justify-content:center;margin-top:10px}
-.cmp-btns button{font-size:17px;padding:12px 22px}
+/* gear banner: slim bottom strip, never covers skill buttons (bottom-right) or joystick zone */
+#compare{position:fixed;left:8px;bottom:8px;z-index:6;width:min(600px,calc(100vw - 16px));background:rgba(17,24,39,.95);border:2px solid #f59e0b;border-radius:14px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.6);display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.cmp-main{display:flex;gap:10px;align-items:center;min-width:0}
+.cmp-ic{font-size:36px;line-height:1;flex:none}
+.cmp-text{min-width:0}
+#cmp-name{font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp-delta{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp-cur{font-size:12px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-btns{display:flex;flex-direction:column;gap:6px}
+.cmp-btns button{font-size:16px;font-weight:800;padding:10px 16px;min-height:44px;border-radius:12px;white-space:nowrap}
 #btn-sell{background:#374151;color:#fff}
 #btn-equip.recommended{outline:3px solid #4ade80;box-shadow:0 0 14px #4ade80}
-#cmp-timer{height:5px;background:#374151;border-radius:3px;margin-top:9px;overflow:hidden}
+#cmp-timer{position:absolute;top:0;left:10px;right:10px;height:4px;background:#374151;border-radius:3px;overflow:hidden}
 #cmp-timerbar{height:100%;background:#f59e0b;width:100%}
+@media (max-height:500px){ /* landscape phone: one slim row, leave right side for skills */
+ #compare{width:min(620px,calc(100vw - 16px));padding:5px 10px}
+ .cmp-btns{flex-direction:row}
+ .cmp-btns button{min-height:38px;padding:7px 14px}
+ .cmp-ic{font-size:28px}#cmp-name{font-size:15px;line-height:1.25}#cmp-delta{font-size:14px;line-height:1.25}
+ #cmp-cur{display:none}}
 /* unified home UI (same module as fighter/cardduel) */
 #screen-home.card,#screen-lobby.card{max-width:560px;width:92vw;margin:14px auto;background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:22px 20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .home-emoji{font-size:52px;line-height:1.15;text-align:center}
@@ -63,11 +80,10 @@ button{background:#f59e0b;border:0;border-radius:999px;padding:10px 20px;font-si
 <div id="lobby-status">等朋友加入，或直接开始（AI 队友托管）…</div>
 <button class="big" id="btn-start">▶️ 开始游戏</button>
 </div></div>
-<div id="levelup" class="overlay hidden"><div class="card"><h2>⬆ Level Up! Choose one</h2><div class="choices" id="choices"></div></div></div>
-<div id="compare" class="hidden"><h3>🎁 New gear! <span style="color:#9ca3af;font-size:13px">(game keeps running · E equip / Q sell)</span></h3>
-<div class="cmp-row"><div class="cmp-side" id="cmp-cur"></div><div class="cmp-arrow">➡️</div><div class="cmp-side" id="cmp-new"></div></div>
-<div class="cmp-btns"><button id="btn-equip">换上 Equip</button><button id="btn-sell">卖掉 Sell +25g</button></div>
-<div id="cmp-timer"><div id="cmp-timerbar"></div></div></div>
+<div id="compare" class="hidden"><div id="cmp-timer"><div id="cmp-timerbar"></div></div>
+<div class="cmp-main"><div class="cmp-ic" id="cmp-ic">🎁</div><div class="cmp-text">
+<div id="cmp-name"></div><div id="cmp-delta"></div><div id="cmp-cur"></div></div></div>
+<div class="cmp-btns"><button id="btn-equip">换上 Equip</button><button id="btn-sell">卖掉 +25g</button></div></div>
 <div id="over" class="overlay hidden"><div class="card"><h2 id="over-title">Game Over</h2><p id="over-text"></p>
 <button id="btn-again">▶ Play Again</button></div></div>
 <script>
@@ -118,7 +134,6 @@ function startGame(){hero=mkHero(270,490,'Z');mate=mkHero(270,615,'A');snapCamer
  mobs=[];projs=[];drops=[];floaters=[];particles=[];effects=[];compare=null;compareQueue=null;document.getElementById('compare').classList.add('hidden');SKILLS.forEach(k=>k.left=0);MATE_SKILLS.forEach(k=>k.left=0);wave=0;kills=0;gold=0;over=false;playing=true;
  CRYSTAL.hp=CRYSTAL.maxhp=600;waveState='wait';waitT=90;
  document.getElementById('start').classList.add('hidden');document.getElementById('lobby').classList.add('hidden');document.getElementById('over').classList.add('hidden');
- document.getElementById('levelup').classList.add('hidden');
  msg('Wave 1 incoming! Defend the crystal 💎');updateHud();}
 function startWave(){wave++;spawnQueue=6+wave*3;spawnT=0;waveState='fight';
  msg(wave%5===0?'👹 BOSS WAVE '+wave+'!':'🌊 Wave '+wave+' — '+spawnQueue+' mobs!');updateHud();}
@@ -178,38 +193,40 @@ function dropGear(x,y,boss){noDrop++;if(!boss&&noDrop<6&&Math.random()>.22)retur
  const ri=boss?2+Math.floor(Math.random()*2):(Math.random()<.55?0:Math.random()<.75?1:Math.random()<.92?2:3);
  const r=RARITY[ri],val=['speed','crit','lifesteal','haste'].includes(base.stat)?+(base.base*r.m).toFixed(2):Math.round(base.base*r.m*(1+wave*.06));
  drops.push({x,y,gear:{...base,rarity:r.n,color:r.c,val},t:0});}
-function gainXp(n){hero.xp+=n;mate.xp+=n;
- if(hero.xp>=hero.xpNext&&playing){hero.xp-=hero.xpNext;hero.level++;hero.xpNext=Math.round(hero.xpNext*1.45);
-  mate.level=hero.level;refresh(hero);refresh(mate);showLevelUp();}}
-function showLevelUp(){if(net.mode==='mp')sendMsg({type:'levelup',level:hero.level});
- else playing=false; /* MP: game keeps running while host chooses; guest sees a notice */const box=document.getElementById('choices');box.innerHTML='';
- const opts=[{t:'🏹 Attack speed +15%',f:()=>{hero.bonusHaste+=.15;mate.bonusHaste+=.15;refresh(hero);refresh(mate);}},
-  {t:'🎯 Crit +6%',f:()=>{hero.bonusCrit+=.06;mate.bonusCrit+=.06;refresh(hero);refresh(mate);}},
-  {t:'🥾 Move speed +0.3',f:()=>{hero.bonusSpeed+=.3;mate.bonusSpeed+=.3;refresh(hero);refresh(mate);}},
-  {t:'⏱️ Skill cooldown -15%',f:()=>{hero.bonusCdr+=.15;refresh(hero);}},
-  {t:'💎 Crystal repair +120',f:()=>{CRYSTAL.hp=Math.min(CRYSTAL.maxhp,CRYSTAL.hp+120);}}];
- opts.sort(()=>Math.random()-.5).slice(0,3).forEach(o=>{const d=document.createElement('div');d.className='choice';d.textContent=o.t;
-  d.onclick=()=>{o.f();document.getElementById('levelup').classList.add('hidden');if(net.mode!=='mp')playing=true;else sendMsg({type:'levelupDone'});updateHud();};box.appendChild(d);});
- msg('⬆ Level '+hero.level+'! (+2 ATK, +10 HP — gear is your real power)');
- document.getElementById('levelup').classList.remove('hidden');}
+function gainXp(n){hero.xp+=n;mate.xp+=n;let leveled=false;
+ while(hero.xp>=hero.xpNext&&playing){hero.xp-=hero.xpNext;hero.level++;hero.xpNext=Math.round(hero.xpNext*1.45);leveled=true;}
+ if(!leveled)return;
+ /* level-up = automatic small base stats only (+2 ATK, +10 HP per level via stats()); gear is the growth. No choice popup, no pause. */
+ mate.level=hero.level;refresh(hero);refresh(mate);
+ for(const h of[hero,mate])floaters.push({x:h.x,y:h.y-130,t:'⬆ Lv'+hero.level+' +2 ATK +10 HP',c:'#4ade80',life:70});
+ msg('⬆ Level '+hero.level+'! +2 ATK +10 HP（自动）');
+ if(net.mode==='mp')sendMsg({type:'levelup',level:hero.level});
+ updateHud();}
 function fmtVal(g){return ['crit','lifesteal','haste'].includes(g.stat)?'+'+Math.round(g.val*100)+'%':'+'+g.val;}
-function gearCardHtml(g,label){if(!g)return '<div class="ic">⬜</div><div>'+label+'</div><div style="color:#9ca3af">empty slot</div>';
- return '<div class="ic">'+g.icon+'</div><div style="color:'+g.color+';font-weight:700">'+g.rarity+' '+g.name+'</div><div>'+fmtVal(g)+' '+g.stat+'</div><div style="color:#9ca3af;font-size:12px">'+label+' · '+g.slot+'</div>';}
 function offerGear(gear){if(compare){if(!compareQueue){compareQueue=gear;msg('🎁 Queued: '+gear.rarity+' '+gear.name);}
    else{gold+=25;msg('♻️ Auto-sold extra '+gear.name+' +25g');updateHud();}return;}
  openCompare(gear);}
-function openCompare(gear){const cur=focusHero().gear[gear.slot];
+const STAT_LABEL={atk:'ATK',maxhp:'HP',speed:'Speed',crit:'Crit',lifesteal:'Lifesteal',haste:'Haste',aoe:'Whirl range'};
+function fmtStat(stat,v){return ['crit','lifesteal','haste'].includes(stat)?Math.round(v*100)+'%':stat==='speed'?(Math.round(v*10)/10):Math.round(v);}
+function openCompare(gear){const h=focusHero(),cur=h.gear[gear.slot];
  const dur=(gear.rarity==='Rare'||gear.rarity==='Epic')?540:300; /* 9s rare/epic, 5s else @60fps */
  compare={gear,left:dur,dur};
- document.getElementById('cmp-cur').innerHTML=gearCardHtml(cur,'Now equipped');
- let delta='';
- if(cur&&cur.stat===gear.stat){const d=gear.val-cur.val;
-  const dv=['crit','lifesteal','haste'].includes(gear.stat)?Math.round(d*100)+'%':(Math.round(d*100)/100);
-  delta='<div style="font-weight:700;color:'+(d>0?'#4ade80':d<0?'#f87171':'#d1d5db')+'">'+(d>0?'▲ +':d<0?'▼ ':'= ')+dv+' '+gear.stat+'</div>';}
- else if(cur)delta='<div style="color:#fde68a">different stat: '+cur.stat+' → '+gear.stat+'</div>';
- document.getElementById('cmp-new').innerHTML=gearCardHtml(gear,'New drop')+delta;
- document.getElementById('cmp-new').style.borderColor=gear.color;
- document.getElementById('btn-equip').className=cur?'':'recommended';
+ /* real before/after hero stat, computed by hypothetical swap (no refresh) */
+ const before=stats(h);const saved=h.gear[gear.slot];h.gear[gear.slot]=gear;const after=stats(h);
+ if(saved)h.gear[gear.slot]=saved;else delete h.gear[gear.slot];
+ const label=STAT_LABEL[gear.stat]||gear.stat;
+ let delta,color='#4ade80';
+ if(cur&&cur.stat!==gear.stat){delta='换上 '+fmtVal(gear)+' '+label+'，失去 '+fmtVal(cur)+' '+(STAT_LABEL[cur.stat]||cur.stat);color='#fde68a';}
+ else{const d=after[gear.stat]-before[gear.stat];
+  delta=label+' '+fmtStat(gear.stat,before[gear.stat])+'→'+fmtStat(gear.stat,after[gear.stat])+(d>0?' ▲':d<0?' ▼':' =');
+  color=d>0?'#4ade80':d<0?'#f87171':'#d1d5db';}
+ document.getElementById('cmp-ic').textContent=gear.icon;
+ const nameEl=document.getElementById('cmp-name');
+ nameEl.textContent=gear.rarity+' '+gear.name;nameEl.style.color=gear.color;
+ const dEl=document.getElementById('cmp-delta');dEl.textContent=delta;dEl.style.color=color;
+ document.getElementById('cmp-cur').textContent=cur?('现在：'+cur.rarity+' '+cur.name+' '+fmtVal(cur)+' '+(STAT_LABEL[cur.stat]||cur.stat)):'空槽位 · E 换上 / Q 卖掉';
+ document.getElementById('compare').style.borderColor=gear.color;
+ document.getElementById('btn-equip').className=(!cur||after[gear.stat]>before[gear.stat])?'recommended':'';
  document.getElementById('compare').classList.remove('hidden');}
 function resolveCompare(equip){if(!compare)return;const gear=compare.gear;compare=null;
  document.getElementById('compare').classList.add('hidden');
@@ -437,8 +454,8 @@ function openWs(){try{ws=new WebSocket('wss://lifehacks-relay.lifehacks-zeey.wor
   else if(m.type==='gearChoice'&&net.role==='host'){const g=m.gear;
    if(m.equip){mate.gear[g.slot]=g;refresh(mate);msg('🎁 A equipped '+g.rarity+' '+g.name);}
    else{gold+=25;msg('♻️ A sold '+g.name+' +25g');}updateHud();}
-  else if(m.type==='levelup'&&net.role==='guest')msg('⬆ Level '+m.level+'! 房主选择升级中…');
-  else if(m.type==='levelupDone'&&net.role==='guest')msg('⬆ 升级完成,继续守水晶!');
+  else if(m.type==='levelup'&&net.role==='guest'){msg('⬆ Level '+m.level+'! +2 ATK +10 HP（自动）');
+   if(mate)floaters.push({x:mate.x,y:mate.y-130,t:'⬆ Lv'+m.level+' +2 ATK +10 HP',c:'#4ade80',life:70});}
  }catch(err){}};
  ws.onclose=()=>{net.connected=false;
   if(net.role==='host'&&playing&&!net.guestHere&&net.aiInputs===0&&!net.offline){
@@ -522,5 +539,5 @@ document.getElementById('btn-equip').onclick=()=>resolveCompare(true);
 document.getElementById('btn-sell').onclick=()=>resolveCompare(false);
 hero=mkHero(270,490,'Z');mate=mkHero(270,615,'A');snapCamera();updateHud();tick();
 window.__ARENA={get hero(){return hero},get mate(){return mate},get mobs(){return mobs},get wave(){return wave},
- get kills(){return kills},get crystal(){return CRYSTAL},get skills(){return SKILLS},get drops(){return drops},get gold(){return gold},get compare(){return compare},get camera(){return camera},get world(){return WORLD},castSkill,startGame,get net(){return net},get mateSkills(){return MATE_SKILLS}};
+ get kills(){return kills},get crystal(){return CRYSTAL},get skills(){return SKILLS},get drops(){return drops},get gold(){return gold},get compare(){return compare},get camera(){return camera},get world(){return WORLD},castSkill,startGame,gainXp,offerGear,get net(){return net},get mateSkills(){return MATE_SKILLS}};
 </script></body></html>
