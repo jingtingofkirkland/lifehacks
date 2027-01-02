@@ -6,20 +6,14 @@
 <title>Math Ladder 数学爬梯</title>
 <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="../shared.css">
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
          background:linear-gradient(180deg,#0ea5e9,#1e3a8a); color:#fff; min-height:100vh; }
   .wrap { max-width:560px; margin:0 auto; padding:14px 12px 40px; }
   h1 { font-size:25px; margin:4px 0 10px; text-align:center; }
-  .card { background:rgba(255,255,255,.12); border:2px solid rgba(255,255,255,.25);
-          border-radius:18px; padding:18px; text-align:center; }
-  .big { display:block; width:100%; padding:15px; font-size:19px; font-weight:900;
-         border:none; border-radius:14px; background:#facc15; color:#713f12; margin-top:10px; }
-  .big.ghost { background:rgba(255,255,255,.18); color:#fff; }
-  .roomcode { font-size:44px; font-weight:900; letter-spacing:6px; }
-  #qr { display:flex; justify-content:center; margin:10px 0; }
-  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
+  /* .card/.big/.roomcode/#qr: shared.css (unified home UI) */
   .ladders { display:flex; gap:14px; justify-content:center; margin-bottom:12px; }
   .ladder { width:44%; background:rgba(0,0,0,.25); border-radius:16px; padding:10px 8px; }
   .ladder .who { text-align:center; font-weight:900; font-size:16px; margin-bottom:6px; }
@@ -41,37 +35,6 @@
 
   * { -webkit-user-select:none !important; user-select:none !important; -webkit-touch-callout:none !important; }
 
-  /* unified home UI */
-  #screen-home.card, #screen-lobby.card { max-width:560px; margin:14px auto; }
-  .card { background:rgba(15,23,42,.55); border:1px solid rgba(255,255,255,.22);
-          border-radius:20px; padding:22px 20px; text-align:center; color:#fff;
-          box-shadow:0 10px 30px rgba(0,0,0,.35); }
-  .home-emoji { font-size:52px; line-height:1.15; text-align:center; }
-  .home-title { font-size:30px; font-weight:900; margin:6px 0 4px; text-align:center; color:#fff; }
-  .home-desc { font-size:15px; line-height:1.55; color:rgba(255,255,255,.88);
-               text-align:center; margin:0 0 16px; }
-  #screen-home .big, #screen-lobby .big, #screen-end .big {
-    display:block; width:100%; padding:15px 12px; margin:0 0 12px;
-    font-size:19px; font-weight:800; border:none; border-radius:16px; cursor:pointer;
-    background:linear-gradient(180deg,#fbbf24,#f59e0b); color:#451a03;
-    box-shadow:0 4px 14px rgba(0,0,0,.3); }
-  #screen-home .big:active, #screen-lobby .big:active, #screen-end .big:active { transform:scale(.98); }
-  #screen-home .big.ghost, #screen-lobby .big.ghost, #screen-end .big.ghost {
-    background:rgba(255,255,255,.16); color:#fff; box-shadow:none;
-    border:1px solid rgba(255,255,255,.3); }
-  #screen-home .big:disabled, #screen-lobby .big:disabled { opacity:.45; }
-  #screen-home input { width:100%; padding:13px; margin:0 0 12px; font-size:22px;
-    text-align:center; letter-spacing:6px; border-radius:14px;
-    border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.3); color:#fff; }
-  #screen-home input::placeholder { color:rgba(255,255,255,.55); letter-spacing:2px; font-size:17px; }
-  .lobby-label { font-size:14px; color:rgba(255,255,255,.8); text-align:center; }
-  .roomcode { font-size:48px; font-weight:900; letter-spacing:10px; text-align:center;
-              color:#fff; margin:2px 0 6px; text-indent:10px; }
-  #qr { display:flex; justify-content:center; margin:10px auto; }
-  #qr img, #qr canvas { background:#fff; padding:8px; border-radius:12px; }
-  .lobby-note { font-size:14px; color:rgba(255,255,255,.85); text-align:center; margin:8px 0; }
-  #lobby-status { font-size:16px; font-weight:800; text-align:center; color:#fde68a;
-                  min-height:24px; margin:8px 0 14px; }
 </style>
 </head>
 <body>
@@ -461,15 +424,7 @@ function renderLadders() {
   build($("ladder-opp"), oppStep, mode === "solo" ? "🤖" : "🧙");
 }
 
-function submitScore(game, score) {
-  try {
-    let name = localStorage.getItem("playerName"); if (name === "Austin") { name = "Stream"; localStorage.setItem("playerName", name); }
-    if (!name) { name = prompt("上排行榜！你的名字？", "Stream") || "玩家"; localStorage.setItem("playerName", name); }
-    fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/scores", { method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ game, name, score }) });
-  } catch (e) {}
-}
+function submitScore(game, score) { Scores.submit(game, score); }
 function finish(iWon) {
   if (iWon) submitScore("mathladder", 100);
   finished = true;
@@ -580,6 +535,7 @@ const urlRoom = new URLSearchParams(location.search).get("room");
 if (urlRoom) { mode = "room"; isHost = false; showLobby(urlRoom); connectRoom(urlRoom); }
 window.__ML = { get myStep() { return myStep; }, get current() { return current; } };
 </script>
-<script>try{fetch("https://lifehacks-relay.lifehacks-zeey.workers.dev/stats",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({page:location.pathname,event:"view"})}).catch(()=>{})}catch(e){}</script>
+<script src="../shared.js"></script>
+<script>Stats.view();</script>
 </body>
 </html>
