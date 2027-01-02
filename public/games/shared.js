@@ -57,12 +57,18 @@
     }
   };
 
-  /* Sound: tiny synthesized sfx, no assets. Merged kind table from
-     cardduel/richman (note-sequence style). Mario/fighter use a
-     frequency-ramp style with overlapping kind names (coin/power/win
-     differ) — those games keep local sfx until their migration
-     reconciles the tables; do not assume identical sound. */
+  /* Sound: tiny synthesized sfx, no assets. Two styles exist in the
+     games and kind names overlap with different pitches, so each game
+     registers its own table and keeps its exact original sound:
+       var sfx = Sound.registerNotes({punch:[220,160],...},
+                     {type:"square",gain:.08,step:.07,dur:.14}); // fighter
+       var sfx = Sound.registerSlide({jump:[300,700],...});     // mario
+     Sound.sfx(kind) is the cardduel/richman merged note table. */
   var audioCtx = null;
+  function ctx() {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
   var NOTES = {
     play: [520, 660], hit: [220, 140], power: [880, 1180],
     win: [523, 659, 784, 1046], turn: [440],
@@ -70,22 +76,43 @@
     bad: [196, 147], event: [659, 880]
   };
   var Sound = {
-    sfx: function (kind) {
-      try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        var notes = NOTES[kind] || [440];
-        notes.forEach(function (f, i) {
-          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.type = "triangle"; o.frequency.value = f;
-          g.gain.setValueAtTime(0.12, audioCtx.currentTime + i * 0.09);
-          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.09 + 0.16);
-          o.connect(g).connect(audioCtx.destination);
-          o.start(audioCtx.currentTime + i * 0.09);
-          o.stop(audioCtx.currentTime + i * 0.09 + 0.18);
-        });
-      } catch (e) {}
+    /* Note-sequence style: each note a short beep, staggered. */
+    registerNotes: function (table, opts) {
+      opts = opts || {};
+      var type = opts.type || "triangle", gain = opts.gain || 0.12,
+          step = opts.step || 0.09, dur = opts.dur || 0.16;
+      return function (kind) {
+        try {
+          var ac = ctx(), notes = table[kind] || [440];
+          notes.forEach(function (f, i) {
+            var o = ac.createOscillator(), g = ac.createGain();
+            o.type = type; o.frequency.value = f;
+            g.gain.setValueAtTime(gain, ac.currentTime + i * step);
+            g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + i * step + dur);
+            o.connect(g).connect(ac.destination);
+            o.start(ac.currentTime + i * step);
+            o.stop(ac.currentTime + i * step + dur + 0.02);
+          });
+        } catch (e) {}
+      };
+    },
+    /* Frequency-ramp style: one oscillator sliding f0 -> f1 (mario). */
+    registerSlide: function (table) {
+      return function (kind) {
+        try {
+          var ac = ctx(), o = ac.createOscillator(), g = ac.createGain();
+          o.connect(g); g.connect(ac.destination);
+          var f = table[kind] || [440, 440];
+          o.frequency.setValueAtTime(f[0], ac.currentTime);
+          o.frequency.exponentialRampToValueAtTime(f[1], ac.currentTime + 0.15);
+          g.gain.setValueAtTime(0.12, ac.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.18);
+          o.start(); o.stop(ac.currentTime + 0.2);
+        } catch (e) {}
+      };
     }
   };
+  Sound.sfx = Sound.registerNotes(NOTES);
 
   window.Stats = Stats;
   window.PlayerName = PlayerName;
